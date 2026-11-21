@@ -1,0 +1,22 @@
+pkgname=trim
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="keep a low-end linux laptop smooth"
+arch=('x86_64')
+url="https://github.com/DeepakRoy58/trim"
+license=('MIT')
+depends=('webkit2gtk-4.1' 'gtk3' 'libappindicator')
+makedepends=('cargo' 'nodejs' 'npm' 'rust')
+source=()
+build() {
+  cd "$srcdir/trim"
+  cargo build --release -p trimd
+  cd apps/trim-gui
+  npm install
+  cargo tauri build
+}
+package() {
+  cd "$srcdir/trim"
+  install -Dm755 target/release/trimd "$pkgdir/usr/bin/trimd"
+  install -Dm755 target/release/trim "$pkgdir/usr/bin/trim"
+}
