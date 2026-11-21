@@ -27,7 +27,7 @@ pub struct AppGroup {
 
 const LAUNCHERS: &[&str] = &[
     "systemd", "(sd-pam)", "dbus-daemon", "dbus-broker", "dbus-broker-lau", "login", "greetd",
-    "sddm", "gdm", "gdm-session-wor", "sshd", "uwsm", "sudo", "su", "bash", "zsh", "fish",
+    "sddm", "sddm-helper", "gdm", "gdm-session-wor", "greetd", "sshd", "uwsm", "sudo", "su", "bash", "zsh", "fish",
     "sh", "dash", "nu", "tmux", "tmux: server", "tmux: client", "screen",
 ];
 const COMPOSITORS: &[&str] = &["Hyprland", "sway", "kwin_wayland", "gnome-shell", "river", "niri"];
