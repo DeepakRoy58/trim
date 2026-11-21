@@ -60,7 +60,8 @@
   .app-state { font-size:14px; color:var(--muted); flex:1; }
   .app-mem { font-variant-numeric:tabular-nums; font-size:15px; width:110px; text-align:right; }
   .pill { position:absolute; right:8px; top:50%; transform:translateY(-50%); display:none; gap:6px; background:var(--raised); border:1px solid var(--line); border-radius:6px; padding:3px; }
-  .app-row:hover .pill, .app-row:focus-within .pill { display:flex; }
+  .app-row:hover .pill, .app-row:focus-within .pill, .app-row.pill-open .pill { display:flex; }
+  .app-mem { min-width:96px; font-variant-numeric:tabular-nums; }
   .pill button { background:transparent; border:1px solid var(--line); color:var(--text); border-radius:4px; padding:0 10px; height:28px; font-size:13px; cursor:pointer; }
   .pill button:hover { background:var(--hover); }
   .pill button:disabled { opacity:.4; cursor:default; }
@@ -199,7 +200,6 @@ function pressureBand(p) {
 
 var state = { page: "overview", sample: null, setup: null, error: "", history: [], hover: null, showGrowth: false, dry: false };
 // UI state - never touched by data refresh
-var ui = { openPanel: null, customGiB: "", selectedPreset: null };
 
 function visibleGroups(sample) {
   var total = sample.mem.total_kb || 1;
@@ -269,7 +269,7 @@ document.getElementById("cmd-overlay").addEventListener("click", function (e) { 
 document.getElementById("cmd-input").addEventListener("input", function (e) { buildCmdList(e.target.value.toLowerCase()); });
 document.addEventListener("keydown", function (e) {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); openCmd(); }
-  if (e.key === "Escape") { closeCmd(); hideTip(); }
+  if (e.key === "Escape") { closeCmd(); hideTip(); closePanels(); }
 });
 function buildCmdList(filter) {
   var items = [{ label: "Overview", route: "overview" }, { label: "Profiles", route: "profiles" }, { label: "Crash reports", route: "crash" }, { label: "Setup", route: "setup" }];
@@ -283,15 +283,27 @@ function buildCmdList(filter) {
 
 function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
 
-function render() {
-  var c = document.getElementById("content");
-  c.innerHTML = ""; // clear the content area
-  if (state.error) c.appendChild(el("div", "error", state.error));
-  if (state.page === "overview") renderOverview(c);
-  else if (state.page === "profiles") renderProfiles(c);
-  else if (state.page === "crash") renderCrash(c);
-  else if (state.page === "setup") renderSetup(c);
-  updateHeader();
+// UI state lives here. Data ticks never touch it.
+var ui = { openPanel: null, panelType: null, customGiB: "", selectedPreset: null, frozenOrder: null, panelNode: null, panelGone: false };
+var dom = { page: null, rows: {}, skeleton: null };
+var portal = document.getElementById("panel-portal") || (function(){
+  var d = document.createElement("div"); d.id = "panel-portal";
+  d.style.position = "fixed"; d.style.left = "0"; d.style.top = "0";
+  d.style.width = "0"; d.style.height = "0"; d.style.zIndex = "300";
+  document.body.appendChild(d); return d;
+})();
+
+function currentGroup(id) {
+  if (!state.sample || !state.sample.app_groups) return null;
+  return state.sample.app_groups.filter(function (g) { return g.group_id === id; })[0] || null;
+}
+
+function currentOrder(v) {
+  var ids = [];
+  if (v.focused) ids.push(v.focused.group_id);
+  v.shown.forEach(function (g) { ids.push(g.group_id); });
+  if (v.rest.length) ids.push("other");
+  return ids;
 }
 
 function updateHeader() {
@@ -303,9 +315,56 @@ function updateHeader() {
   document.getElementById("dry-tag").style.display = state.dry ? "inline-block" : "none";
 }
 
-function renderOverview(c) {
+function render() {
+  var c = document.getElementById("content");
+  if (dom.page !== state.page) {
+    c.innerHTML = "";
+    dom.rows = {};
+    dom.skeleton = null;
+    dom.page = state.page;
+  }
+  if (state.page === "overview") {
+    if (!dom.skeleton) buildOverviewSkeleton(c);
+    updateOverview();
+  } else {
+    c.innerHTML = "";
+    if (state.error) c.appendChild(el("div", "error", state.error));
+    if (state.page === "profiles") renderProfiles(c);
+    else if (state.page === "crash") renderCrash(c);
+    else if (state.page === "setup") renderSetup(c);
+  }
+  updateHeader();
+  renderPanel();
+}
+
+function buildOverviewSkeleton(c) {
+  var root = el("div", "overview-root");
+  ["ov-error", "ov-stats", "ov-bar", "ov-list", "ov-charts"].forEach(function (id) {
+    var d = el("div"); d.id = id; root.appendChild(d);
+  });
+  c.appendChild(root);
+  dom.skeleton = root;
+}
+
+function updateOverview() {
+  if (!dom.skeleton) return;
+  var es = document.getElementById("ov-error");
+  es.innerHTML = "";
+  if (state.error) es.appendChild(el("div", "error", state.error));
+
+  var stats = document.getElementById("ov-stats");
+  var barHost = document.getElementById("ov-bar");
+  var list = document.getElementById("ov-list");
+  var charts = document.getElementById("ov-charts");
   var s = state.sample;
-  if (!s) { if (!state.error) c.appendChild(el("div", "loading", "Reading your system")); return; }
+  if (!s) {
+    stats.innerHTML = ""; barHost.innerHTML = ""; list.innerHTML = ""; charts.innerHTML = "";
+    if (!state.error) stats.appendChild(el("div", "loading", "Reading your system"));
+    document.getElementById("sidebar-foot").textContent = "";
+    return;
+  }
+
+  // stats
   var total = s.mem.total_kb, available = s.mem.available_kb;
   var used = Math.max(0, total - available);
   var swapUsed = Math.max(0, s.mem.swap_total_kb - s.mem.swap_free_kb);
@@ -314,9 +373,9 @@ function renderOverview(c) {
   var temp = s.cpu.temp_c;
   var tempOk = temp != null && temp >= 10 && temp <= 120;
   var tempColor = !tempOk ? "var(--muted)" : temp > 92 ? "var(--danger)" : temp > 85 ? "var(--warning)" : "var(--text)";
-
-  c.appendChild(el("div", "big", fmt(used)));
-  c.appendChild(el("div", "sub", "of " + fmt(total) + " in use"));
+  stats.innerHTML = "";
+  stats.appendChild(el("div", "big", fmt(used)));
+  stats.appendChild(el("div", "sub", "of " + fmt(total) + " in use"));
   var props = el("div", "props");
   function prop(label, value, color) { var sp = el("span", null, label + " "); var v = el("span", "val", value); if (color) v.style.color = color; sp.appendChild(v); props.appendChild(sp); }
   prop("Available", fmt(available));
@@ -324,73 +383,126 @@ function renderOverview(c) {
   prop("Swap", fmt(swapUsed) + " of " + fmt(s.mem.swap_total_kb));
   prop("CPU", Math.round(s.cpu.usage_percent) + "%");
   prop("Temp", tempOk ? Math.round(temp) + " \u00b0C" : "Unavailable", tempColor);
-  c.appendChild(props);
+  stats.appendChild(props);
 
   var v = visibleGroups(s);
+  // freeze row order while a panel is open so rows never move under the cursor.
+  if (ui.frozenOrder) {
+    v.shown.sort(function (a, b) {
+      var ia = ui.frozenOrder.indexOf(a.group_id), ib = ui.frozenOrder.indexOf(b.group_id);
+      return (ia < 0 ? 999 : ia) - (ib < 0 ? 999 : ib);
+    });
+  }
+
+  // bar
+  barHost.innerHTML = "";
   var bar = el("div", "bar"); bar.setAttribute("data-testid", "memory-bar");
-  function seg(key, g, kb, color, title) {
+  function seg(kb, gid, color, title) {
     var d = el("div", "seg");
     d.style.flexBasis = Math.max(0.1, (kb / total) * 100).toFixed(3) + "%";
     d.style.background = color;
     d.title = title + " " + fmt(kb);
-    d.setAttribute("data-group", g);
+    d.setAttribute("data-group", gid);
     d.setAttribute("data-testid", "bar-seg");
-    attachBarHover(d, g);
+    attachBarHover(d, gid);
     bar.appendChild(d);
   }
-  if (v.focused) seg("focus", v.focused.group_id, v.focused.pss_kb, FOCUS_COLOR, v.focused.name);
-  v.shown.forEach(function (g) { seg("app", g.group_id, g.pss_kb, colorFor(g), g.name); });
+  if (v.focused) seg(v.focused.pss_kb, v.focused.group_id, FOCUS_COLOR, v.focused.name);
+  v.shown.forEach(function (g) { seg(g.pss_kb, g.group_id, colorFor(g), g.name); });
   var restKb = v.rest.reduce(function (a, g) { return a + g.pss_kb; }, 0);
-  if (v.rest.length) seg("other", "other", restKb, OTHER_COLOR, "Other apps (" + v.rest.length + ")");
-  if (s.sysmem_kb > 0) seg("system", "system", s.sysmem_kb, SYSTEM_COLOR, "System");
+  if (v.rest.length) seg(restKb, "other", OTHER_COLOR, "Other apps (" + v.rest.length + ")");
+  if (s.sysmem_kb > 0) seg(s.sysmem_kb, "system", SYSTEM_COLOR, "System");
   var availSeg = el("div", "free-space");
   availSeg.style.flexBasis = Math.max(0.1, (available / total) * 100).toFixed(3) + "%";
   availSeg.title = "Available " + fmt(available);
   bar.appendChild(availSeg);
   var wrap = el("div", "bar-wrap"); wrap.appendChild(bar); wrap.appendChild(el("div", "bar-label", fmt(available) + " available"));
-  c.appendChild(wrap);
+  barHost.appendChild(wrap);
 
-  function row(g, focusedRow) {
-    var r = el("div", "app-row"); r.setAttribute("data-group", g.group_id); r.setAttribute("data-testid", "app-row");
-    var dot = el("div", "dot"); dot.style.background = colorFor(g);
-    r.appendChild(dot);
-    r.appendChild(el("span", "app-name", g.name));
-    var tags = [];
-    if (focusedRow) tags.push("In focus, protected");
-    else tags.push("Background");
-    if (g.cap_bytes) tags.push("limited to " + fmt(g.cap_bytes / 1024));
-    if (g.frozen) tags.push("frozen");
-    if (g.protected && !focusedRow) tags.push("protected");
-    r.appendChild(el("span", "app-state", tags.join(", ")));
-    r.appendChild(el("span", "app-mem", fmt(g.pss_kb)));
-    if (!g.protected && !focusedRow) r.appendChild(buildPill(r, g));
-    attachRowHover(r, g);
-    return r;
-  }
-
+  // rows: reuse nodes by group id, update only text nodes
+  list.innerHTML = "";
   if (v.focused) {
-    var fh = el("div", "group-header", "In focus "); fh.appendChild(el("span", "count", "1")); c.appendChild(fh);
-    c.appendChild(row(v.focused, true));
+    var fh = el("div", "group-header", "In focus "); fh.appendChild(el("span", "count", "1")); list.appendChild(fh);
+    list.appendChild(getRow(v.focused, true));
   }
   if (v.shown.length) {
     var bh = el("div", "group-header", "Background ");
     bh.appendChild(el("span", "count", String(v.shown.length + (v.rest.length ? 1 : 0))));
-    c.appendChild(bh);
-    v.shown.forEach(function (g) { c.appendChild(row(g, false)); });
+    list.appendChild(bh);
+    v.shown.forEach(function (g) { list.appendChild(getRow(g, false)); });
   }
   if (v.rest.length) {
-    var otherRow = el("div", "app-row"); otherRow.setAttribute("data-group", "other"); otherRow.setAttribute("data-testid", "app-row");
-    var od = el("div", "dot"); od.style.background = OTHER_COLOR; otherRow.appendChild(od);
-    otherRow.appendChild(el("span", "app-name", "Other apps (" + v.rest.length + ")"));
-    otherRow.appendChild(el("span", "app-state", "Below 1.2% of memory"));
-    otherRow.appendChild(el("span", "app-mem", fmt(restKb)));
-    otherRow.addEventListener("click", function () { expandOther(otherRow, v.rest); });
-    attachRowHover(otherRow, null);
-    c.appendChild(otherRow);
+    var otherRow = getOtherRow(v.rest, restKb);
+    list.appendChild(otherRow);
   }
 
-  c.appendChild(renderCharts(s, v));
+  // charts
+  charts.innerHTML = "";
+  charts.appendChild(renderCharts(s, v));
   document.getElementById("sidebar-foot").textContent = (s.app_groups || []).length + " apps grouped";
+}
+
+function getRow(g, focusedRow) {
+  var r = dom.rows[g.group_id];
+  if (!r) { r = buildRow(g, focusedRow); dom.rows[g.group_id] = r; }
+  var ref = r._ref;
+  ref.dot.style.background = colorFor(g);
+  ref.name.textContent = g.name;
+  var tags = [];
+  if (focusedRow) tags.push("In focus, protected"); else tags.push("Background");
+  if (g.cap_bytes) tags.push("limited to " + fmt(g.cap_bytes / 1024));
+  if (g.frozen) tags.push("frozen");
+  if (g.protected && !focusedRow) tags.push("protected");
+  ref.state.textContent = tags.join(", ");
+  ref.mem.textContent = fmt(g.pss_kb);
+  // pill label only changes when limit/freeze state changes
+  var pillKey = (g.cap_bytes || 0) + ":" + g.frozen;
+  if (ref.pillKey !== pillKey && ref.pillHost) {
+    ref.pillHost.innerHTML = "";
+    var pill = buildPill(g);
+    if (pill) ref.pillHost.appendChild(pill);
+    ref.pillKey = pillKey;
+  }
+  // keep pill visible while its panel is open
+  if (ui.openPanel === g.group_id) r.classList.add("pill-open");
+  else r.classList.remove("pill-open");
+  return r;
+}
+
+function buildRow(g, focusedRow) {
+  var r = el("div", "app-row");
+  r.setAttribute("data-group", g.group_id);
+  r.setAttribute("data-testid", "app-row");
+  var dot = el("div", "dot");
+  var name = el("span", "app-name");
+  var state = el("span", "app-state");
+  var mem = el("span", "app-mem");
+  r.appendChild(dot); r.appendChild(name); r.appendChild(state); r.appendChild(mem);
+  var pillHost = null;
+  if (!g.protected && !focusedRow) { pillHost = el("div"); r.appendChild(pillHost); }
+  r._ref = { dot: dot, name: name, state: state, mem: mem, pillHost: pillHost, pillKey: null };
+  attachRowHover(r);
+  return r;
+}
+
+function getOtherRow(rest, restKb) {
+  var r = dom.rows["other"];
+  if (!r) {
+    r = el("div", "app-row");
+    r.setAttribute("data-group", "other");
+    r.setAttribute("data-testid", "app-row");
+    var od = el("div", "dot"); od.style.background = OTHER_COLOR;
+    var nm = el("span", "app-name");
+    var st = el("span", "app-state", "Below 1.2% of memory");
+    var mm = el("span", "app-mem");
+    r.appendChild(od); r.appendChild(nm); r.appendChild(st); r.appendChild(mm);
+    r.addEventListener("click", function () { expandOther(r, visibleGroups(state.sample).rest); });
+    r._ref = { name: nm, mem: mm };
+    dom.rows["other"] = r;
+  }
+  r._ref.name.textContent = "Other apps (" + rest.length + ")";
+  r._ref.mem.textContent = fmt(restKb);
+  return r;
 }
 
 function expandOther(row, rest) {
@@ -404,139 +516,217 @@ function expandOther(row, rest) {
   row.parentNode.insertBefore(box, row.nextSibling);
 }
 
-function buildPill(row, g) {
+function buildPill(g) {
   var pill = el("div", "pill");
   if (g.cap_bytes) {
     var rl = el("button", null, "remove limit");
-    rl.addEventListener("click", function (e) { e.stopPropagation(); undoLimit(g); });
+    rl.addEventListener("click", function (e) { e.stopPropagation(); undoLimit(g.group_id); });
     pill.appendChild(rl);
   } else {
     var lim = el("button", null, "limit");
-    lim.addEventListener("click", function (e) { e.stopPropagation(); openLimitPanel(row, g); });
+    lim.addEventListener("click", function (e) { e.stopPropagation(); beginPanel("limit", g.group_id); });
     pill.appendChild(lim);
   }
   if (g.frozen) {
     var rf = el("button", null, "resume");
-    rf.addEventListener("click", function (e) { e.stopPropagation(); resume(g); });
+    rf.addEventListener("click", function (e) { e.stopPropagation(); resume(g.group_id); });
     pill.appendChild(rf);
   } else {
     var fr = el("button", null, "freeze");
-    fr.addEventListener("click", function (e) { e.stopPropagation(); freeze(g); });
+    fr.addEventListener("click", function (e) { e.stopPropagation(); freeze(g.group_id); });
     pill.appendChild(fr);
   }
   var more = el("button", null, "more");
-  more.addEventListener("click", function (e) { e.stopPropagation(); openMore(row, g); });
+  more.addEventListener("click", function (e) { e.stopPropagation(); beginPanel("more", g.group_id); });
   pill.appendChild(more);
   return pill;
 }
 
-var portal = document.getElementById("panel-portal") || (function(){var d=document.createElement("div");d.id="panel-portal";d.style.position="fixed";d.style.zIndex="300";d.style.pointerEvents="auto";document.body.appendChild(d);return d;})();
-function openLimitPanel(row, g) {
-  ui.openPanel = g.group_id;
+// Panel system: one panel at a time, rendered in a fixed portal so data ticks
+// never unmount it. ui state holds typed value and preset across ticks.
+function beginPanel(type, groupId) {
   closePanels();
-  var panel = el("div", "panel portal");
-  panel.appendChild(el("h4", null, "Limit " + g.name));
-  var presets = el("div", "preset");
-  var gibNow = g.pss_kb / 1048576;
-  [1, 2, 3].forEach(function (v) {
-    var b = el("button", null, v + " GiB");
-    if (v >= gibNow) b.disabled = true;
-    b.addEventListener("click", function () { applyLimit(row, g, v * 1073741824); });
-    presets.appendChild(b);
-  });
-  panel.appendChild(presets);
-  var input = document.createElement("input");
-  input.type = "number"; input.min = "0.1"; input.step = "0.1"; input.placeholder = "custom GiB";
-  panel.appendChild(input);
-  var actions = el("div", "actions");
-  var ok = el("button", null, "limit " + g.name);
-  ok.addEventListener("click", function () {
-    var v = parseFloat(input.value);
-    if (!isFinite(v) || v <= 0) { input.focus(); return; }
-    if (v >= gibNow) { input.value = ""; input.placeholder = "above current size"; return; }
-    applyLimit(row, g, Math.round(v * 1073741824));
-  });
-  var cancel = el("button", "ghost", "cancel");
-  cancel.addEventListener("click", closePanels);
-  actions.appendChild(ok); actions.appendChild(cancel);
-  panel.appendChild(actions);
-  portal.appendChild(panel);
+  var g = currentGroup(groupId);
+  if (!g) return;
+  ui.openPanel = groupId;
+  ui.panelType = type;
+  ui.customGiB = "";
+  ui.selectedPreset = null;
+  ui.panelGone = false;
+  ui.frozenOrder = currentOrder(visibleGroups(state.sample));
+  ui.panelNode = buildPanel(type, g);
+  portal.appendChild(ui.panelNode);
+  positionPanel();
   document.addEventListener("click", outsideClose);
 }
 
-function closePanels() { var panels = document.querySelectorAll(".panel.portal"); panels.forEach(function (p) { p.remove(); }); document.removeEventListener("click", outsideClose); }
+function buildPanel(type, g) {
+  var panel = el("div", "panel portal");
+  panel.setAttribute("data-panel", type);
+  panel.setAttribute("data-group", g.group_id);
+  if (type === "limit") {
+    panel.appendChild(el("h4", null, "Limit " + g.name));
+    var presets = el("div", "preset");
+    [1, 2, 3].forEach(function (v) {
+      var b = el("button", null, v + " GiB");
+      b.setAttribute("data-gib", String(v));
+      b.addEventListener("click", function () {
+        ui.selectedPreset = v;
+        ui.customGiB = String(v);
+        var inp = panel.querySelector("input");
+        if (inp) inp.value = String(v);
+        updatePresetButtons(panel, currentGroup(g.group_id) || g);
+      });
+      presets.appendChild(b);
+    });
+    panel.appendChild(presets);
+    var input = document.createElement("input");
+    input.type = "number"; input.min = "0.1"; input.step = "0.1";
+    input.placeholder = "custom GiB"; input.value = ui.customGiB;
+    input.addEventListener("input", function () { ui.customGiB = input.value; });
+    panel.appendChild(input);
+    var actions = el("div", "actions");
+    var ok = el("button", null, "limit " + g.name);
+    ok.addEventListener("click", function () {
+      var live = currentGroup(g.group_id);
+      if (!live) return;
+      var v = parseFloat(ui.customGiB);
+      if (!isFinite(v) || v <= 0) { input.focus(); return; }
+      if (v >= live.pss_kb / 1048576) { input.value = ""; input.placeholder = "above current size"; return; }
+      applyLimit(g.group_id, Math.round(v * 1073741824));
+    });
+    var cancel = el("button", "ghost", "cancel");
+    cancel.addEventListener("click", function () { closePanels(); });
+    actions.appendChild(ok); actions.appendChild(cancel);
+    panel.appendChild(actions);
+    updatePresetButtons(panel, g);
+  } else if (type === "more") {
+    panel.style.width = "220px";
+    function item(label, fn) { var b = el("button", "ghost", label); b.style.width = "100%"; b.style.marginBottom = "6px"; b.style.height = "30px"; b.addEventListener("click", fn); panel.appendChild(b); }
+    item("show processes", function () { var gid = g.group_id; closePanels(); expandMembers(gid); });
+    item("quit " + g.name, function () { var gid = g.group_id; beginPanel("quit", gid); });
+    item("copy details", function () {
+      var live = currentGroup(g.group_id) || g;
+      var text = live.name + " " + live.group_id + " " + live.members.map(function (m) { return m.pid; }).join(",");
+      if (navigator.clipboard) navigator.clipboard.writeText(text).then(function () { feed("copied details for " + live.name + "."); });
+      closePanels();
+    });
+  } else if (type === "quit") {
+    panel.style.width = "300px";
+    panel.appendChild(el("h4", null, "Quit " + g.name + "?"));
+    panel.appendChild(el("div", null, "Unsaved work can be lost and this cannot be undone."));
+    var qa = el("div", "actions");
+    var qok = el("button", "danger", "quit " + g.name);
+    qok.addEventListener("click", function () { quit(g.group_id); });
+    var qcancel = el("button", "ghost", "cancel");
+    qcancel.addEventListener("click", function () { closePanels(); });
+    qa.appendChild(qok); qa.appendChild(qcancel);
+    panel.appendChild(qa);
+  }
+  return panel;
+}
+
+function updatePresetButtons(panel, g) {
+  if (!g) return;
+  var gibNow = g.pss_kb / 1048576;
+  panel.querySelectorAll(".preset button").forEach(function (b) {
+    b.disabled = parseFloat(b.getAttribute("data-gib")) >= gibNow;
+    b.classList.toggle("on", ui.selectedPreset === parseFloat(b.getAttribute("data-gib")));
+  });
+}
+
+function positionPanel() {
+  if (!ui.panelNode || !ui.openPanel) return;
+  var row = document.querySelector('.app-row[data-group="' + ui.openPanel + '"]');
+  if (!row) return;
+  var rect = row.getBoundingClientRect();
+  var pw = ui.panelNode.offsetWidth || 280;
+  var ph = ui.panelNode.offsetHeight || 200;
+  var x = Math.max(4, Math.min(rect.left, window.innerWidth - pw - 4));
+  var y = Math.max(4, Math.min(rect.bottom + 4, window.innerHeight - ph - 4));
+  ui.panelNode.style.left = x + "px";
+  ui.panelNode.style.top = y + "px";
+}
+
+// Called on every data tick. Only updates panel state, never rebuilds it, so
+// the custom field keeps focus and its typed value.
+function renderPanel() {
+  if (!ui.openPanel || !ui.panelNode) return;
+  var g = currentGroup(ui.openPanel);
+  if (!g && !ui.panelGone) {
+    ui.panelGone = true;
+    ui.panelNode.innerHTML = "";
+    ui.panelNode.appendChild(el("h4", null, (ui.panelName || "App") + " is no longer running"));
+    var cb = el("button", "ghost", "close");
+    cb.addEventListener("click", function () { closePanels(); });
+    ui.panelNode.appendChild(cb);
+  }
+  if (g) {
+    ui.panelName = g.name;
+    if (ui.panelType === "limit") updatePresetButtons(ui.panelNode, g);
+  }
+  positionPanel();
+}
+
+function closePanels() {
+  ui.openPanel = null; ui.panelType = null; ui.panelNode = null;
+  ui.panelGone = false; ui.frozenOrder = null; ui.selectedPreset = null;
+  portal.innerHTML = "";
+  document.querySelectorAll(".app-row.pill-open").forEach(function (r) { r.classList.remove("pill-open"); });
+  document.removeEventListener("click", outsideClose);
+}
 function outsideClose(e) { if (!e.target.closest(".panel")) closePanels(); }
 
-function applyLimit(row, g, capBytes) {
+function applyLimit(groupId, capBytes) {
   if (!invoke) return;
-  invoke("limit_group", { group_id: g.group_id, name: g.name, pids: g.members.map(function (m) { return m.pid; }), cap_bytes: capBytes })
-    .then(function (sentence) { closePanels(); feed(sentence); toast(sentence, function () { undoLimit(g); }); refresh(); })
+  var g = currentGroup(groupId);
+  if (!g) return;
+  invoke("limit_group", { group_id: groupId, name: g.name, pids: g.members.map(function (m) { return m.pid; }), cap_bytes: capBytes })
+    .then(function (sentence) { closePanels(); feed(sentence); toast(sentence, function () { undoLimit(groupId); }); refresh(); })
     .catch(function (e) { feed("could not limit " + g.name + ": " + e); closePanels(); });
 }
 
-function undoLimit(g) {
+function undoLimit(groupId) {
   if (!invoke) return;
-  invoke("remove_limit", { group_id: g.group_id }).then(function (s) { feed(s); refresh(); }).catch(function (e) { feed(String(e)); });
+  invoke("remove_limit", { group_id: groupId }).then(function (s) { feed(s); refresh(); }).catch(function (e) { feed(String(e)); });
 }
 
-function freeze(g) {
+function freeze(groupId) {
   if (!invoke) return;
-  invoke("freeze_group", { group_id: g.group_id, name: g.name, pids: g.members.map(function (m) { return m.pid; }) })
-    .then(function (s) { feed(s); toast(s, function () { resume(g); }); refresh(); })
+  var g = currentGroup(groupId);
+  if (!g) return;
+  invoke("freeze_group", { group_id: groupId, name: g.name, pids: g.members.map(function (m) { return m.pid; }) })
+    .then(function (s) { feed(s); toast(s, function () { resume(groupId); }); refresh(); })
     .catch(function (e) { feed("could not freeze " + g.name + ": " + e); });
 }
 
-function resume(g) {
+function resume(groupId) {
   if (!invoke) return;
-  invoke("resume_group", { group_id: g.group_id, name: g.name }).then(function (s) { feed(s); refresh(); }).catch(function (e) { feed(String(e)); });
+  var g = currentGroup(groupId) || { name: groupId };
+  invoke("resume_group", { group_id: groupId, name: g.name }).then(function (s) { feed(s); refresh(); }).catch(function (e) { feed(String(e)); });
 }
 
-function openMore(row, g) {
-  closePanels();
-  var panel = el("div", "panel");
-  panel.style.width = "220px";
-  function item(label, fn) { var b = el("button", "ghost", label); b.style.width = "100%"; b.style.marginBottom = "6px"; b.style.height = "30px"; b.addEventListener("click", fn); panel.appendChild(b); }
-  item("show processes", function () { closePanels(); expandMembers(row, g); });
-  item("quit " + g.name, function () { closePanels(); confirmQuit(g); });
-  item("copy details", function () {
-    closePanels();
-    var text = g.name + " " + g.group_id + " " + g.members.map(function (m) { return m.pid; }).join(",");
-    if (navigator.clipboard) navigator.clipboard.writeText(text).then(function () { feed("copied details for " + g.name + "."); });
-  });
-  row.appendChild(panel);
-  document.addEventListener("click", outsideClose);
+function quit(groupId) {
+  if (!invoke) return;
+  var g = currentGroup(groupId);
+  if (!g) return;
+  invoke("quit_group", { group_id: groupId, root_pid: g.members.length ? g.members[0].pid : 0, pids: g.members.map(function (m) { return m.pid; }) })
+    .then(function (s) { closePanels(); feed(s); refresh(); })
+    .catch(function (e) { feed("could not quit " + g.name + ": " + e); });
 }
 
-function expandMembers(row, g) {
+function expandMembers(groupId) {
+  var row = document.querySelector('.app-row[data-group="' + groupId + '"]');
+  if (!row) return;
   var existing = row.nextElementSibling;
   if (existing && existing.className === "members") { existing.remove(); return; }
+  var g = currentGroup(groupId);
+  if (!g) return;
   var box = el("div", "members");
   (g.members || []).slice(0, 12).forEach(function (m) {
     box.appendChild(el("div", null, m.name + " pid " + m.pid + " " + fmt(m.pss_kb) + " " + m.cpu_percent.toFixed(1) + "%"));
   });
   row.parentNode.insertBefore(box, row.nextSibling);
-}
-
-function confirmQuit(g) {
-  closePanels();
-  var panel = el("div", "panel");
-  panel.style.width = "300px";
-  panel.appendChild(el("h4", null, "Quit " + g.name + "?"));
-  panel.appendChild(el("div", null, "Unsaved work can be lost and this cannot be undone."));
-  var actions = el("div", "actions");
-  var ok = el("button", "danger", "quit " + g.name);
-  ok.addEventListener("click", function () {
-    closePanels();
-    invoke("quit_group", { group_id: g.group_id, root_pid: g.members.length ? g.members[0].pid : 0, pids: g.members.map(function (m) { return m.pid; }) })
-      .then(function (s) { feed(s); refresh(); })
-      .catch(function (e) { feed("could not quit " + g.name + ": " + e); });
-  });
-  var cancel = el("button", "ghost", "cancel");
-  cancel.addEventListener("click", closePanels);
-  actions.appendChild(ok); actions.appendChild(cancel);
-  panel.appendChild(actions);
-  var row = document.querySelector('.app-row[data-group="' + g.group_id + '"]');
-  if (row) row.appendChild(panel); else document.getElementById("content").appendChild(panel);
 }
 
 function feed(sentence) {
@@ -615,10 +805,11 @@ function attachBarHover(node, id) {
   });
 }
 
-function attachRowHover(row, g) {
+function attachRowHover(row) {
   row.addEventListener("mousemove", function (e) {
     var id = row.getAttribute("data-group");
     highlight(id);
+    var g = currentGroup(id);
     if (g) showTip(tipHtml(g), e.clientX, e.clientY);
   });
   row.addEventListener("mouseleave", function () { highlight(null); hideTip(); });
