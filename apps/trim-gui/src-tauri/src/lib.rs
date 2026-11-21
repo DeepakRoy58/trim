@@ -14,7 +14,7 @@ pub fn run() {
 <script>
   async function refresh() {
     try {
-      const r = await window.__TAURI__.core.invoke('get_sample');
+      const r = await window.__TAURI_INTERNALS__.invoke('get_sample');
       const s = JSON.parse(r);
       document.getElementById('status').textContent =
         'ram: ' + ((s.mem.total_kb - s.mem.available_kb)/1024/1024).toFixed(2) +
