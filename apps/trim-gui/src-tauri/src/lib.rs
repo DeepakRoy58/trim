@@ -4,27 +4,9 @@ pub fn run() {
     let html = r#"<!DOCTYPE html>
 <html>
 <head><meta charset="UTF-8"><title>trim</title>
-<style>body{background:#0f1011;color:#f7f8f8;font-family:sans-serif;padding:40px;margin:0;}h1{color:#5e6ad2;font-size:48px;}p{color:#8a8f98;}</style>
+<style>body{background:#0f1011;color:#f7f8f8;font-family:sans-serif;padding:40px;margin:0;}h1{color:#5e6ad2;font-size:48px;}</style>
 </head>
-<body>
-<h1>trim</h1>
-<p id="status">loading...</p>
-<script>
-  async function refresh() {
-    try {
-      const r = await window.__TAURI__.core.invoke('get_sample');
-      const s = JSON.parse(r);
-      document.getElementById('status').textContent =
-        'ram: ' + ((s.mem.total_kb - s.mem.available_kb)/1024/1024).toFixed(2) +
-        ' of ' + (s.mem.total_kb/1024/1024).toFixed(2) + ' gib, pressure: ' + s.pressure.some_avg10;
-    } catch(e) {
-      document.getElementById('status').textContent = 'error: ' + e;
-    }
-  }
-  refresh();
-  setInterval(refresh, 2000);
-</script>
-</body>
+<body><h1>trim</h1><p>trim is on</p></body>
 </html>"#;
     let data_url = format!("data:text/html,{}", urlencoding::encode(html));
     tauri::Builder::default()
