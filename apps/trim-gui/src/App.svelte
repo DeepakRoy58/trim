@@ -81,7 +81,7 @@
 {/if}
 
 <style>
-  :global(html) { background: #0f1011; color: #f7f8f8; font-family: 'SF Pro Display', system-ui, sans-serif; font-size: 13px; margin:0; }
+  :global(html), :global(body) { background: #0f1011; color: #f7f8f8; font-family: 'SF Pro Display', system-ui, sans-serif; font-size: 13px; margin:0; height:100%; }
   .layout { display: flex; height: 100vh; }
   .sidebar { width: 220px; background: #0b0c0d; padding: 16px 12px; display: flex; flex-direction: column; gap: 4px; }
   .brand { font-weight: 500; font-size: 15px; margin-bottom: 12px; }
