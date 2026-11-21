@@ -1,0 +1,273 @@
+// real actions on cgroup v2. limits use memory.high, never memory.max, so an
+// app is throttled instead of killed. freeze uses cgroup.freeze.
+use serde::{Deserialize, Serialize};
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use crate::model::AppGroup;
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct ActionState {
+    pub limits: Vec<Limit>,
+    pub frozen: Vec<Freeze>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Limit {
+    pub group_id: String,
+    pub name: String,
+    pub cap_bytes: u64,
+    pub scope: String,
+    pub originals: Vec<(u32, String)>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Freeze {
+    pub group_id: String,
+    pub name: String,
+    pub scope: String,
+    pub owned_scope: bool,
+    pub originals: Vec<(u32, String)>,
+}
+
+fn state_path() -> PathBuf {
+    let home = std::env::var("HOME").unwrap_or_default();
+    PathBuf::from(format!("{home}/.local/state/trim/actions.json"))
+}
+
+pub fn load() -> ActionState {
+    fs::read_to_string(state_path())
+        .ok()
+        .and_then(|s| serde_json::from_str(&s).ok())
+        .unwrap_or_default()
+}
+
+pub fn save(state: &ActionState) {
+    let path = state_path();
+    if let Some(parent) = path.parent() {
+        let _ = fs::create_dir_all(parent);
+    }
+    if let Ok(json) = serde_json::to_string(state) {
+        let _ = fs::write(path, json);
+    }
+}
+
+fn user_service() -> Option<PathBuf> {
+    let root = Path::new("/sys/fs/cgroup/user.slice");
+    let entries = fs::read_dir(root).ok()?;
+    for e in entries.flatten() {
+        let name = e.file_name().to_string_lossy().to_string();
+        if !name.starts_with("user-") || !name.ends_with(".slice") {
+            continue;
+        }
+        let inner = fs::read_dir(e.path()).ok()?;
+        for e2 in inner.flatten() {
+            let n2 = e2.file_name().to_string_lossy().to_string();
+            if n2.starts_with("user-") && n2.ends_with(".service") {
+                return Some(e2.path());
+            }
+        }
+    }
+    None
+}
+
+fn app_slice() -> Option<PathBuf> {
+    Some(user_service()?.join("app.slice"))
+}
+
+fn sanitize(group_id: &str) -> String {
+    let mut out = String::new();
+    for c in group_id.chars() {
+        if c.is_ascii_alphanumeric() {
+            out.push(c.to_ascii_lowercase());
+        } else if !out.ends_with('-') {
+            out.push('-');
+        }
+    }
+    let trimmed = out.trim_matches('-');
+    if trimmed.is_empty() {
+        "group".to_string()
+    } else {
+        trimmed.to_string()
+    }
+}
+
+fn scope_path(group_id: &str) -> Option<PathBuf> {
+    Some(app_slice()?.join(format!("app-trim-{}.scope", sanitize(group_id))))
+}
+
+fn current_cgroup(pid: u32) -> Option<String> {
+    let raw = fs::read_to_string(format!("/proc/{pid}/cgroup")).ok()?;
+    let last = raw.lines().last()?;
+    Some(last.split(':').nth(2)?.trim_start_matches('/').to_string())
+}
+
+fn write_file(path: &Path, value: &str) -> std::io::Result<()> {
+    fs::write(path, format!("{value}\n"))
+}
+
+fn move_into(scope: &Path, pids: &[u32]) -> Vec<(u32, String)> {
+    let mut originals = Vec::new();
+    let procs_file = scope.join("cgroup.procs");
+    for &pid in pids {
+        if let Some(cg) = current_cgroup(pid) {
+            originals.push((pid, cg));
+        }
+        let _ = write_file(&procs_file, &pid.to_string());
+    }
+    originals
+}
+
+fn move_back(originals: &[(u32, String)]) {
+    for (pid, cg) in originals {
+        if !Path::new(&format!("/proc/{pid}")).exists() {
+            continue;
+        }
+        let target = Path::new("/sys/fs/cgroup").join(cg).join("cgroup.procs");
+        let _ = write_file(&target, &pid.to_string());
+    }
+}
+
+fn read_memory_high(scope: &Path) -> Option<u64> {
+    let raw = fs::read_to_string(scope.join("memory.high")).ok()?;
+    let t = raw.trim();
+    if t == "max" {
+        return Some(u64::MAX);
+    }
+    t.parse().ok()
+}
+
+fn read_freeze(scope: &Path) -> Option<u32> {
+    fs::read_to_string(scope.join("cgroup.freeze"))
+        .ok()?
+        .trim()
+        .parse()
+        .ok()
+}
+
+fn find_limit(state: &ActionState, group_id: &str) -> Option<usize> {
+    state.limits.iter().position(|l| l.group_id == group_id)
+}
+
+fn find_freeze(state: &ActionState, group_id: &str) -> Option<usize> {
+    state.frozen.iter().position(|f| f.group_id == group_id)
+}
+
+pub fn limit(group_id: &str, name: &str, pids: &[u32], cap_bytes: u64) -> Result<u64, String> {
+    let mut state = load();
+    if find_limit(&state, group_id).is_some() {
+        let _ = remove_limit(group_id);
+        state = load();
+    }
+    let scope = scope_path(group_id).ok_or_else(|| "cannot find your user cgroup".to_string())?;
+    fs::create_dir_all(&scope).map_err(|e| format!("cannot create scope: {e}"))?;
+    let originals = move_into(&scope, pids);
+    write_file(&scope.join("memory.high"), &cap_bytes.to_string())
+        .map_err(|e| format!("cannot set memory.high: {e}"))?;
+    let back = read_memory_high(&scope).ok_or_else(|| "cannot read memory.high back".to_string())?;
+    if back != cap_bytes {
+        let _ = write_file(&scope.join("memory.high"), "max");
+        return Err(format!("memory.high read back as {back}, wanted {cap_bytes}"));
+    }
+    state.limits.push(Limit {
+        group_id: group_id.to_string(),
+        name: name.to_string(),
+        cap_bytes,
+        scope: scope.to_string_lossy().to_string(),
+        originals,
+    });
+    save(&state);
+    Ok(back)
+}
+
+pub fn remove_limit(group_id: &str) -> Result<(), String> {
+    let mut state = load();
+    let Some(i) = find_limit(&state, group_id) else { return Ok(()) };
+    let limit = state.limits.remove(i);
+    let scope = PathBuf::from(&limit.scope);
+    let _ = write_file(&scope.join("memory.high"), "max");
+    move_back(&limit.originals);
+    let _ = fs::remove_dir(&scope);
+    save(&state);
+    Ok(())
+}
+
+pub fn freeze(group_id: &str, name: &str, pids: &[u32]) -> Result<(), String> {
+    let mut state = load();
+    if find_freeze(&state, group_id).is_some() {
+        return Ok(());
+    }
+    let scope = scope_path(group_id).ok_or_else(|| "cannot find your user cgroup".to_string())?;
+    let owned_scope = !scope.exists();
+    let mut originals = Vec::new();
+    if owned_scope {
+        fs::create_dir_all(&scope).map_err(|e| format!("cannot create scope: {e}"))?;
+        originals = move_into(&scope, pids);
+    }
+    state.frozen.push(Freeze {
+        group_id: group_id.to_string(),
+        name: name.to_string(),
+        scope: scope.to_string_lossy().to_string(),
+        owned_scope,
+        originals,
+    });
+    write_file(&scope.join("cgroup.freeze"), "1").map_err(|e| format!("cannot freeze: {e}"))?;
+    let back = read_freeze(&scope).ok_or_else(|| "cannot read cgroup.freeze back".to_string())?;
+    if back != 1 {
+        return Err(format!("cgroup.freeze read back as {back}, wanted 1"));
+    }
+    save(&state);
+    Ok(())
+}
+
+pub fn resume(group_id: &str) -> Result<(), String> {
+    let mut state = load();
+    let Some(i) = find_freeze(&state, group_id) else { return Ok(()) };
+    let f = state.frozen.remove(i);
+    let scope = PathBuf::from(&f.scope);
+    let _ = write_file(&scope.join("cgroup.freeze"), "0");
+    if f.owned_scope {
+        move_back(&f.originals);
+        let _ = fs::remove_dir(&scope);
+    }
+    save(&state);
+    Ok(())
+}
+
+pub fn release_all() -> Result<(), String> {
+    let state = load();
+    for l in &state.limits {
+        let _ = remove_limit(&l.group_id);
+    }
+    for f in &state.frozen {
+        let _ = resume(&f.group_id);
+    }
+    Ok(())
+}
+
+pub fn quit(group_id: &str, root_pid: u32, pids: &[u32]) -> Result<(), String> {
+    let _ = group_id;
+    let _ = std::process::Command::new("kill").arg("-TERM").arg(root_pid.to_string()).status();
+    for _ in 0..50 {
+        if !Path::new(&format!("/proc/{root_pid}")).exists() {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    }
+    let remaining: Vec<u32> = pids.iter().copied().filter(|p| Path::new(&format!("/proc/{p}")).exists()).collect();
+    if !remaining.is_empty() {
+        for p in &remaining {
+            let _ = std::process::Command::new("kill").arg("-KILL").arg(p.to_string()).status();
+        }
+    }
+    Ok(())
+}
+
+// reflect limits and freezes in the groups the ui already has.
+pub fn apply_action_state(groups: &mut [AppGroup]) {
+    let state = load();
+    for g in groups.iter_mut() {
+        g.cap_bytes = state.limits.iter().find(|l| l.group_id == g.group_id).map(|l| l.cap_bytes);
+        g.frozen = state.frozen.iter().any(|f| f.group_id == g.group_id);
+    }
+}
