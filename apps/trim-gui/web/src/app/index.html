@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trim</title>
+<link rel="icon" href="/trim-icon.png">
+
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="brand"><img src="/trim-icon.png" alt="Trim">Trim</div>
+    <button class="search-btn" id="search-btn">Search <span class="kbd">Ctrl K</span></button>
+    <button class="nav" data-route="overview">Overview</button>
+    <button class="nav" data-route="profiles">Profiles</button>
+    <button class="nav" data-route="crash">Crash reports</button>
+    <button class="nav" data-route="setup">Setup</button>
+    <div class="sidebar-foot" id="sidebar-foot"></div>
+  </aside>
+  <main class="main">
+    <header class="header">
+      <span class="title" id="page-title">Overview</span>
+      <span class="spacer"></span>
+      <span class="tag dry" id="dry-tag" style="display:none">dry run</span>
+      <button class="tag warn" id="release-all" style="display:none">release everything</button>
+    </header>
+    <div class="content" id="content"><div class="loading">Reading your system</div></div>
+  </main>
+</div>
+
+<div class="tooltip" id="tooltip"></div>
+<div class="toast" id="toast"><span id="toast-text"></span><button id="toast-undo">undo</button></div>
+<div class="overlay" id="cmd-overlay">
+  <div class="menu">
+    <input type="text" placeholder="Go to..." id="cmd-input">
+    <ul id="cmd-list"></ul>
+  </div>
+</div>
+
+
+</body>
+</html>
