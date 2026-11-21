@@ -101,7 +101,7 @@ pub fn run() {
             } else {
                 tauri::http::Response::builder()
                     .header("Content-Type", "text/html")
-                    .body(include_str!("../../web/src/app/index.html").as_bytes().to_vec())
+                    .body(include_str!("../../ui/index.html").as_bytes().to_vec())
                     .unwrap()
             }
         })
