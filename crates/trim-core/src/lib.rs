@@ -8,3 +8,6 @@ pub mod profile;
 pub mod blackbox;
 pub mod protected;
 pub mod auto;
+pub mod feed;
+pub mod setup;
+pub mod crash;
