@@ -389,7 +389,7 @@ function svgEl(tag, attrs) {
 }
 
 function stackedChart(points, key, maxValue, colorOf, fillOpacity) {
-  var W = 300, H = 140, padL = 34, padB = 16, padT = 6;
+  var W = 300, H = 140, padL = 46, padB = 16, padT = 6;
   var svg = svgEl("svg", { viewBox: "0 0 " + W + " " + H, class: "chart", preserveAspectRatio: "none" });
   var names = [];
   points.forEach(function (p) { p[key].forEach(function (b) { if (names.indexOf(b.name) < 0) names.push(b.name); }); });
@@ -416,10 +416,10 @@ function stackedChart(points, key, maxValue, colorOf, fillOpacity) {
     svg.appendChild(svgEl("path", { d: d, fill: color, "fill-opacity": fillOpacity }));
   });
 
-  var maxLabel = svgEl("text", { x: padL - 6, y: padT + 8, "text-anchor": "end", class: "axis" });
+  var maxLabel = svgEl("text", { x: 2, y: padT + 8, "text-anchor": "start", class: "axis" });
   maxLabel.textContent = fmt(maxValue);
   svg.appendChild(maxLabel);
-  var minLabel = svgEl("text", { x: padL - 6, y: H - padB, "text-anchor": "end", class: "axis" });
+  var minLabel = svgEl("text", { x: 2, y: H - padB, "text-anchor": "start", class: "axis" });
   minLabel.textContent = "0";
   svg.appendChild(minLabel);
   var left = svgEl("text", { x: padL, y: H - 3, class: "axis" });
@@ -432,7 +432,7 @@ function stackedChart(points, key, maxValue, colorOf, fillOpacity) {
 }
 
 function lineChart(values, maxValue, color, bands) {
-  var W = 300, H = 140, padL = 34, padB = 16, padT = 6;
+  var W = 300, H = 140, padL = 46, padB = 16, padT = 6;
   var svg = svgEl("svg", { viewBox: "0 0 " + W + " " + H, class: "chart", preserveAspectRatio: "none" });
   var n = values.length;
   var x = function (i) { return padL + (n <= 1 ? 0 : (i / (n - 1)) * (W - padL - 2)); };
@@ -445,10 +445,10 @@ function lineChart(values, maxValue, color, bands) {
   var d = "";
   for (var i = 0; i < n; i++) d += (i ? " L" : "M") + x(i).toFixed(1) + " " + y(values[i]).toFixed(1);
   svg.appendChild(svgEl("path", { d: d, fill: "none", stroke: color, "stroke-width": 2, "stroke-linejoin": "round" }));
-  var maxLabel = svgEl("text", { x: padL - 6, y: padT + 8, "text-anchor": "end", class: "axis" });
+  var maxLabel = svgEl("text", { x: 2, y: padT + 8, "text-anchor": "start", class: "axis" });
   maxLabel.textContent = String(maxValue);
   svg.appendChild(maxLabel);
-  var minLabel = svgEl("text", { x: padL - 6, y: H - padB, "text-anchor": "end", class: "axis" });
+  var minLabel = svgEl("text", { x: 2, y: H - padB, "text-anchor": "start", class: "axis" });
   minLabel.textContent = "0";
   svg.appendChild(minLabel);
   var left = svgEl("text", { x: padL, y: H - 3, class: "axis" });
