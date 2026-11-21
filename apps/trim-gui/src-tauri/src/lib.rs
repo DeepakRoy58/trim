@@ -1,5 +1,6 @@
 use std::path::Path;
 use std::sync::{Mutex, OnceLock};
+use trim_core::actions::apply_action_state;
 use trim_core::model::{AppGroup, CpuInfo, MemoryInfo, Pressure, Sample};
 
 type GroupCache = (Vec<AppGroup>, Option<u32>);
@@ -144,7 +145,7 @@ async fn get_sample() -> Result<String, String> {
 #[tauri::command]
 async fn limit_group(group_id: String, name: String, pids: Vec<u32>, cap_bytes: u64) -> Result<String, String> {
     tauri::async_runtime::spawn_blocking(move || {
-        let back = trim_core::actions::limit(&group_id, &name, &pids, cap_bytes)?;
+        let _back = trim_core::actions::limit(&group_id, &name, &pids, cap_bytes)?;
         Ok(format!("held {} at {} gib because you asked.", name, cap_bytes as f64 / 1073741824.0))
     })
     .await
