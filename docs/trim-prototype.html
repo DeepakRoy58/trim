@@ -10,14 +10,14 @@
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1011;--side:#0b0c0d;--raise:#16171a;--hover:#1c1d20;--bd:#232427;--t1:#f7f8f8;--t2:#8a8f98;--red:#eb5757;--grn:#4cb782;--amb:#f2c94c}}
 :root[data-theme="dark"]{--bg:#0f1011;--side:#0b0c0d;--raise:#16171a;--hover:#1c1d20;--bd:#232427;--t1:#f7f8f8;--t2:#8a8f98;--red:#eb5757;--grn:#4cb782;--amb:#f2c94c}
 html{scroll-padding-top:env(safe-area-inset-top,0px)}
-html,body{height:100%;margin:0}
+html,body,#root{height:100%;margin:0}
 *{box-sizing:border-box}
 body{background:var(--bg);color:var(--t1);font:13px/1.5 var(--f);font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
-button,input{font:inherit;color:inherit}
+button,input,select{font:inherit;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:2px solid var(--acc);outline-offset:1px}
 .app{display:flex;height:100%}
-.side{width:220px;flex:none;background:var(--side);border-right:1px solid var(--bd);padding:10px 8px;display:flex;flex-direction:column;gap:2px}
+.side{width:220px;flex:none;background:var(--side);border-right:1px solid var(--bd);padding:10px 8px;display:flex;flex-direction:column;gap:2px;overflow:auto}
 .ws{display:flex;align-items:center;gap:8px;padding:4px 8px 10px;font-weight:600}
 .logo{width:20px;height:20px;border-radius:5px;background:var(--acc);color:#fff;display:grid;place-items:center;font-size:12px}
 .srch{display:flex;align-items:center;gap:8px;min-height:32px;padding:0 8px;margin-bottom:6px;border:1px solid var(--bd);border-radius:6px;background:var(--bg);color:var(--t2);width:100%;text-align:left}
@@ -28,18 +28,19 @@ kbd{font:500 11px var(--f);border:1px solid var(--bd);border-radius:4px;padding:
 .nav[aria-current="page"]{background:var(--hover);font-weight:500}
 .nav b{margin-left:auto;font-weight:500;color:var(--t2)}
 .grp{padding:14px 8px 4px;color:var(--t2);font-weight:500}
-.pdot{width:8px;height:8px;border-radius:50%;border:1.5px solid var(--t2)}
+.pdot{width:8px;height:8px;border-radius:50%;border:1.5px solid var(--t2);flex:none}
 .nav[aria-checked="true"] .pdot{background:var(--acc);border-color:var(--acc)}
+.plus{width:8px;text-align:center;color:var(--t2)}
 .stat{margin-top:auto;padding:8px;color:var(--t2);display:flex;align-items:center;gap:8px}
-.sd{width:8px;height:8px;border-radius:50%;background:var(--grn)}
+.sd{width:8px;height:8px;border-radius:50%;background:var(--grn);flex:none}
 .stat.off .sd{background:var(--amb)}
+.lnk{background:none;border:0;padding:0;color:var(--t1);text-decoration:underline}
 .main{flex:1;display:flex;flex-direction:column;min-width:0}
-.hd{height:44px;flex:none;border-bottom:1px solid var(--bd);display:flex;align-items:center;gap:8px;padding:0 16px}
-.hd h1{margin:0;font-size:13px;font-weight:500;flex:1}
-.b{min-height:28px;padding:0 10px;border:1px solid var(--bd);border-radius:6px;background:var(--raise)}
+.hd{height:44px;flex:none;border-bottom:1px solid var(--bd);display:flex;align-items:center;padding:0 16px}
+.hd h1{margin:0;font-size:13px;font-weight:500}
+.b{min-height:32px;padding:0 12px;border:1px solid var(--bd);border-radius:6px;background:var(--raise)}
 .b:hover{background:var(--hover)}
 .b.p{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:500}
-.b.p:hover{filter:brightness(1.1)}
 .b[disabled]{opacity:.5;cursor:not-allowed}
 .body{flex:1;display:flex;min-height:0}
 .pane{flex:1;overflow:auto;padding:20px 24px;min-width:0}
@@ -48,290 +49,342 @@ kbd{font:500 11px var(--f);border:1px solid var(--bd);border-radius:4px;padding:
 .big span{font-size:14px;font-weight:400;color:var(--t2);letter-spacing:0}
 .props{display:flex;gap:20px;flex-wrap:wrap;color:var(--t2);margin:4px 0 14px}
 .props b{color:var(--t1);font-weight:500}
-.bar{display:flex;gap:2px;height:20px;border-radius:5px;overflow:hidden}
-@media (prefers-reduced-motion:no-preference){.bar i{transition:flex-basis .5s ease}}
-.bar i{display:block}
+.barw{position:relative}
+.bar{display:flex;gap:2px;height:32px;border-radius:6px;overflow:hidden}
+.bar.mini{height:12px}
+.bar i{display:block;cursor:default}
+@media (prefers-reduced-motion:no-preference){.bar i{transition:flex-basis .5s ease-out,opacity .15s}}
 .fr{flex:1;background:repeating-linear-gradient(135deg,var(--hover) 0 5px,transparent 5px 10px)}
-.marks{position:relative;height:34px}
-.mk{position:absolute;top:-26px;height:32px;border-left:2px solid var(--t1)}
-.mk span{position:absolute;top:34px;left:5px;white-space:nowrap;color:var(--t2);font-size:12px}
-.callout{display:flex;gap:10px;align-items:center;border:1px solid var(--bd);background:var(--raise);border-radius:8px;padding:10px 12px;margin:2px 0 16px}
+.under{position:relative;margin-bottom:8px}
+.fl{text-align:right;color:var(--t2);padding-top:6px}
+.mk{position:absolute;top:-38px;height:44px;border-left:2px solid var(--t1)}
+.mk span{position:absolute;left:5px;white-space:nowrap;color:var(--t2);font-size:12px}
+.tip{position:absolute;top:-58px;transform:translateX(-50%);background:var(--raise);border:1px solid var(--bd);border-radius:6px;padding:6px 10px;white-space:nowrap;pointer-events:none;z-index:3}
+.tip small{display:block;color:var(--t2)}
+.callout{display:flex;gap:10px;align-items:center;border:1px solid var(--bd);background:var(--raise);border-radius:8px;padding:10px 12px;margin:14px 0}
 .callout.hot{border-color:var(--red)}
 .callout.hot .sd{background:var(--red)}
-.gh{display:flex;gap:8px;align-items:center;padding:8px 0 4px;color:var(--t2);font-weight:500}
+.gh{display:flex;gap:8px;padding:12px 0 4px;color:var(--t2);font-weight:500}
 .row{display:flex;align-items:center;gap:10px;min-height:40px;padding:0 8px;border-radius:6px}
-.row:hover,.row:focus-within{background:var(--hover)}
+.row:hover,.row:focus-within,.row.hl{background:var(--hover)}
 .dt{width:10px;height:10px;border-radius:3px;flex:none}
-.nm{font-weight:500;min-width:150px}
+.nm{font-weight:500;min-width:140px}
 .sx{flex:1;color:var(--t2)}
-.mm{width:76px;text-align:right}
-.acts{display:flex;gap:4px;opacity:0;min-width:128px;justify-content:flex-end}
+.mm{width:80px;text-align:right}
+.acts{display:flex;gap:4px;opacity:0;min-width:230px;justify-content:flex-end}
 .row:hover .acts,.row:focus-within .acts{opacity:1}
-.acts .b{min-height:28px;background:var(--bg)}
-.proto{margin-top:20px;display:flex;gap:8px;align-items:center;color:var(--t2)}
+.acts .b{background:var(--bg)}
+.mw{position:relative}
+.mn{position:absolute;right:0;top:34px;z-index:5;min-width:160px;background:var(--raise);border:1px solid var(--bd);border-radius:8px;padding:4px;display:flex;flex-direction:column}
+.mn button{min-height:32px;padding:0 10px;border:0;background:none;text-align:left;border-radius:5px}
+.mn button:hover{background:var(--hover)}
 .feed{list-style:none;margin:8px 0 0;padding:0}
 .feed li{display:flex;gap:10px;padding:8px 0}
-.feed .sd{margin-top:6px;flex:none;background:var(--t2)}
+.feed .sd{margin-top:6px;background:var(--t2)}
 .feed time{display:block;color:var(--t2);font-size:12px}
-.empty{color:var(--t2)}
-.set{display:flex;align-items:center;gap:16px;padding:14px 0;border-bottom:1px solid var(--bd);max-width:760px}
-.set>div{flex:1}
+.mut{color:var(--t2)}
+.set{padding:14px 0;border-bottom:1px solid var(--bd);max-width:760px}
+.set .l{display:flex;align-items:center;gap:16px}
+.set .l>div{flex:1}
 .set small{display:block;color:var(--t2);font-size:12px}
 .tag{font-size:12px;padding:1px 8px;border-radius:10px;border:1px solid var(--bd);color:var(--t2)}
 .tag.on{color:var(--grn);border-color:var(--grn)}
 .tag.red{color:var(--red);border-color:var(--red)}
+pre{margin:10px 0 0;background:var(--side);border:1px solid var(--bd);border-radius:8px;padding:12px;font:12px/1.6 ui-monospace,monospace;white-space:pre-wrap}
 .cr{display:flex;align-items:center;gap:12px;min-height:44px;padding:0 8px;border-radius:6px;background:var(--hover);max-width:760px}
 .det{max-width:760px;margin-top:20px}
 .det p{margin:12px 0;font-size:14px;max-width:62ch}
+.pf{display:flex;gap:32px;align-items:flex-start;flex-wrap:wrap}
+.pf>div:first-child{flex:1;min-width:320px;max-width:640px}
+.card{border:1px solid var(--bd);background:var(--raise);border-radius:8px;padding:14px;margin:12px 0}
+.card p{margin:0 0 10px;font-size:14px}
+.ed{width:360px;border:1px solid var(--bd);border-radius:10px;padding:16px;display:flex;flex-direction:column;gap:12px;background:var(--side)}
+.ed input,.ed select{min-height:32px;border:1px solid var(--bd);border-radius:6px;background:var(--bg);padding:0 8px}
+.ed .it{display:flex;gap:8px;align-items:center}
+.ed .it span{flex:1;font-weight:500}
+.ed .it input{width:64px}
+.tray{width:340px;background:var(--side);border:1px solid var(--bd);border-radius:10px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.th{display:flex;justify-content:space-between}
 .ov{position:fixed;inset:0;background:rgba(0,0,0,.5);display:grid;place-items:start center;padding-top:14vh;z-index:9}
-.ov[hidden]{display:none}
 .pal{width:min(560px,92vw);background:var(--side);border:1px solid var(--bd);border-radius:10px;overflow:hidden;box-shadow:0 16px 48px rgba(0,0,0,.4)}
 .pal input{width:100%;height:44px;border:0;border-bottom:1px solid var(--bd);background:none;padding:0 14px;font-size:14px}
 .pal input:focus{outline:0}
 .pal ul{list-style:none;margin:0;padding:6px;max-height:320px;overflow:auto}
-.pal li{display:flex;align-items:center;min-height:36px;padding:0 10px;border-radius:6px}
+.pal li{display:flex;align-items:center;min-height:36px;padding:0 10px;border-radius:6px;cursor:pointer}
 .pal li[aria-selected="true"]{background:var(--hover)}
-.pal li kbd{margin-left:auto}
-section{display:contents}
-section[hidden]{display:none}
-@media (max-width:900px){.act{display:none}.side{width:180px}}
-@media (max-width:640px){.app{flex-direction:column}.side{width:auto;flex-direction:row;flex-wrap:wrap}.ws,.grp,.stat,.srch{display:none}}
+@media (max-width:900px){.act{display:none}.side{width:180px}.acts{min-width:0}}
+@media (max-width:640px){.app{flex-direction:column}.side{width:auto;flex-direction:row;flex-wrap:wrap;overflow:visible}.ws,.grp,.stat,.srch{display:none}}
 </style>
 </head>
 <body>
-<div class="app">
-<nav class="side" aria-label="Main">
-  <div class="ws"><span class="logo" aria-hidden="true">T</span>Trim</div>
-  <button class="srch" id="open"><span>Search</span><kbd>Ctrl K</kbd></button>
-  <button class="nav" data-v="ov" aria-current="page">Overview</button>
-  <button class="nav" data-v="cr">Crash reports<b>1</b></button>
-  <button class="nav" data-v="su">Setup<b id="todo">3</b></button>
-  <div class="grp">Profiles</div>
-  <div role="radiogroup" aria-label="Profile" id="profs"></div>
-  <div class="stat" id="stat"><span class="sd"></span><span>Governor on</span></div>
-</nav>
-<div class="main">
-
-<section id="ov">
-  <div class="hd"><h1>Overview</h1><button class="b" id="pause">Pause governor</button></div>
-  <div class="body">
-    <div class="pane">
-      <div class="big" id="big"></div>
-      <div class="props" id="props"></div>
-      <div class="bar" id="bar" role="img" aria-label="Memory split by app"></div>
-      <div class="marks" id="marks"></div>
-      <div class="callout" id="fc" role="status" aria-live="polite" hidden></div>
-      <div id="apps"></div>
-      <div class="proto"><span>Prototype controls</span><button class="b" id="sim">Start IntelliJ</button><button class="b" id="rst">Reset</button></div>
-    </div>
-    <aside class="act" aria-label="Activity"><b>Activity</b><ul class="feed" id="feed" aria-live="polite"></ul></aside>
-  </div>
-</section>
-
-<section id="cr" hidden>
-  <div class="hd"><h1>Crash reports</h1></div>
-  <div class="pane">
-    <div class="cr"><span class="tag red">Thermal</span><b style="font-weight:500;flex:1">Unclean shutdown, Sat 21 Nov 13:52:41</b><span class="empty">Sample data</span></div>
-    <div class="det">
-      <svg viewBox="0 0 700 150" style="width:100%" role="img" aria-label="CPU temperature rising to 94 degrees while memory pressure stayed low">
-        <polyline fill="none" stroke="var(--red)" stroke-width="2.5" points="0,100 100,92 200,80 300,66 400,48 500,30 600,16 660,10"/>
-        <polyline fill="none" stroke="var(--acc)" stroke-width="2.5" points="0,140 130,137 260,135 400,131 530,126 660,124"/>
-        <line x1="660" y1="0" x2="660" y2="150" stroke="var(--t2)"/>
-        <text x="8" y="16" fill="var(--red)" font-size="11" font-family="Inter">CPU temperature, peak 94 °C</text>
-        <text x="8" y="120" fill="var(--acc)" font-size="11" font-family="Inter">Memory pressure, under 30%</text>
-      </svg>
-      <p>Memory pressure stayed under 30%, so RAM was not the cause. Docker and IntelliJ together pushed the CPU past its thermal limit. The Saver profile would have capped Docker at 2 cores.</p>
-      <div class="row"><span class="nm">Docker</span><span class="sx">190% CPU</span><span class="mm">3.10 GiB</span></div>
-      <div class="row"><span class="nm">IntelliJ IDEA</span><span class="sx">140% CPU</span><span class="mm">2.00 GiB</span></div>
-      <div class="row"><span class="nm">Zen Browser</span><span class="sx">30% CPU</span><span class="mm">1.80 GiB</span></div>
-    </div>
-  </div>
-</section>
-
-<section id="su" hidden>
-  <div class="hd"><h1>Setup</h1></div>
-  <div class="pane">
-    <p style="margin:0 0 6px;font-size:14px;max-width:62ch">Trim asks for your password once per change. You see the exact edit first, and every change can be undone.</p>
-    <div id="sets"></div>
-  </div>
-</section>
-
-</div>
-</div>
-
-<div class="ov" id="ovl" hidden>
-  <div class="pal" role="dialog" aria-modal="true" aria-label="Command menu">
-    <input id="q" placeholder="Type a command" aria-label="Command">
-    <ul id="cmds" role="listbox"></ul>
-  </div>
-</div>
-
+<div id="root"></div>
+<script src="https://cdn.jsdelivr.net/npm/react@18.3.1/umd/react.production.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/htm@3.1.1/dist/htm.umd.js"></script>
 <script>
-// total ram in gib on the 82h8 laptop
+const { useState, useEffect, useRef } = React;
+// htm needs class mapped to className for react
+const html = htm.bind((t, p, ...c) => React.createElement(t, p && p.class ? { ...p, className: p.class, class: undefined } : p, ...c));
+
 const TOTAL = 7.54;
-const HUE = { ij: '#5e6ad2', zen: '#f2994a', jh: '#bb87fc', wk: '#4cb782' };
-const PROFILES = {
-  IDE: 'Holds the browser back and gives the editor the most cpu.',
-  Docker: 'Caps containers and the browser.',
-  Browse: 'No caps. Only the out of memory guard stays on.',
-  Saver: 'Gives background apps the least cpu.'
-};
+// stable color per app id, accent is reserved for the focused app
+const COLOR = { ij: '#5e6ad2', zen: '#f2994a', jh: '#bb87fc', docker: '#56b6c2', other: '#a3adbd', sys: '#62666d' };
+const ROLES = [['auto', 'Automatic'], ['protect', 'Protect'], ['limit', 'Limit to a size'], ['freeze', 'Freeze when idle'], ['cpu', 'Lower CPU priority']];
 const SETUP = [
-  { id: 'z', t: 'Compress memory with zram', d: 'Uses 60% of RAM as compressed swap. Edits /etc/systemd/zram-generator.conf.' },
-  { id: 'e', t: 'Stop runaway apps early', d: 'earlyoom closes the biggest hog before the system freezes.' },
-  { id: 'i', t: 'Cap IntelliJ at 1.5 GiB', d: 'Writes the heap limit to idea.vmoptions.' }
+  { id: 'z', t: 'Compress memory with zram', d: 'Uses 60% of RAM as compressed swap.', diff: '+ /etc/systemd/zram-generator.conf\n+ [zram0]\n+ zram-size = ram * 0.6\n+ compression-algorithm = zstd' },
+  { id: 'e', t: 'Stop runaway apps early', d: 'earlyoom closes the biggest hog before the system freezes.', diff: '+ systemctl enable --now earlyoom.service\n+ EARLYOOM_ARGS="-m 4 -s 10"' },
+  { id: 'i', t: 'Cap JetBrains IDE heap', d: 'Writes a lower heap limit to idea.vmoptions.', diff: '~/.config/JetBrains/IntelliJIdea/idea.vmoptions\n- -Xmx2048m\n+ -Xmx1536m' },
+  { id: 'c', t: 'Let Trim control CPU', d: 'Delegates the cpu controller to your user session.', diff: '+ /etc/systemd/system/user@.service.d/delegate.conf\n+ [Service]\n+ Delegate=cpu cpuset io memory pids' }
 ];
-let A, SYS, FEED, FC, PROFILE, PAUSED, DONE = {}, TIMERS = [];
-const $ = id => document.getElementById(id);
-const get = id => A.find(a => a.id === id);
-const say = s => FEED.unshift({ t: new Date().toLocaleTimeString('en-GB'), s });
+const clock = () => new Date().toLocaleTimeString('en-GB');
+const mem = g => g >= 1 ? g.toFixed(2) + ' GiB' : Math.round(g * 1024) + ' MiB';
+const pressure = p => (p < 5 ? 'Calm' : p < 15 ? 'Rising' : 'High') + ', ' + p.toFixed(1) + '%';
+const ap = (n, id) => n.apps.find(a => a.id === id);
+const say = (n, s) => n.feed.unshift({ t: clock(), s });
+const init = () => ({
+  apps: [
+    { id: 'ij', n: 'IntelliJ IDEA', m: 1.41, focus: true },
+    { id: 'zen', n: 'Zen Browser', m: 1.82, idle: 'Background' },
+    { id: 'jh', n: 'JobHunter', m: 0.81, idle: 'Idle for 4 minutes' },
+    { id: 'docker', n: 'Docker', m: 0.62, idle: 'Background' },
+    { id: 's1', n: 'kitty', m: 0.07 }, { id: 's2', n: 'Hyprland', m: 0.07 }, { id: 's3', n: 'PipeWire', m: 0.05 },
+    { id: 's4', n: 'Quickshell', m: 0.08 }, { id: 's5', n: 'opencode', m: 0.04 }
+  ],
+  sys: 0.93, pr: 0.2, fc: null, feed: [], paused: null, sim: false, profiles: [], active: null, sugg: true,
+  setup: { z: false, e: false, i: false, c: false }
+});
 
-function reset() {
-  TIMERS.forEach(clearTimeout); TIMERS = [];
-  A = [
-    { id: 'zen', n: 'Zen Browser', m: 3.4 },
-    { id: 'jh', n: 'JobHunter', m: 0.8, idle: 'Idle for 4 min' },
-    { id: 'wk', n: 'WebKitWebProcess', m: 0.3, idle: 'Background' }
-  ];
-  SYS = 1.4; FEED = []; FC = null; PROFILE = 'Browse'; PAUSED = false;
-  $('sim').disabled = false;
-  render();
+// pure segment math: focused app first, small apps merged, system, then free
+function computeSegments(apps, sys, total) {
+  const big = [], small = [];
+  apps.forEach(a => (a.m / total < 0.012 && !a.focus ? small : big).push(a));
+  big.sort((a, b) => (Number(!!b.focus) - Number(!!a.focus)) || (b.m - a.m));
+  const segs = big.map(a => ({ id: a.id, n: a.n, m: a.m }));
+  if (small.length) segs.push({ id: 'other', n: 'Other apps (' + small.length + ')', m: small.reduce((s, a) => s + a.m, 0) });
+  segs.push({ id: 'sys', n: 'System', m: sys });
+  const used = sys + apps.reduce((s, a) => s + a.m, 0);
+  return { segs, used, free: Math.max(total - used, 0) };
 }
-
 function stateText(a) {
+  if (a.id === 'other') return 'System apps Trim never touches';
   if (a.focus) return 'In focus, protected';
+  if (a.ov === 'protect') return 'Always protected';
+  if (a.ov === 'never') return 'Never touch';
   if (a.frozen) return 'Frozen until you open it';
   if (a.cap) return 'Capped at ' + a.cap.toFixed(1) + ' GiB';
   return a.idle || 'Background';
 }
 
-function rowHtml(a) {
-  const acts = a.focus ? '' :
-    `<button class="b" data-a="limit" data-id="${a.id}">${a.cap ? 'Remove cap' : 'Limit'}</button>
-     <button class="b" data-a="freeze" data-id="${a.id}">${a.frozen ? 'Resume' : 'Freeze'}</button>`;
-  return `<div class="row"><span class="dt" style="background:${HUE[a.id]}"></span><span class="nm">${a.n}</span>
-    <span class="sx">${stateText(a)}</span><span class="mm">${a.m.toFixed(2)} GiB</span><span class="acts">${acts}</span></div>`;
-}
-
-function render() {
-  const used = SYS + A.reduce((s, a) => s + a.m, 0);
-  const free = TOTAL - used;
-  const psi = Math.max(2, Math.round((used / TOTAL - .55) * 70));
-  $('big').innerHTML = `${used.toFixed(2)} <span>of ${TOTAL} GiB in use</span>`;
-  $('props').innerHTML = `<span>Free <b>${Math.max(free, 0).toFixed(2)} GiB</b></span><span>Pressure <b>${psi}%</b></span><span>Swap <b>3.16 of 13.5 GiB</b></span><span>CPU <b>26% at 56 °C</b></span>`;
-
-  let bar = '', marks = '', start = 0;
-  A.forEach(a => {
-    bar += `<i style="flex:0 0 ${a.m / TOTAL * 100}%;background:${HUE[a.id]}"></i>`;
-    if (a.cap) marks += `<div class="mk" style="left:${((start + a.cap) / TOTAL * 100).toFixed(2)}%"><span>${a.n} cap ${a.cap.toFixed(1)} GiB</span></div>`;
-    start += a.m;
+function Bar({ m, hover, setHover, mini }) {
+  const { segs, free } = computeSegments(m.apps, m.sys, TOTAL);
+  let start = 0; const marks = []; let tip = null;
+  segs.forEach(s => {
+    const a = ap(m, s.id);
+    if (a && a.cap) marks.push({ x: (start + a.cap) / TOTAL * 100, t: a.n + ' cap ' + a.cap.toFixed(1) + ' GiB' });
+    if (hover === s.id) tip = { s, x: (start + s.m / 2) / TOTAL * 100, a };
+    start += s.m;
   });
-  bar += `<i style="flex:0 0 ${SYS / TOTAL * 100}%;background:#62666d"></i><i class="fr"></i>`;
-  $('bar').innerHTML = bar; $('marks').innerHTML = marks;
-
-  const fc = $('fc'); fc.hidden = FC === null;
-  if (FC !== null) { fc.className = 'callout' + (FC < 25 ? ' hot' : ''); fc.innerHTML = `<span class="sd"></span><span><b>Out of memory in about ${FC} seconds.</b> Trim is making room first.</span>`; }
-
-  const groups = [
-    ['In focus', A.filter(a => a.focus)],
-    ['Throttled', A.filter(a => !a.focus && (a.cap || a.frozen))],
-    ['Background', A.filter(a => !a.focus && !a.cap && !a.frozen)]
-  ];
-  $('apps').innerHTML = groups.filter(g => g[1].length).map(g =>
-    `<div class="gh">${g[0]}<span>${g[1].length}</span></div>${g[1].map(rowHtml).join('')}`).join('');
-
-  $('feed').innerHTML = FEED.length
-    ? FEED.map(l => `<li><span class="sd"></span><div>${l.s}<time>${l.t}</time></div></li>`).join('')
-    : '<li class="empty">Nothing yet. Trim explains every action here.</li>';
-
-  $('profs').innerHTML = Object.keys(PROFILES).map(p =>
-    `<button class="nav" role="radio" aria-checked="${p === PROFILE}" data-p="${p}" title="${PROFILES[p]}"><span class="pdot"></span>${p}</button>`).join('');
-  $('stat').className = 'stat' + (PAUSED ? ' off' : '');
-  $('stat').lastElementChild.textContent = PAUSED ? 'Governor paused' : 'Governor on';
-  $('pause').textContent = PAUSED ? 'Resume governor' : 'Pause governor';
-
-  $('sets').innerHTML = SETUP.map(s => `<div class="set"><div><b style="font-weight:500">${s.t}</b><small>${s.d}</small></div>
-    <span class="tag ${DONE[s.id] ? 'on' : ''}">${DONE[s.id] ? 'On' : 'Not set up'}</span>
-    <button class="b ${DONE[s.id] ? '' : 'p'}" data-s="${s.id}">${DONE[s.id] ? 'Undo' : 'Set up'}</button></div>`).join('');
-  $('todo').textContent = SETUP.filter(s => !DONE[s.id]).length || '';
+  const label = 'Memory by app: ' + segs.map(s => s.n + ' ' + mem(s.m)).join(', ') + ', free ' + mem(free);
+  return html`<div class="barw">
+    <div class=${'bar' + (mini ? ' mini' : '')} role="img" aria-label=${label}>
+      ${segs.map(s => html`<i key=${s.id} onMouseEnter=${() => setHover(s.id)} onMouseLeave=${() => setHover(null)}
+        onClick=${() => { const r = document.getElementById('row-' + s.id); if (r) r.scrollIntoView({ block: 'nearest' }); }}
+        style=${{ flex: '0 0 ' + (s.m / TOTAL * 100) + '%', minWidth: 3, background: COLOR[s.id] || COLOR.other, opacity: hover && hover !== s.id ? 0.5 : 1 }}></i>`)}
+      <i class="fr"></i>
+    </div>
+    ${tip && !mini && html`<div class="tip" style=${{ left: 'clamp(90px, ' + tip.x + '%, calc(100% - 90px))' }}><b>${tip.s.n}</b> ${mem(tip.s.m)}
+      <small>${(tip.s.m / TOTAL * 100).toFixed(1)}% of RAM, ${tip.s.id === 'sys' ? 'kernel and unattributed memory' : stateText(tip.a || { id: tip.s.id })}</small></div>`}
+    ${!mini && html`<div class="under" style=${{ height: marks.length > 1 ? 58 : 36 }}>
+      ${marks.map((k, i) => html`<div key=${k.t} class="mk" style=${{ left: k.x + '%' }}><span style=${{ top: 46 + (i % 2) * 16 }}>${k.t}</span></div>`)}
+      <div class="fl">${mem(free)} free</div></div>`}
+  </div>`;
 }
 
-function show(v) {
-  ['ov', 'cr', 'su'].forEach(x => { $(x).hidden = x !== v; });
-  document.querySelectorAll('.nav[data-v]').forEach(n => n.dataset.v === v ? n.setAttribute('aria-current', 'page') : n.removeAttribute('aria-current'));
+function Overview({ m, act, hover, setHover, menu, setMenu }) {
+  const { segs, used } = computeSegments(m.apps, m.sys, TOTAL);
+  const rows = segs.filter(s => s.id !== 'sys').map(s => ap(m, s.id) || { id: 'other', n: s.n, m: s.m });
+  const groups = [['In focus', rows.filter(r => r.focus)], ['Throttled', rows.filter(r => !r.focus && (r.cap || r.frozen))],
+    ['Background', rows.filter(r => !r.focus && !r.cap && !r.frozen)]].filter(g => g[1].length);
+  const set = (id, fn) => act(n => fn(ap(n, id), n));
+  const row = r => {
+    const locked = r.focus || r.id === 'other';
+    const free = !locked && r.ov !== 'protect' && r.ov !== 'never';
+    const pick = (ov, text) => () => { setMenu(null); set(r.id, (a, n) => { a.ov = ov === 'cap' ? a.ov : ov; if (ov === 'cap') { a.cap = 1.5; a.m = Math.min(a.m, 1.5); } say(n, text); }); };
+    return html`<div key=${r.id} id=${'row-' + r.id} class=${'row' + (hover === r.id ? ' hl' : '')} onMouseEnter=${() => setHover(r.id)} onMouseLeave=${() => setHover(null)}>
+      <span class="dt" style=${{ background: COLOR[r.id] || COLOR.other }}></span><span class="nm">${r.n}</span>
+      <span class="sx">${stateText(r)}</span><span class="mm">${mem(r.m)}</span>
+      <span class="acts">${!locked && html`
+        ${free && html`<button class="b" onClick=${() => set(r.id, (a, n) => { if (a.cap) { a.cap = null; say(n, 'Removed the cap on ' + a.n + '.'); } else { a.cap = 1.5; a.m = Math.min(a.m, 1.5); say(n, 'You capped ' + a.n + ' at 1.5 GiB.'); } })}>${r.cap ? 'Remove cap' : 'Limit'}</button>
+        <button class="b" onClick=${() => set(r.id, (a, n) => { a.frozen = !a.frozen; say(n, a.frozen ? 'You froze ' + a.n + '. It uses no CPU until you open it.' : 'Resumed ' + a.n + '.'); })}>${r.frozen ? 'Resume' : 'Freeze'}</button>`}
+        <span class="mw"><button class="b mb" aria-haspopup="menu" aria-expanded=${menu === r.id} aria-label=${'More options for ' + r.n} onClick=${e => { e.stopPropagation(); setMenu(menu === r.id ? null : r.id); }}>More</button>
+        ${menu === r.id && html`<div class="mn" role="menu">
+          <button role="menuitem" onClick=${pick('protect', r.n + ' is now always protected.')}>Always protect</button>
+          <button role="menuitem" onClick=${pick('allow', 'Trim may limit ' + r.n + ' again.')}>Allow limits</button>
+          <button role="menuitem" onClick=${pick('never', 'Trim will never touch ' + r.n + '.')}>Never touch</button>
+          <button role="menuitem" onClick=${pick('cap', 'You capped ' + r.n + ' at 1.5 GiB.')}>Set a cap</button></div>`}</span>`}</span></div>`;
+  };
+  return html`<div class="body"><div class="pane">
+    <div class="big">${used.toFixed(2)} <span>of ${TOTAL} GiB in use</span></div>
+    <div class="props"><span>Free <b>${mem(TOTAL - used > 0 ? TOTAL - used : 0)}</b></span><span>Memory pressure <b>${pressure(m.pr)}</b></span><span>Swap <b>3.16 of 13.5 GiB</b></span><span>CPU <b>26%</b></span><span>Temperature <b>56 °C</b></span></div>
+    <${Bar} m=${m} hover=${hover} setHover=${setHover} />
+    ${m.fc !== null && html`<div class=${'callout' + (m.fc < 25 ? ' hot' : '')} role="status"><span class="sd"></span><span><b>Out of memory in about ${m.fc} seconds.</b> Trim is making room first.</span></div>`}
+    ${groups.map(g => html`<div key=${g[0]}><div class="gh">${g[0]}<span>${g[1].length}</span></div>${g[1].map(row)}</div>`)}
+  </div>
+  <aside class="act" aria-label="Activity"><b>Activity</b><ul class="feed" aria-live="polite">
+    ${m.feed.length ? m.feed.map((l, i) => html`<li key=${i}><span class="sd"></span><div>${l.s}<time>${l.t}</time></div></li>`) : html`<li class="mut">Nothing yet. Trim explains every action here.</li>`}
+  </ul></aside></div>`;
 }
 
-document.addEventListener('click', e => {
-  const b = e.target.closest('button'); if (!b) return;
-  if (b.dataset.v) show(b.dataset.v);
-  if (b.dataset.p) { PROFILE = b.dataset.p; say('Switched to the ' + PROFILE + ' profile. ' + PROFILES[PROFILE]); render(); }
-  if (b.dataset.s) { DONE[b.dataset.s] = !DONE[b.dataset.s]; say((DONE[b.dataset.s] ? 'Set up: ' : 'Undid: ') + SETUP.find(s => s.id === b.dataset.s).t + '.'); render(); }
-  if (b.dataset.a) {
-    const a = get(b.dataset.id);
-    if (b.dataset.a === 'limit') {
-      if (a.cap) { a.cap = null; say('Removed the cap on ' + a.n + '.'); }
-      else { a.cap = 1.5; a.m = Math.min(a.m, 1.5); say('You capped ' + a.n + ' at 1.5 GiB.'); }
-    } else { a.frozen = !a.frozen; say(a.frozen ? 'You froze ' + a.n + '. It uses no cpu until resumed.' : 'Resumed ' + a.n + '.'); }
-    render();
-  }
-});
-$('pause').onclick = () => { PAUSED = !PAUSED; say(PAUSED ? 'Governor paused. Trim will not squeeze any app.' : 'Governor resumed.'); render(); };
+function Editor({ m, d, setD, save }) {
+  const left = m.apps.filter(a => !a.id.startsWith('s') && !d.items.some(i => i.id === a.id));
+  const upd = (id, patch) => setD({ ...d, items: d.items.map(i => i.id === id ? { ...i, ...patch } : i) });
+  return html`<div class="ed" role="group" aria-label="Profile editor">
+    <input aria-label="Profile name" placeholder="Name this profile" value=${d.name} onChange=${e => setD({ ...d, name: e.target.value })} />
+    ${d.items.map(i => html`<div class="it" key=${i.id}><span>${i.n}</span>
+      <select aria-label=${'Role for ' + i.n} value=${i.role} onChange=${e => upd(i.id, { role: e.target.value })}>${ROLES.map(r => html`<option key=${r[0]} value=${r[0]}>${r[1]}</option>`)}</select>
+      ${i.role === 'limit' && html`<input aria-label=${'Size in GiB for ' + i.n} value=${i.size} onChange=${e => upd(i.id, { size: e.target.value })} />`}
+      <button class="b" aria-label=${'Remove ' + i.n} onClick=${() => setD({ ...d, items: d.items.filter(x => x.id !== i.id) })}>Remove</button></div>`)}
+    ${left.length > 0 && html`<select aria-label="Add an app" value="" onChange=${e => { const a = left.find(x => x.id === e.target.value); if (a) setD({ ...d, items: [...d.items, { id: a.id, n: a.n, role: 'auto', size: '1.5' }] }); }}>
+      <option value="">Add an app</option>${left.map(a => html`<option key=${a.id} value=${a.id}>${a.n}</option>`)}</select>`}
+    <div class="it"><button class="b p" disabled=${!d.name.trim() || !d.items.length} onClick=${save}>Save profile</button><button class="b" onClick=${() => setD(null)}>Cancel</button></div>
+  </div>`;
+}
 
-// scripted launch so the governor can be watched working
-const later = (ms, fn) => TIMERS.push(setTimeout(() => { fn(); render(); }, ms));
-function launch() {
-  if (get('ij')) return;
-  $('sim').disabled = true; show('ov');
-  A.unshift({ id: 'ij', n: 'IntelliJ IDEA', m: 0.5, focus: true });
-  FC = PAUSED ? null : 40; say('IntelliJ IDEA started and took focus.'); render();
-  later(1200, () => { get('ij').m = 1.1; if (!PAUSED) { FC = 18; say('Memory is climbing 0.3 GiB every 10 seconds. Making room now.'); } });
-  later(2600, () => {
-    if (PAUSED) {
-      get('ij').m = 2.1; A = A.filter(a => a.id !== 'jh');
-      say('Memory ran out while the governor was paused. earlyoom closed JobHunter and lost its unsaved work.');
-      return;
-    }
-    const z = get('zen'), j = get('jh');
-    z.m = 2.0; z.cap = 2.0; j.m = 0.4; j.frozen = true; get('ij').m = 1.5; FC = null;
-    say('Held Zen Browser at 2.0 GiB so IntelliJ keeps its memory.');
-    say('Froze JobHunter and moved 0.4 GiB of idle pages to zram.');
+function Profiles({ m, act, d, setD, toggle }) {
+  const fromApps = list => list.map(a => ({ id: a.id, n: a.n, role: a.focus ? 'protect' : a.cap ? 'limit' : a.frozen ? 'freeze' : 'auto', size: a.cap ? a.cap.toFixed(1) : '1.5' }));
+  const real = m.apps.filter(a => !a.id.startsWith('s'));
+  const save = () => { act(n => { n.profiles.push({ id: 'p' + Date.now(), name: d.name.trim(), items: d.items }); n.sugg = false; say(n, 'Saved the ' + d.name.trim() + ' profile.'); }); setD(null); };
+  return html`<div class="pane"><div class="pf"><div>
+    ${m.sugg && html`<div class="card"><p>You often run IntelliJ IDEA, Docker and Zen Browser together. Save as a profile?</p>
+      <button class="b p" onClick=${() => setD({ name: '', items: fromApps(real.filter(a => a.id !== 'jh')) })}>Save as a profile</button>
+      <button class="b" onClick=${() => act(n => { n.sugg = false; })}>Dismiss</button></div>`}
+    ${m.profiles.length === 0
+      ? html`<p style=${{ fontSize: 14, maxWidth: '52ch' }}>No profiles yet. Trim already protects the app you are using. Create a profile if you want fixed rules for a kind of work.</p>`
+      : m.profiles.map(p => html`<div class="row" key=${p.id}><span class="pdot" style=${m.active === p.id ? { background: 'var(--acc)', borderColor: 'var(--acc)' } : null}></span><span class="nm">${p.name}</span>
+        <span class="sx">${p.items.length} apps</span><button class="b" onClick=${() => toggle(p.id)}>${m.active === p.id ? 'Turn off' : 'Use this profile'}</button></div>`)}
+    <div style=${{ display: 'flex', gap: 8, marginTop: 16 }}><button class="b p" onClick=${() => setD({ name: '', items: [] })}>New profile</button>
+      <button class="b" onClick=${() => setD({ name: '', items: fromApps(real) })}>Save current setup</button></div>
+  </div>${d && html`<${Editor} m=${m} d=${d} setD=${setD} save=${save} />`}</div></div>`;
+}
+
+function Setup({ m, act }) {
+  const [open, setOpen] = useState(null);
+  const flip = (s, on) => { act(n => { n.setup[s.id] = on; say(n, (on ? 'Set up: ' : 'Undid: ') + s.t + '.'); }); setOpen(null); };
+  return html`<div class="pane"><p style=${{ margin: '0 0 6px', fontSize: 14, maxWidth: '62ch' }}>Trim asks for your password once per change. You see the exact edit first, and every change can be undone.</p>
+    ${SETUP.map(s => html`<div class="set" key=${s.id}><div class="l"><div><b style=${{ fontWeight: 500 }}>${s.t}</b><small>${s.d}</small></div>
+      <span class=${'tag' + (m.setup[s.id] ? ' on' : '')}>${m.setup[s.id] ? 'On' : 'Not set up'}</span>
+      ${m.setup[s.id] ? html`<button class="b" onClick=${() => flip(s, false)}>Undo</button>` : html`<button class="b p" onClick=${() => setOpen(open === s.id ? null : s.id)}>Review change</button>`}</div>
+      ${open === s.id && html`<div><pre>${s.diff}</pre><div style=${{ display: 'flex', gap: 8, marginTop: 10 }}><button class="b p" onClick=${() => flip(s, true)}>Apply change</button><button class="b" onClick=${() => setOpen(null)}>Cancel</button></div></div>`}</div>`)}</div>`;
+}
+
+function Crash() {
+  return html`<div class="pane"><div class="cr"><span class="tag red">Thermal</span><b style=${{ fontWeight: 500, flex: 1 }}>Unclean shutdown, Sat 21 Nov 13:52:41</b><span class="mut">Sample data</span></div>
+    <div class="det"><svg viewBox="0 0 700 150" style=${{ width: '100%' }} role="img" aria-label="CPU temperature rising to 94 degrees while memory pressure stayed low">
+      <polyline fill="none" stroke="var(--red)" strokeWidth="2.5" points="0,100 100,92 200,80 300,66 400,48 500,30 600,16 660,10" />
+      <polyline fill="none" stroke="var(--acc)" strokeWidth="2.5" points="0,140 130,137 260,135 400,131 530,126 660,124" />
+      <line x1="660" y1="0" x2="660" y2="150" stroke="var(--t2)" />
+      <text x="8" y="16" fill="var(--red)" fontSize="11">CPU temperature, peak 94 °C</text><text x="8" y="120" fill="var(--acc)" fontSize="11">Memory pressure, under 3%</text></svg>
+      <p>Memory pressure stayed under 3%, so RAM was not the cause. Docker and IntelliJ IDEA together pushed the CPU past its thermal limit. Lowering Docker's CPU priority would have kept it cooler.</p>
+      ${[['Docker', '190% CPU', '3.10 GiB'], ['IntelliJ IDEA', '140% CPU', '2.00 GiB'], ['Zen Browser', '30% CPU', '1.80 GiB']].map(r => html`<div class="row" key=${r[0]}><span class="nm">${r[0]}</span><span class="sx">${r[1]}</span><span class="mm">${r[2]}</span></div>`)}</div></div>`;
+}
+
+function Tray({ m, toggle, pause, resume, go, hover, setHover }) {
+  const { used } = computeSegments(m.apps, m.sys, TOTAL);
+  const f = m.apps.find(a => a.focus), thr = m.apps.filter(a => a.cap || a.frozen).map(a => a.n);
+  return html`<div class="pane" style=${{ display: 'grid', placeItems: 'start center', paddingTop: 40 }}><div class="tray" role="group" aria-label="Tray popup preview">
+    <div class="th"><b>Trim</b><span class="mut">${m.active ? m.profiles.find(p => p.id === m.active).name : 'Automatic'}</span></div>
+    <div><span class="mut">Focused</span><div>${f ? f.n + ', protected' : 'No app in focus'}</div></div>
+    <${Bar} m=${m} hover=${hover} setHover=${setHover} mini=${true} />
+    <div>${used.toFixed(2)} of ${TOTAL} GiB in use. ${thr.length ? 'Throttled: ' + thr.join(', ') + '.' : 'Nothing is throttled.'}</div>
+    ${m.profiles.map(p => html`<button class="b" key=${p.id} onClick=${() => toggle(p.id)}>${(m.active === p.id ? 'Turn off ' : 'Use ') + p.name}</button>`)}
+    <button class="b" onClick=${m.paused ? resume : pause}>${m.paused ? 'Resume Trim' : 'Pause Trim for 1 hour'}</button>
+    <button class="b p" onClick=${() => go('ov')}>Open Trim</button></div></div>`;
+}
+
+function Palette({ cmds, onClose }) {
+  const [q, setQ] = useState(''), [sel, setSel] = useState(0), ref = useRef(null);
+  useEffect(() => { ref.current && ref.current.focus(); }, []);
+  const list = cmds.filter(c => c[0].toLowerCase().includes(q.toLowerCase()));
+  const run = c => { onClose(); c[1](); };
+  const key = e => {
+    if (e.key === 'Escape') onClose();
+    if (e.key === 'ArrowDown') { e.preventDefault(); setSel(Math.min(sel + 1, list.length - 1)); }
+    if (e.key === 'ArrowUp') { e.preventDefault(); setSel(Math.max(sel - 1, 0)); }
+    if (e.key === 'Enter' && list[sel]) run(list[sel]);
+  };
+  return html`<div class="ov" onMouseDown=${e => { if (e.target === e.currentTarget) onClose(); }}><div class="pal" role="dialog" aria-modal="true" aria-label="Command menu">
+    <input ref=${ref} placeholder="Type a command" aria-label="Command" value=${q} onChange=${e => { setQ(e.target.value); setSel(0); }} onKeyDown=${key} />
+    <ul role="listbox">${list.length ? list.map((c, i) => html`<li key=${c[0]} role="option" aria-selected=${i === sel} onClick=${() => run(c)}>${c[0]}</li>`) : html`<li class="mut">No matching command</li>`}</ul></div></div>`;
+}
+
+function App() {
+  const [m, setM] = useState(init), [scr, setScr] = useState('ov'), [pal, setPal] = useState(false);
+  const [hover, setHover] = useState(null), [menu, setMenu] = useState(null), [draft, setDraft] = useState(null);
+  const T = useRef([]);
+  const act = fn => setM(p => { const n = structuredClone(p); fn(n); return n; });
+  const later = (ms, fn) => T.current.push(setTimeout(() => act(fn), ms));
+  const go = s => { setScr(s); setDraft(null); };
+  useEffect(() => {
+    const k = e => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setPal(p => !p); } };
+    const c = e => { if (!e.target.closest('.mw')) setMenu(null); };
+    window.addEventListener('keydown', k); window.addEventListener('click', c);
+    return () => { window.removeEventListener('keydown', k); window.removeEventListener('click', c); };
+  }, []);
+
+  const toggle = id => act(n => {
+    const p = n.profiles.find(x => x.id === id); n.active = n.active === id ? null : id;
+    say(n, n.active ? 'Switched to the ' + p.name + ' profile. It covers ' + p.items.length + ' apps.' : 'Turned off the ' + p.name + ' profile. Trim is back to automatic mode.');
   });
-  later(3800, () => { get('ij').m = 2.1; if (!PAUSED) say('IntelliJ IDEA settled at 2.1 GiB. No freeze.'); });
-}
-$('sim').onclick = launch;
-$('rst').onclick = () => { reset(); show('ov'); };
+  const pause = () => { const t = new Date(Date.now() + 3600000).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }); act(n => { n.paused = t; say(n, 'Trim paused until ' + t + '. It resumes by itself.'); }); };
+  const resume = () => act(n => { n.paused = null; say(n, 'Trim resumed.'); });
+  const reset = () => { T.current.forEach(clearTimeout); T.current = []; setM(init()); go('ov'); };
+  // scripted memory spike so the automatic mode can be watched working
+  const spike = () => {
+    if (m.sim) return; go('ov');
+    act(n => { n.sim = true; ap(n, 'docker').m = 1.2; n.pr = 9; if (!n.paused) n.fc = 40; say(n, 'Docker containers started and memory is climbing.'); });
+    later(1300, n => { ap(n, 'docker').m = 1.9; n.pr = 17; if (!n.paused) { n.fc = 14; say(n, 'Memory is climbing 0.3 GiB every 10 seconds. Making room now.'); } });
+    later(2700, n => {
+      if (n.paused) { ap(n, 'docker').m = 2.3; n.apps = n.apps.filter(a => a.id !== 'jh'); n.pr = 21; say(n, 'Memory ran out while Trim was paused. earlyoom closed JobHunter and its unsaved work was lost.'); return; }
+      const z = ap(n, 'zen'), j = ap(n, 'jh'), d = ap(n, 'docker');
+      z.m = 1.5; z.cap = 1.5; j.m = 0.3; j.frozen = true; d.cap = 2.0; n.fc = null; n.pr = 6;
+      say(n, 'Held Zen Browser at 1.5 GiB so IntelliJ IDEA keeps its memory.');
+      say(n, 'Froze JobHunter after 4 minutes idle and moved 0.5 GiB of its pages to zram.');
+      say(n, 'Held Docker at 2.0 GiB while its containers were still growing.');
+    });
+    later(4000, n => { n.pr = 2; });
+  };
 
-// command menu
-const CMDS = () => [
-  ['Start IntelliJ (prototype)', launch],
-  ['Reset prototype', () => { reset(); show('ov'); }],
-  [PAUSED ? 'Resume governor' : 'Pause governor', () => $('pause').click()],
-  ...Object.keys(PROFILES).map(p => ['Switch to ' + p + ' profile', () => { PROFILE = p; say('Switched to the ' + p + ' profile. ' + PROFILES[p]); render(); }]),
-  ['Go to Overview', () => show('ov')], ['Go to Crash reports', () => show('cr')], ['Go to Setup', () => show('su')]
-];
-let SEL = 0, LIST = [];
-function paint() {
-  const q = $('q').value.toLowerCase();
-  LIST = CMDS().filter(c => c[0].toLowerCase().includes(q)); SEL = Math.min(SEL, Math.max(LIST.length - 1, 0));
-  $('cmds').innerHTML = LIST.length ? LIST.map((c, i) => `<li role="option" aria-selected="${i === SEL}" data-i="${i}">${c[0]}</li>`).join('') : '<li class="empty">No matching command</li>';
-}
-const openPal = () => { $('ovl').hidden = false; $('q').value = ''; SEL = 0; paint(); $('q').focus(); };
-const closePal = () => { $('ovl').hidden = true; };
-const run = i => { if (LIST[i]) { closePal(); LIST[i][1](); } };
-$('open').onclick = openPal;
-$('q').addEventListener('input', () => { SEL = 0; paint(); });
-$('cmds').addEventListener('click', e => { const li = e.target.closest('li[data-i]'); if (li) run(+li.dataset.i); });
-$('ovl').addEventListener('mousedown', e => { if (e.target === $('ovl')) closePal(); });
-document.addEventListener('keydown', e => {
-  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); $('ovl').hidden ? openPal() : closePal(); return; }
-  if ($('ovl').hidden) return;
-  if (e.key === 'Escape') closePal();
-  if (e.key === 'ArrowDown') { e.preventDefault(); SEL = Math.min(SEL + 1, LIST.length - 1); paint(); }
-  if (e.key === 'ArrowUp') { e.preventDefault(); SEL = Math.max(SEL - 1, 0); paint(); }
-  if (e.key === 'Enter') run(SEL);
-});
+  const cmds = [['Go to Overview', () => go('ov')], ['Go to Profiles', () => go('pf')], ['Go to Crash reports', () => go('cr')], ['Go to Setup', () => go('su')],
+    ...m.profiles.map(p => [(m.active === p.id ? 'Turn off ' : 'Switch to ') + p.name + ' profile', () => toggle(p.id)]),
+    m.paused ? ['Resume Trim', resume] : ['Pause Trim for 1 hour', pause],
+    ['Prototype: simulate a memory spike', spike], ['Prototype: reset', reset]];
+  const left = Object.values(m.setup).filter(v => !v).length;
+  const NAV = [['ov', 'Overview'], ['pf', 'Profiles'], ['cr', 'Crash reports', '1'], ['su', 'Setup', left || '']];
+  const TITLE = { ov: 'Overview', pf: 'Profiles', cr: 'Crash reports', su: 'Setup', tp: 'Tray popup' };
 
-reset();
+  return html`<div class="app">
+    <nav class="side" aria-label="Main">
+      <div class="ws"><span class="logo" aria-hidden="true">T</span>Trim</div>
+      <button class="srch" onClick=${() => setPal(true)}><span>Search</span><kbd>Ctrl K</kbd></button>
+      ${NAV.map(x => html`<button key=${x[0]} class="nav" aria-current=${scr === x[0] ? 'page' : undefined} onClick=${() => go(x[0])}>${x[1]}${x[2] ? html`<b>${x[2]}</b>` : null}</button>`)}
+      <div class="grp">Profiles</div>
+      <div role="radiogroup" aria-label="Active profile">${m.profiles.map(p => html`<button key=${p.id} class="nav" role="radio" aria-checked=${m.active === p.id} onClick=${() => toggle(p.id)}><span class="pdot"></span>${p.name}</button>`)}</div>
+      <button class="nav" onClick=${() => { setScr('pf'); setDraft({ name: '', items: [] }); }}><span class="plus">+</span>New profile</button>
+      <div class="grp">Preview</div>
+      <button class="nav" aria-current=${scr === 'tp' ? 'page' : undefined} onClick=${() => go('tp')}>Tray popup</button>
+      ${m.paused && html`<div class="stat off"><span class="sd"></span><span>Paused until ${m.paused}. <button class="lnk" onClick=${resume}>Resume</button></span></div>`}
+    </nav>
+    <div class="main"><div class="hd"><h1>${TITLE[scr]}</h1></div>
+      ${scr === 'ov' && html`<${Overview} m=${m} act=${act} hover=${hover} setHover=${setHover} menu=${menu} setMenu=${setMenu} />`}
+      ${scr === 'pf' && html`<${Profiles} m=${m} act=${act} d=${draft} setD=${setDraft} toggle=${toggle} />`}
+      ${scr === 'cr' && html`<${Crash} />`}
+      ${scr === 'su' && html`<${Setup} m=${m} act=${act} />`}
+      ${scr === 'tp' && html`<${Tray} m=${m} toggle=${toggle} pause=${pause} resume=${resume} go=${go} hover=${hover} setHover=${setHover} />`}
+    </div>
+    ${pal && html`<${Palette} cmds=${cmds} onClose=${() => setPal(false)} />`}
+  </div>`;
+}
+ReactDOM.createRoot(document.getElementById('root')).render(html`<${App} />`);
 </script>
 </body>
 </html>

@@ -1,0 +1,39 @@
+@import "tailwindcss";
+@import "@fontsource-variable/inter";
+
+:root {
+  --ground: #0f1011;
+  --sidebar: #0b0c0d;
+  --raised: #16171a;
+  --hover: #1c1d20;
+  --line: #232427;
+  --text: #f7f8f8;
+  --muted: #8a8f98;
+  --accent: #5e6ad2;
+  --success: #4cb782;
+  --warning: #f2c94c;
+  --danger: #eb5757;
+  --bar-h: 32px;
+}
+
+@media (prefers-color-scheme: light) {
+  :root {
+    --ground: #ffffff;
+    --sidebar: #f7f8f8;
+    --raised: #f4f5f8;
+    --hover: #eceef2;
+    --line: #e2e4e9;
+    --text: #0f1011;
+    --muted: #62666d;
+  }
+}
+
+body {
+  background: var(--ground);
+  color: var(--text);
+  font-family: "Inter Variable", system-ui, sans-serif;
+  font-size: 13px;
+  margin: 0;
+}
+
+.tabular { font-variant-numeric: tabular-nums; }
