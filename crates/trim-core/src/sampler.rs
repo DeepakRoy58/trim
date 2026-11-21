@@ -1,5 +1,6 @@
 // read /proc and sysfs. no allocations beyond needed.
 use crate::model::{CpuInfo, MemoryInfo, Pressure, Sample};
+use crate::process;
 use anyhow::Result;
 use std::fs;
 
@@ -149,11 +150,25 @@ pub fn sample() -> Sample {
         usage_percent: read_cpu_usage(),
         temp_c: temp,
     };
+    let procs = process::read_procs();
+    let focused = process::get_focused_pid();
+    let (groups, sysmem) = process::group_procs(&procs, focused);
+    let app_groups: Vec<crate::model::AppGroup> = groups.iter().map(|g| crate::model::AppGroup {
+        name: g.name.clone(),
+        pss_kb: g.pss_kb,
+        approx: g.approx,
+        focused: g.focused,
+        color: g.color.clone(),
+        pid_count: g.pids.len() as u32,
+    }).collect();
     Sample {
         ts_ms: chrono::Utc::now().timestamp_millis(),
         mem,
         pressure,
         cpu,
         processes: Vec::new(),
+        app_groups,
+        sysmem_kb: sysmem,
+        focused_pid: focused,
     }
 }
