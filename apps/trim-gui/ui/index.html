@@ -549,6 +549,7 @@ function beginPanel(type, groupId) {
   var g = currentGroup(groupId);
   if (!g) return;
   ui.openPanel = groupId;
+  ui.panelName = (currentGroup(groupId) || {}).name || "App";
   ui.panelType = type;
   ui.customGiB = "";
   ui.selectedPreset = null;
@@ -669,7 +670,7 @@ function renderPanel() {
 }
 
 function closePanels() {
-  ui.openPanel = null; ui.panelType = null; ui.panelNode = null;
+  ui.openPanel = null; ui.panelType = null; ui.panelNode = null; ui.panelName = null;
   ui.panelGone = false; ui.frozenOrder = null; ui.selectedPreset = null;
   portal.innerHTML = "";
   document.querySelectorAll(".app-row.pill-open").forEach(function (r) { r.classList.remove("pill-open"); });
