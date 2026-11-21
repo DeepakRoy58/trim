@@ -26,11 +26,17 @@ fn start_sampler() {
             .iter()
             .map(|g| AppGroup {
                 name: g.name.clone(),
+                group_id: g.group_id.clone(),
                 pss_kb: g.pss_kb,
                 approx: g.approx,
                 focused: g.focused,
                 color: g.color.clone(),
                 pid_count: g.pids.len() as u32,
+                cpu_percent: g.cpu_percent,
+                members: g.members.clone(),
+                cap_bytes: None,
+                frozen: false,
+                protected: g.protected,
             })
             .collect();
         if let Ok(mut slot) = groups().lock() {
@@ -51,10 +57,12 @@ fn start_sampler() {
             usage_percent: trim_core::sampler::read_cpu_usage(),
             temp_c: trim_core::sampler::read_cpu_temp(),
         };
-        let (cached, focused_pid) = match groups().lock() {
+        let (mut cached, focused_pid) = match groups().lock() {
             Ok(g) => g.clone(),
             Err(_) => (Vec::new(), None),
         };
+        let (core_temps, core_labels) = trim_core::sampler::read_core_temps();
+        apply_action_state(&mut cached);
         let used = mem.total_kb.saturating_sub(mem.available_kb);
         let sum: u64 = cached.iter().map(|g| g.pss_kb).sum();
         let sample = Sample {
@@ -66,6 +74,8 @@ fn start_sampler() {
             app_groups: cached,
             sysmem_kb: used.saturating_sub(sum),
             focused_pid,
+            core_temps,
+            core_labels,
         };
         if let Ok(json) = serde_json::to_string(&sample) {
             if let Ok(mut slot) = latest().lock() {
@@ -94,7 +104,10 @@ pub fn run() {
                     .unwrap()
             }
         })
-        .invoke_handler(tauri::generate_handler![get_sample, get_setup, log_frontend])
+        .invoke_handler(tauri::generate_handler![
+            get_sample, get_setup, log_frontend,
+            limit_group, remove_limit, freeze_group, resume_group, release_all, quit_group
+        ])
         .setup(|app| {
             start_sampler();
             // the window is built here so the custom protocol is the only load path.
@@ -123,6 +136,66 @@ async fn get_sample() -> Result<String, String> {
     tauri::async_runtime::spawn_blocking(|| {
         let s = trim_core::sampler::sample();
         serde_json::to_string(&s).map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn limit_group(group_id: String, name: String, pids: Vec<u32>, cap_bytes: u64) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let back = trim_core::actions::limit(&group_id, &name, &pids, cap_bytes)?;
+        Ok(format!("held {} at {} gib because you asked.", name, cap_bytes as f64 / 1073741824.0))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn remove_limit(group_id: String) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        trim_core::actions::remove_limit(&group_id)?;
+        Ok("removed the limit.".to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn freeze_group(group_id: String, name: String, pids: Vec<u32>) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        trim_core::actions::freeze(&group_id, &name, &pids)?;
+        Ok(format!("froze {}.", name))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn resume_group(group_id: String, name: String) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        trim_core::actions::resume(&group_id)?;
+        Ok(format!("resumed {}.", name))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn release_all() -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        trim_core::actions::release_all()?;
+        Ok("released every limit and resumed every frozen app.".to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn quit_group(group_id: String, root_pid: u32, pids: Vec<u32>) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        trim_core::actions::quit(&group_id, root_pid, &pids)?;
+        Ok(format!("quit {}.", group_id))
     })
     .await
     .map_err(|e| e.to_string())?
