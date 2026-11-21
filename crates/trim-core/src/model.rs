@@ -32,13 +32,27 @@ pub struct ProcessInfo {
 
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct MemberInfo {
+    pub pid: u32,
+    pub name: String,
+    pub pss_kb: u64,
+    pub cpu_percent: f64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AppGroup {
     pub name: String,
+    pub group_id: String,
     pub pss_kb: u64,
     pub approx: bool,
     pub focused: bool,
     pub color: String,
     pub pid_count: u32,
+    pub cpu_percent: f64,
+    pub members: Vec<MemberInfo>,
+    pub cap_bytes: Option<u64>,
+    pub frozen: bool,
+    pub protected: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -51,6 +65,8 @@ pub struct Sample {
     pub app_groups: Vec<AppGroup>,
     pub sysmem_kb: u64,
     pub focused_pid: Option<u32>,
+    pub core_temps: Vec<f64>,
+    pub core_labels: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
