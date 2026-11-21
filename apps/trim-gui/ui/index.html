@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trim</title>
+<link rel="icon" href="icon.png">
+<style>
+  :root {
+    --ground:#0f0f10; --sidebar:#0b0b0c; --raised:#161617; --hover:#1d1d1f;
+    --line:#262628; --text:#f2f2f3; --muted:#9a9a9f; --faint:#6b6b70;
+    --success:#5fbf7f; --warning:#e5a24a; --danger:#e5645a;
+    --focus:#5e6ad2; --system:#62666d; --other:#8f9299; --bar-h:32px;
+  }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  html,body { background:var(--ground); color:var(--text); font-family:"SF Pro Text",system-ui,sans-serif; font-size:15px; line-height:22px; height:100%; }
+  .layout { display:flex; height:100vh; overflow:hidden; }
+  .sidebar { width:232px; background:var(--sidebar); border-right:1px solid var(--line); padding:16px 12px; display:flex; flex-direction:column; gap:2px; flex-shrink:0; }
+  .brand { font-weight:500; font-size:15px; margin-bottom:14px; display:flex; align-items:center; gap:8px; padding:0 8px; }
+  .brand img { width:24px; height:24px; border-radius:5px; display:block; }
+  .search-btn { height:36px; border:1px solid var(--line); background:transparent; color:var(--muted); border-radius:6px; padding:0 12px; font-size:14px; cursor:pointer; display:flex; align-items:center; justify-content:space-between; width:100%; margin-bottom:8px; }
+  .search-btn:hover { background:var(--hover); color:var(--text); }
+  .kbd { font-size:11px; color:var(--muted); background:var(--hover); padding:1px 6px; border-radius:3px; }
+  .nav { background:transparent; border:none; color:var(--muted); text-align:left; padding:0 8px; border-radius:6px; cursor:pointer; font-size:15px; width:100%; height:36px; display:flex; align-items:center; }
+  .nav.active { background:var(--hover); color:var(--text); font-weight:500; }
+  .nav:hover { background:var(--hover); color:var(--text); }
+  .sidebar-foot { margin-top:auto; color:var(--faint); font-size:13px; padding:8px; }
+  .main { flex:1; display:flex; flex-direction:column; min-width:0; }
+  .header { height:48px; border-bottom:1px solid var(--line); display:flex; align-items:center; padding:0 32px; flex-shrink:0; }
+  .title { font-weight:500; font-size:15px; }
+  .content { padding:24px 32px 48px; flex:1; overflow:auto; }
+  .big { font-size:40px; font-weight:600; font-variant-numeric:tabular-nums; line-height:44px; }
+  .unit { font-size:15px; color:var(--muted); font-weight:400; margin-left:6px; }
+  .sub { color:var(--muted); margin:4px 0 10px; font-size:15px; }
+  .props { display:flex; gap:24px; color:var(--muted); font-size:14px; margin-bottom:18px; flex-wrap:wrap; }
+  .props span { white-space:nowrap; }
+  .props .val { color:var(--text); font-weight:500; }
+  .props .warn { color:var(--warning); }
+  .props .danger { color:var(--danger); }
+  .bar-wrap { margin:18px 0 4px; }
+  .bar { height:var(--bar-h); background:var(--line); border-radius:6px; overflow:hidden; display:flex; gap:2px; }
+  .seg { min-width:3px; border-radius:4px; transition:flex-basis .5s ease-out; }
+  .seg:hover { filter:brightness(1.15); }
+  .free-space { background:repeating-linear-gradient(135deg,var(--hover) 0 5px,transparent 5px 10px); border-radius:4px; }
+  .bar-label { font-size:13px; color:var(--muted); margin-top:6px; text-align:right; }
+  .group-header { font-size:14px; font-weight:500; color:var(--muted); margin:18px 0 6px; display:flex; align-items:center; gap:8px; }
+  .group-header .count { color:var(--faint); font-size:13px; font-weight:400; }
+  .app-row { height:46px; display:flex; align-items:center; gap:12px; padding:0 8px; border-radius:6px; }
+  .app-row:hover { background:var(--hover); }
+  .dot { width:10px; height:10px; border-radius:3px; flex-shrink:0; }
+  .app-name { font-size:15px; font-weight:500; min-width:160px; max-width:280px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .app-state { font-size:14px; color:var(--muted); flex:1; }
+  .app-mem { font-variant-numeric:tabular-nums; font-size:15px; width:110px; text-align:right; }
+  .chart-block { margin-top:28px; }
+  .chart-head { display:flex; align-items:baseline; gap:10px; margin-bottom:2px; }
+  .chart-title { font-size:14px; color:var(--muted); font-weight:400; }
+  .chart-value { font-size:15px; font-weight:500; }
+  .charts { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:20px; margin-top:12px; }
+  @media (max-width:900px) { .charts { grid-template-columns:1fr; } }
+  .card { background:var(--raised); border:1px solid var(--line); border-radius:8px; padding:14px; }
+  .card-title { font-size:14px; color:var(--muted); }
+  .card-value { font-size:15px; font-weight:500; margin-bottom:6px; }
+  .chart { width:100%; height:140px; display:block; }
+  .chart-empty { height:140px; display:flex; align-items:center; justify-content:center; color:var(--faint); font-size:13px; }
+  .axis { font-size:13px; fill:var(--faint); }
+  .legend { display:flex; flex-wrap:wrap; gap:10px 16px; margin-top:8px; font-size:13px; color:var(--muted); }
+  .legend span { display:flex; align-items:center; gap:6px; }
+  .legend i { width:9px; height:9px; border-radius:2px; display:inline-block; }
+  .setup-row { display:flex; justify-content:space-between; align-items:center; padding:16px 0; border-bottom:1px solid var(--line); gap:16px; }
+  .setup-row h3 { font-size:15px; font-weight:500; margin-bottom:2px; }
+  .setup-row p { color:var(--muted); font-size:14px; }
+  .tag { font-size:13px; padding:2px 8px; border-radius:4px; background:var(--hover); color:var(--muted); white-space:nowrap; }
+  .tag.on { background:rgba(95,191,127,.15); color:var(--success); }
+  .tag.warn { background:rgba(229,162,74,.15); color:var(--warning); }
+  .empty-state { color:var(--muted); font-size:15px; padding:20px 0; }
+  .loading { color:var(--muted); font-size:15px; padding:24px 0; }
+  .error { color:var(--danger); font-size:14px; padding:12px 0; white-space:pre-wrap; }
+  .blackbox { background:var(--raised); border:1px solid var(--line); border-radius:8px; padding:16px; margin-bottom:20px; }
+  .seen-table { width:100%; border-collapse:collapse; }
+  .seen-table th { text-align:left; font-size:13px; color:var(--muted); font-weight:500; padding:8px 0; border-bottom:1px solid var(--line); }
+  .seen-table td { padding:8px 0; border-bottom:1px solid var(--line); font-size:14px; font-variant-numeric:tabular-nums; }
+  .overlay { position:fixed; inset:0; background:rgba(0,0,0,.5); display:none; justify-content:center; padding-top:90px; z-index:100; }
+  .overlay.show { display:flex; }
+  .menu { background:var(--raised); border:1px solid var(--line); border-radius:10px; width:520px; padding:12px; box-shadow:0 20px 60px rgba(0,0,0,.5); max-height:380px; overflow:auto; }
+  .menu input { width:100%; background:var(--ground); border:1px solid var(--line); color:var(--text); padding:8px 12px; border-radius:6px; font-size:15px; height:42px; outline:none; }
+  .menu ul { list-style:none; padding:0; margin:8px 0 0; }
+  .menu li { padding:0 12px; border-radius:6px; cursor:pointer; font-size:15px; height:36px; display:flex; align-items:center; }
+  .menu li:hover { background:var(--hover); }
+</style>
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="brand"><img src="icon.png" alt="Trim">Trim</div>
+    <button class="search-btn" id="search-btn">Search <span class="kbd">Ctrl K</span></button>
+    <button class="nav" data-route="overview">Overview</button>
+    <button class="nav" data-route="profiles">Profiles</button>
+    <button class="nav" data-route="crash">Crash reports</button>
+    <button class="nav" data-route="setup">Setup</button>
+    <div class="sidebar-foot" id="sidebar-foot"></div>
+  </aside>
+  <main class="main">
+    <header class="header"><span class="title" id="page-title">Overview</span></header>
+    <div class="content" id="content"><div class="loading">Reading your system</div></div>
+  </main>
+</div>
+
+<div class="overlay" id="cmd-overlay">
+  <div class="menu">
+    <input type="text" placeholder="Go to..." id="cmd-input">
+    <ul id="cmd-list"></ul>
+  </div>
+</div>
+
+<script>
+"use strict";
+var invoke = window.__TAURI_INTERNALS__ ? window.__TAURI_INTERNALS__.invoke : null;
+
+function reportError(msg) {
+  try { if (invoke) invoke("log_frontend", { message: String(msg) }); } catch (e) {}
+}
+window.addEventListener("error", function (e) { reportError("error: " + (e.message || e.error)); });
+window.addEventListener("unhandledrejection", function (e) { reportError("reject: " + (e.reason && e.reason.message ? e.reason.message : e.reason)); });
+
+var PALETTE = ["#f2994a", "#bb87fc", "#52b4c4", "#4cb782", "#e5815a", "#d9788b", "#a8b2c0", "#f2c94c"];
+var FOCUS_COLOR = "#5e6ad2";
+var SYSTEM_COLOR = "#62666d";
+var OTHER_COLOR = "#8f9299";
+var appColors = Object.create(null);
+var paletteCursor = 0;
+
+function colorFor(name, focused) {
+  if (focused) return FOCUS_COLOR;
+  if (!appColors[name]) {
+    appColors[name] = PALETTE[paletteCursor % PALETTE.length];
+    paletteCursor++;
+  }
+  return appColors[name];
+}
+
+function fmt(kb) {
+  if (!isFinite(kb) || kb < 0) kb = 0;
+  var mib = kb / 1024;
+  var gib = mib / 1024;
+  if (gib >= 1) {
+    var v = Math.floor(gib * 100) / 100;
+    return (gib >= 10 ? v.toFixed(1) : v.toFixed(2)) + " GiB";
+  }
+  return Math.floor(mib) + " MiB";
+}
+
+function pressureBand(p) {
+  if (p < 10) return { label: "Calm", color: "var(--text)" };
+  if (p <= 25) return { label: "Busy", color: "var(--warning)" };
+  return { label: "Tight", color: "var(--danger)" };
+}
+
+var state = {
+  page: "overview",
+  sample: null,
+  setup: null,
+  error: "",
+  history: [],
+};
+
+function applySample(s) {
+  state.sample = s;
+  state.error = "";
+  var groups = (s.app_groups || []).slice().sort(function (a, b) { return b.pss_kb - a.pss_kb; });
+  var totalKb = s.mem.total_kb || 1;
+  var point = {
+    t: s.ts_ms,
+    mem: groups.map(function (g) {
+      return { name: g.name, kb: g.pss_kb, color: colorFor(g.name, g.focused) };
+    }),
+    systemKb: s.sysmem_kb,
+    pressure: s.pressure.some_avg10,
+    temp: s.cpu.temp_c,
+    cpu: s.cpu.usage_percent,
+  };
+  state.history.push(point);
+  if (state.history.length > 300) state.history.shift();
+  render();
+}
+
+function refresh() {
+  if (!invoke) {
+    state.error = "Trim cannot reach its data layer.";
+    render();
+    return;
+  }
+  invoke("get_sample").then(function (raw) {
+    applySample(typeof raw === "string" ? JSON.parse(raw) : raw);
+  }).catch(function (e) {
+    state.error = "Trim could not read your system: " + (e && e.message ? e.message : e);
+    reportError(state.error);
+    render();
+  });
+}
+
+function loadSetup() {
+  if (!invoke) return;
+  invoke("get_setup").then(function (raw) {
+    state.setup = typeof raw === "string" ? JSON.parse(raw) : raw;
+    if (state.page === "setup") render();
+  }).catch(function (e) { reportError("setup: " + e); });
+}
+
+function route() {
+  var h = (location.hash || "#overview").replace("#", "");
+  if (["overview", "profiles", "crash", "setup"].indexOf(h) < 0) h = "overview";
+  state.page = h;
+  var titles = { overview: "Overview", profiles: "Profiles", crash: "Crash reports", setup: "Setup" };
+  document.getElementById("page-title").textContent = titles[h];
+  var navs = document.querySelectorAll(".nav");
+  for (var i = 0; i < navs.length; i++) {
+    navs[i].classList.toggle("active", navs[i].getAttribute("data-route") === h);
+  }
+  render();
+}
+
+function go(page) {
+  location.hash = page;
+}
+
+document.querySelectorAll(".nav").forEach(function (b) {
+  b.addEventListener("click", function () { go(b.getAttribute("data-route")); });
+});
+document.getElementById("search-btn").addEventListener("click", openCmd);
+window.addEventListener("hashchange", route);
+
+function openCmd() {
+  document.getElementById("cmd-overlay").classList.add("show");
+  var input = document.getElementById("cmd-input");
+  input.value = "";
+  input.focus();
+  buildCmdList("");
+}
+function closeCmd() { document.getElementById("cmd-overlay").classList.remove("show"); }
+document.getElementById("cmd-overlay").addEventListener("click", function (e) {
+  if (e.target.id === "cmd-overlay") closeCmd();
+});
+document.getElementById("cmd-input").addEventListener("input", function (e) { buildCmdList(e.target.value.toLowerCase()); });
+document.addEventListener("keydown", function (e) {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); openCmd(); }
+  if (e.key === "Escape") closeCmd();
+});
+function buildCmdList(filter) {
+  var items = [
+    { label: "Overview", route: "overview" },
+    { label: "Profiles", route: "profiles" },
+    { label: "Crash reports", route: "crash" },
+    { label: "Setup", route: "setup" },
+  ];
+  var ul = document.getElementById("cmd-list");
+  ul.innerHTML = "";
+  items.filter(function (c) { return c.label.toLowerCase().indexOf(filter) >= 0; }).forEach(function (c) {
+    var li = document.createElement("li");
+    li.textContent = c.label;
+    li.addEventListener("click", function () { closeCmd(); go(c.route); });
+    ul.appendChild(li);
+  });
+}
+
+function el(tag, cls, text) {
+  var e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text;
+  return e;
+}
+
+function render() {
+  var c = document.getElementById("content");
+  c.innerHTML = "";
+  if (state.error) {
+    c.appendChild(el("div", "error", state.error));
+  }
+  if (state.page === "overview") renderOverview(c);
+  else if (state.page === "profiles") renderProfiles(c);
+  else if (state.page === "crash") renderCrash(c);
+  else if (state.page === "setup") renderSetup(c);
+}
+
+function renderOverview(c) {
+  var s = state.sample;
+  if (!s) {
+    if (!state.error) c.appendChild(el("div", "loading", "Reading your system"));
+    return;
+  }
+  var total = s.mem.total_kb;
+  var available = s.mem.available_kb;
+  var used = Math.max(0, total - available);
+  var swapUsed = Math.max(0, s.mem.swap_total_kb - s.mem.swap_free_kb);
+  var pressure = s.pressure.some_avg10;
+  var band = pressureBand(pressure);
+  var temp = s.cpu.temp_c;
+  var tempOk = temp != null && temp >= 10 && temp <= 120;
+  var tempColor = !tempOk ? "var(--muted)" : temp > 92 ? "var(--danger)" : temp > 85 ? "var(--warning)" : "var(--text)";
+
+  c.appendChild(el("div", "big", fmt(used)));
+  c.appendChild(el("div", "sub", "of " + fmt(total) + " in use"));
+
+  var props = el("div", "props");
+  function prop(label, value, color) {
+    var sp = el("span", null, label + " ");
+    var v = el("span", "val", value);
+    if (color) v.style.color = color;
+    sp.appendChild(v);
+    props.appendChild(sp);
+  }
+  prop("Available", fmt(available));
+  prop("Memory pressure", band.label + ", " + pressure.toFixed(1) + "%", band.color);
+  prop("Swap", fmt(swapUsed) + " of " + fmt(s.mem.swap_total_kb));
+  prop("CPU", Math.round(s.cpu.usage_percent) + "%");
+  prop("Temp", tempOk ? Math.round(temp) + " \u00b0C" : "Unavailable", tempColor);
+  c.appendChild(props);
+
+  var groups = (s.app_groups || []).slice().sort(function (a, b) { return b.pss_kb - a.pss_kb; });
+  var focused = groups.filter(function (g) { return g.focused; })[0] || null;
+  var others = groups.filter(function (g) { return !g.focused; });
+  var big = others.filter(function (g) { return g.pss_kb / total >= 0.012; }).slice(0, 9);
+  var bigNames = {};
+  big.forEach(function (g) { bigNames[g.name] = true; });
+  var small = others.filter(function (g) { return !bigNames[g.name]; });
+  var smallKb = small.reduce(function (a, g) { return a + g.pss_kb; }, 0);
+
+  var bar = el("div", "bar");
+  bar.setAttribute("data-testid", "memory-bar");
+  function seg(kb, color, title) {
+    var d = el("div", "seg");
+    d.style.flexBasis = Math.max(0.1, (kb / total) * 100).toFixed(3) + "%";
+    d.style.background = color;
+    d.title = title + " " + fmt(kb);
+    bar.appendChild(d);
+  }
+  if (focused) seg(focused.pss_kb, FOCUS_COLOR, focused.name);
+  big.forEach(function (g) { seg(g.pss_kb, colorFor(g.name, false), g.name); });
+  if (small.length) seg(smallKb, OTHER_COLOR, "Other apps (" + small.length + ")");
+  if (s.sysmem_kb > 0) seg(s.sysmem_kb, SYSTEM_COLOR, "System");
+  var availSeg = el("div", "free-space");
+  availSeg.style.flexBasis = Math.max(0.1, (available / total) * 100).toFixed(3) + "%";
+  availSeg.title = "Available " + fmt(available);
+  bar.appendChild(availSeg);
+
+  var wrap = el("div", "bar-wrap");
+  wrap.appendChild(bar);
+  wrap.appendChild(el("div", "bar-label", fmt(available) + " available"));
+  c.appendChild(wrap);
+
+  function row(g, focusedRow, color, stateText) {
+    var r = el("div", "app-row");
+    var dot = el("div", "dot");
+    dot.style.background = color;
+    r.appendChild(dot);
+    r.appendChild(el("span", "app-name", g.name));
+    r.appendChild(el("span", "app-state", stateText));
+    r.appendChild(el("span", "app-mem", fmt(g.pss_kb)));
+    return r;
+  }
+
+  if (focused) {
+    var fh = el("div", "group-header", "In focus ");
+    fh.appendChild(el("span", "count", "1"));
+    c.appendChild(fh);
+    c.appendChild(row(focused, true, FOCUS_COLOR, "In focus, protected"));
+  }
+
+  if (big.length) {
+    var bh = el("div", "group-header", "Background ");
+    bh.appendChild(el("span", "count", String(big.length + (small.length ? 1 : 0))));
+    c.appendChild(bh);
+    big.forEach(function (g) { c.appendChild(row(g, false, colorFor(g.name, false), "Background")); });
+    if (small.length) {
+      c.appendChild(row({ name: "Other apps (" + small.length + ")", pss_kb: smallKb }, false, OTHER_COLOR, "Below 1.2% of memory"));
+    }
+  } else if (!focused && !groups.length) {
+    c.appendChild(el("div", "empty-state", "No apps to group yet."));
+  }
+
+  c.appendChild(renderCharts(s));
+
+  document.getElementById("sidebar-foot").textContent = groups.length + " apps grouped";
+}
+
+function svgEl(tag, attrs) {
+  var e = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (var k in attrs) e.setAttribute(k, attrs[k]);
+  return e;
+}
+
+function stackedChart(points, key, maxValue, colorOf, fillOpacity) {
+  var W = 300, H = 140, padL = 34, padB = 16, padT = 6;
+  var svg = svgEl("svg", { viewBox: "0 0 " + W + " " + H, class: "chart", preserveAspectRatio: "none" });
+  var names = [];
+  points.forEach(function (p) { p[key].forEach(function (b) { if (names.indexOf(b.name) < 0) names.push(b.name); }); });
+  var n = points.length;
+  var x = function (i) { return padL + (n <= 1 ? 0 : (i / (n - 1)) * (W - padL - 2)); };
+  var y = function (v) { return padT + (1 - Math.min(1, v / maxValue)) * (H - padT - padB); };
+
+  var cum = points.map(function () { return 0; });
+  names.forEach(function (name) {
+    var top = [], bottom = [];
+    for (var i = 0; i < n; i++) {
+      var b = points[i][key].filter(function (x) { return x.name === name; })[0];
+      var v = b ? b.kb : 0;
+      var y0 = cum[i];
+      var y1 = y0 + v;
+      bottom.push([x(i), y(y0)]);
+      top.push([x(i), y(y1)]);
+      cum[i] = y1;
+    }
+    var d = "M" + bottom.map(function (p) { return p[0].toFixed(1) + " " + p[1].toFixed(1); }).join(" L");
+    for (var j = top.length - 1; j >= 0; j--) d += " L" + top[j][0].toFixed(1) + " " + top[j][1].toFixed(1);
+    d += " Z";
+    var color = colorOf(name);
+    svg.appendChild(svgEl("path", { d: d, fill: color, "fill-opacity": fillOpacity }));
+  });
+
+  var maxLabel = svgEl("text", { x: padL - 6, y: padT + 8, "text-anchor": "end", class: "axis" });
+  maxLabel.textContent = fmt(maxValue);
+  svg.appendChild(maxLabel);
+  var minLabel = svgEl("text", { x: padL - 6, y: H - padB, "text-anchor": "end", class: "axis" });
+  minLabel.textContent = "0";
+  svg.appendChild(minLabel);
+  var left = svgEl("text", { x: padL, y: H - 3, class: "axis" });
+  left.textContent = "5 min ago";
+  svg.appendChild(left);
+  var right = svgEl("text", { x: W - 2, y: H - 3, "text-anchor": "end", class: "axis" });
+  right.textContent = "now";
+  svg.appendChild(right);
+  return svg;
+}
+
+function lineChart(values, maxValue, color, bands) {
+  var W = 300, H = 140, padL = 34, padB = 16, padT = 6;
+  var svg = svgEl("svg", { viewBox: "0 0 " + W + " " + H, class: "chart", preserveAspectRatio: "none" });
+  var n = values.length;
+  var x = function (i) { return padL + (n <= 1 ? 0 : (i / (n - 1)) * (W - padL - 2)); };
+  var y = function (v) { return padT + (1 - Math.min(1, v / maxValue)) * (H - padT - padB); };
+  if (bands) {
+    bands.forEach(function (b) {
+      svg.appendChild(svgEl("rect", { x: padL, y: y(b.to), width: W - padL - 2, height: Math.max(0, y(b.from) - y(b.to)), fill: b.color, "fill-opacity": 0.1 }));
+    });
+  }
+  var d = "";
+  for (var i = 0; i < n; i++) d += (i ? " L" : "M") + x(i).toFixed(1) + " " + y(values[i]).toFixed(1);
+  svg.appendChild(svgEl("path", { d: d, fill: "none", stroke: color, "stroke-width": 2, "stroke-linejoin": "round" }));
+  var maxLabel = svgEl("text", { x: padL - 6, y: padT + 8, "text-anchor": "end", class: "axis" });
+  maxLabel.textContent = String(maxValue);
+  svg.appendChild(maxLabel);
+  var minLabel = svgEl("text", { x: padL - 6, y: H - padB, "text-anchor": "end", class: "axis" });
+  minLabel.textContent = "0";
+  svg.appendChild(minLabel);
+  var left = svgEl("text", { x: padL, y: H - 3, class: "axis" });
+  left.textContent = "5 min ago";
+  svg.appendChild(left);
+  var right = svgEl("text", { x: W - 2, y: H - 3, "text-anchor": "end", class: "axis" });
+  right.textContent = "now";
+  svg.appendChild(right);
+  return svg;
+}
+
+function renderCharts(s) {
+  var block = el("div", "chart-block");
+  var head = el("div", "chart-head");
+  head.appendChild(el("span", "chart-title", "History"));
+  block.appendChild(head);
+
+  if (state.history.length < 10) {
+    var empty = el("div", "card");
+    empty.appendChild(el("div", "chart-empty", "Collecting data"));
+    block.appendChild(empty);
+    return block;
+  }
+
+  var pts = state.history.slice(-300);
+  var total = s.mem.total_kb;
+  var grid = el("div", "charts");
+
+  var memCard = el("div", "card");
+  memCard.appendChild(el("div", "card-title", "Memory by app"));
+  memCard.appendChild(el("div", "card-value", fmt(s.mem.total_kb - s.mem.available_kb) + " in use"));
+  memCard.appendChild(stackedChart(pts, "mem", total, function (name) {
+    var found = pts[pts.length - 1].mem.filter(function (b) { return b.name === name; })[0];
+    return found ? found.color : OTHER_COLOR;
+  }, 0.7));
+  var legend = el("div", "legend");
+  var last = pts[pts.length - 1].mem.slice().sort(function (a, b) { return b.kb - a.kb; }).slice(0, 6);
+  last.forEach(function (b) {
+    var sp = el("span");
+    var i = el("i");
+    i.style.background = b.color;
+    sp.appendChild(i);
+    sp.appendChild(document.createTextNode(b.name + " " + fmt(b.kb)));
+    legend.appendChild(sp);
+  });
+  memCard.appendChild(legend);
+  grid.appendChild(memCard);
+
+  var pCard = el("div", "card");
+  pCard.appendChild(el("div", "card-title", "Memory pressure"));
+  pCard.appendChild(el("div", "card-value", pressureBand(s.pressure.some_avg10).label + ", " + s.pressure.some_avg10.toFixed(1) + "%"));
+  pCard.appendChild(lineChart(pts.map(function (p) { return p.pressure; }), 50, "var(--text)", [
+    { from: 0, to: 10, color: "#4cb782" },
+    { from: 10, to: 25, color: "#f2c94c" },
+    { from: 25, to: 50, color: "#e5645a" },
+  ]));
+  grid.appendChild(pCard);
+
+  var tCard = el("div", "card");
+  tCard.appendChild(el("div", "card-title", "Temperature"));
+  var tLast = pts[pts.length - 1].temp;
+  tCard.appendChild(el("div", "card-value", tLast != null ? Math.round(tLast) + " \u00b0C" : "Unavailable"));
+  tCard.appendChild(lineChart(pts.map(function (p) { return p.temp != null ? p.temp : 0; }), 100, "var(--text)"));
+  grid.appendChild(tCard);
+
+  var cCard = el("div", "card");
+  cCard.appendChild(el("div", "card-title", "CPU"));
+  cCard.appendChild(el("div", "card-value", Math.round(s.cpu.usage_percent) + "%"));
+  cCard.appendChild(lineChart(pts.map(function (p) { return p.cpu; }), 100, "var(--text)"));
+  grid.appendChild(cCard);
+
+  block.appendChild(grid);
+  return block;
+}
+
+function renderProfiles(c) {
+  c.appendChild(el("div", "group-header", "Profiles"));
+  c.appendChild(el("div", "empty-state", "No profiles yet. Trim already protects the app you are using. Create a profile when you want fixed rules for a kind of work."));
+  c.appendChild(el("div", "group-header", "Seen on this machine"));
+
+  var table = el("table", "seen-table");
+  var thead = el("thead");
+  var hr = el("tr");
+  ["App", "Now", "State", "Processes"].forEach(function (h) { hr.appendChild(el("th", null, h)); });
+  thead.appendChild(hr);
+  table.appendChild(thead);
+  var tbody = el("tbody");
+  var s = state.sample;
+  if (!s || !s.app_groups || !s.app_groups.length) {
+    var tr = el("tr");
+    var td = el("td", null, "Trim is still learning your apps.");
+    td.colSpan = 4;
+    td.style.color = "var(--muted)";
+    td.style.padding = "16px 0";
+    tr.appendChild(td);
+    tbody.appendChild(tr);
+  } else {
+    s.app_groups.slice().sort(function (a, b) { return b.pss_kb - a.pss_kb; }).forEach(function (g) {
+      var tr = el("tr");
+      var nameTd = el("td");
+      var dot = el("span", "dot");
+      dot.style.background = colorFor(g.name, g.focused);
+      dot.style.display = "inline-block";
+      dot.style.marginRight = "8px";
+      nameTd.appendChild(dot);
+      nameTd.appendChild(document.createTextNode(g.name));
+      tr.appendChild(nameTd);
+      tr.appendChild(el("td", null, fmt(g.pss_kb)));
+      tr.appendChild(el("td", null, g.focused ? "In focus" : "Background"));
+      tr.appendChild(el("td", null, String(g.pid_count)));
+      tbody.appendChild(tr);
+    });
+  }
+  table.appendChild(tbody);
+  c.appendChild(table);
+}
+
+function renderCrash(c) {
+  var s = state.sample;
+  var box = el("div", "blackbox");
+  box.appendChild(el("div", "card-title", "Black box"));
+  box.appendChild(el("div", "card-value", "Recording. " + state.history.length + " samples kept."));
+  if (state.history.length >= 10) {
+    var pts = state.history.slice(-60);
+    box.appendChild(lineChart(pts.map(function (p) { return p.temp != null ? p.temp : 0; }), 100, "var(--text)"));
+  } else {
+    box.appendChild(el("div", "chart-empty", "Collecting data"));
+  }
+  c.appendChild(box);
+  c.appendChild(el("div", "empty-state", "No crashes recorded. If your laptop shuts down unexpectedly, Trim shows what happened here."));
+}
+
+function renderSetup(c) {
+  var setup = state.setup;
+  c.appendChild(el("div", "group-header", "Setup"));
+  if (!setup) {
+    c.appendChild(el("div", "loading", "Checking your system"));
+    return;
+  }
+  function row(title, desc, on, onText) {
+    var r = el("div", "setup-row");
+    var info = el("div");
+    info.appendChild(el("h3", null, title));
+    info.appendChild(el("p", null, desc));
+    r.appendChild(info);
+    var tag = el("span", "tag" + (on ? " on" : ""), on ? onText : "Not set up");
+    r.appendChild(tag);
+    return r;
+  }
+  c.appendChild(row("Compress memory with zram", "Uses part of memory as compressed swap.", setup.zram, "On"));
+  c.appendChild(row("Stop runaway apps early", "Closes the biggest hog before the system freezes.", setup.earlyoom, "On"));
+  c.appendChild(row("Let Trim control CPU", "Delegates the cpu controller to your user session.", setup.cpu_delegated, "On"));
+  if (setup.jetbrains) {
+    c.appendChild(row("Cap JetBrains IDE heap", "Writes a lower heap limit to idea.vmoptions.", false, "On"));
+  }
+}
+
+refresh();
+loadSetup();
+route();
+setTimeout(function loop() {
+  refresh();
+  setTimeout(loop, 1000);
+}, 1000);
+</script>
+</body>
+</html>
