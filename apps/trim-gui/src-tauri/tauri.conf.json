@@ -20,7 +20,10 @@
           16,
           17,
           255
-        ]
+        ],
+        "decorations": true,
+        "transparent": false,
+        "resizable": true
       }
     ],
     "security": {
