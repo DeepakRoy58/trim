@@ -209,22 +209,52 @@ function render() {
 function renderOverview() {
   const c = document.getElementById('content');
   if (!sample) { c.innerHTML = '<div class="loading">Reading your system</div>'; return; }
-  const used = (sample.mem.total_kb - sample.mem.available_kb)/1024/1024;
-  const total = sample.mem.total_kb/1024/1024;
-  const free = sample.mem.available_kb/1024/1024;
+  const used = Math.floor((sample.mem.total_kb - sample.mem.available_kb)/1024/1024*100)/100;
+  const total = Math.floor(sample.mem.total_kb/1024/1024*100)/100;
+  const free = Math.floor(sample.mem.available_kb/1024/1024*100)/100;
   const pct = ((sample.mem.total_kb - sample.mem.available_kb)/sample.mem.total_kb*100).toFixed(1);
   const pressure = sample.pressure.some_avg10;
   const pLabel = pressureLabel(pressure);
   const pColor = pressure < 5 ? 'var(--text)' : pressure < 15 ? 'var(--warning)' : 'var(--danger)';
   const temp = sample.cpu.temp_c;
   const tempStr = (temp != null && temp >= 10 && temp <= 120) ? temp.toFixed(0) + ' \u00b0C' : 'Unavailable';
-  const swapUsed = (sample.mem.swap_total_kb - sample.mem.swap_free_kb)/1024/1024;
-  const swapTotal = sample.mem.swap_total_kb/1024/1024;
+  const swapUsed = Math.floor((sample.mem.swap_total_kb - sample.mem.swap_free_kb)/1024/1024*100)/100;
+  const swapTotal = Math.floor(sample.mem.swap_total_kb/1024/1024*100)/100;
   const cpu = sample.cpu.usage_percent;
   const tColor = tempColor(temp);
 
-  let barHtml = `<div class="seg" style="flex-basis:${pct}%; background:var(--text);" data-seg="focused"></div>`;
-  barHtml += `<div class="free-space" style="flex-basis:${(100-parseFloat(pct)).toFixed(1)}%;" data-seg="free"></div>`;
+  // build segments from app_groups
+  let segs = [];
+  const groups = sample.app_groups || [];
+  const total = sample.mem.total_kb;
+  // focused first
+  const focused = groups.find(g => g.focused);
+  if (focused) segs.push({name: focused.name, bytes: focused.pss_kb*1024, color: 'var(--text)'});
+  // others sorted by pss desc, above 1.2% of total
+  const others = groups.filter(g => !g.focused).sort((a,b) => b.pss_kb - a.pss_kb);
+  const big = others.filter(g => (g.pss_kb*1024/total) >= 0.012);
+  const small = others.filter(g => (g.pss_kb*1024/total) < 0.012);
+  const colors = ['#e59c4a','#d9788b','#7cc49a','#c3cf6a','#d6b68d','#e5815a','#a8a560','#c4675a','#e5b86a'];
+  let ci = 0;
+  const usedColors = new Set();
+  big.forEach(g => {
+    let c = colors[ci % colors.length];
+    while (usedColors.has(c)) { ci++; c = colors[ci % colors.length]; }
+    usedColors.add(c); ci++;
+    segs.push({name: g.name, bytes: g.pss_kb*1024, color: c});
+  });
+  if (small.length > 0) segs.push({name: 'Other apps ('+small.length+')', bytes: small.reduce((a,g)=>a+g.pss_kb*1024,0), color: 'var(--other)'});
+  const sysBytes = sample.sysmem_kb*1024;
+  segs.push({name: 'System', bytes: sysBytes, color: 'var(--sys)'});
+  const freeBytes = sample.mem.available_kb*1024;
+  segs.push({name: 'Free', bytes: freeBytes, color: null});
+  // build html
+  let barHtml = '';
+  segs.forEach(s => {
+    const w = (s.bytes/total*100).toFixed(2);
+    if (s.color === null) barHtml += `<div class="free-space" style="flex-basis:${w}%;" data-seg="free"></div>`;
+    else barHtml += `<div class="seg" style="flex-basis:${w}%; background:${s.color};" data-seg="app" title="${s.name}: ${(s.bytes/1024/1024).toFixed(2)} GiB"></div>`;
+  });
 
   c.innerHTML = `
     <div class="big">${used.toFixed(2)} <span class="unit">GiB</span></div>

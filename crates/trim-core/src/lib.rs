@@ -11,3 +11,4 @@ pub mod auto;
 pub mod feed;
 pub mod setup;
 pub mod crash;
+pub mod process;
