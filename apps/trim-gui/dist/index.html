@@ -11,7 +11,7 @@
   .layout { display:flex; height:100vh; }
   .sidebar { width:240px; background:var(--sidebar); border-right:1px solid var(--line); padding:16px 12px; display:flex; flex-direction:column; gap:2px; flex-shrink:0; }
   .brand { font-weight:500; font-size:15px; margin-bottom:12px; display:flex; align-items:center; gap:8px; padding:0 8px; }
-  .brand-mark { width:20px; height:20px; border-radius:4px; background:var(--text); display:flex; align-items:center; justify-content:center; color:var(--ground); font-size:12px; font-weight:600; }
+  .brand img { width:24px; height:24px; border-radius:4px; }
   .search-btn { height:36px; border:1px solid var(--line); background:transparent; color:var(--muted); border-radius:6px; padding:0 12px; font-size:14px; cursor:pointer; display:flex; align-items:center; justify-content:space-between; width:100%; margin-bottom:8px; }
   .search-btn:hover { background:var(--hover); color:var(--text); }
   .kbd { font-size:11px; color:var(--muted); background:var(--hover); padding:1px 6px; border-radius:3px; }
@@ -39,14 +39,14 @@
   .props { display:flex; gap:24px; color:var(--muted); font-size:14px; margin-bottom:20px; flex-wrap:wrap; }
   .props span { white-space:nowrap; }
   .props .val { color:var(--text); font-weight:500; }
+  .props .val.warn { color:var(--warning); }
+  .props .val.danger { color:var(--danger); }
   .bar-wrap { margin:20px 0; }
   .bar { height:var(--bar-h); background:var(--line); border-radius:6px; overflow:hidden; display:flex; gap:2px; }
   .seg { min-width:3px; border-radius:4px; transition:flex-basis 0.5s ease-out; position:relative; cursor:pointer; }
   .seg:hover { filter:brightness(1.15); }
   .free-space { background:repeating-linear-gradient(135deg,var(--hover) 0 5px,transparent 5px 10px); }
   .bar-label { font-size:14px; color:var(--muted); margin-top:6px; text-align:right; }
-  .cap-marker { position:absolute; bottom:-6px; width:2px; background:var(--text); }
-  .cap-label { position:absolute; bottom:-22px; font-size:13px; color:var(--muted); white-space:nowrap; }
   .forecast { background:var(--raised); border:1px solid var(--line); border-radius:8px; padding:12px 16px; margin:16px 0; font-size:15px; }
   .forecast.danger { border-color:var(--danger); color:var(--danger); }
   .group-header { font-size:14px; font-weight:500; color:var(--muted); margin:16px 0 8px; display:flex; align-items:center; gap:8px; }
@@ -57,10 +57,6 @@
   .app-name { font-size:15px; font-weight:500; min-width:160px; }
   .app-state { font-size:14px; color:var(--muted); flex:1; }
   .app-mem { font-variant-numeric:tabular-nums; font-size:15px; width:96px; text-align:right; }
-  .row-actions { display:none; gap:4px; }
-  .app-row:hover .row-actions { display:flex; }
-  .row-actions button { background:transparent; border:1px solid var(--line); color:var(--muted); padding:4px 8px; border-radius:4px; cursor:pointer; font-size:13px; }
-  .row-actions button:hover { background:var(--hover); color:var(--text); }
   .activity-title { font-size:15px; font-weight:500; margin-bottom:12px; }
   .activity-item { padding:8px 0; border-bottom:1px solid var(--line); }
   .activity-item .sentence { font-size:14px; color:var(--text); }
@@ -101,12 +97,18 @@
   .loading { color:var(--muted); font-size:15px; padding:24px 0; }
   .tooltip { position:absolute; background:var(--raised); border:1px solid var(--line); border-radius:6px; padding:8px 12px; font-size:14px; pointer-events:none; z-index:50; white-space:nowrap; box-shadow:0 4px 12px rgba(0,0,0,0.3); }
   .cap-label { font-size:13px; color:var(--muted); }
+  .chart { width:100%; height:140px; background:var(--raised); border-radius:6px; margin-top:8px; }
+  .seen-table { width:100%; border-collapse:collapse; }
+  .seen-table th { text-align:left; font-size:13px; color:var(--muted); font-weight:500; padding:8px 0; border-bottom:1px solid var(--line); }
+  .seen-table td { padding:8px 0; border-bottom:1px solid var(--line); font-size:14px; }
+  .blackbox { background:var(--raised); border:1px solid var(--line); border-radius:8px; padding:16px; margin-bottom:16px; }
+  .blackbox .chart { height:120px; }
 </style>
 </head>
 <body>
 <div class="layout">
   <aside class="sidebar">
-    <div class="brand"><div class="brand-mark">T</div> Trim</div>
+    <div class="brand"><img src="trim-icon.png" alt="trim" /> Trim</div>
     <button class="search-btn" onclick="openCmd()">Search <span class="kbd">Ctrl K</span></button>
     <button class="nav active" id="nav-overview" onclick="showPage('overview')">Overview</button>
     <button class="nav" id="nav-profiles" onclick="showPage('profiles')">Profiles</button>
@@ -137,8 +139,6 @@
   </div>
 </div>
 
-<div class="tooltip" id="tooltip" style="display:none;"></div>
-
 <script>
 let page = 'overview';
 let sample = null;
@@ -146,22 +146,14 @@ let paused = false;
 let profiles = [];
 let activityLog = [];
 
-const DATA_COLORS = ['#e59c4a','#d9788b','#7cc49a','#c3cf6a','#d6b68d','#e5815a','#a8a560','#c4675a','#e5b86a'];
-
-function hashColor(id) {
-  let h = 0;
-  for (let i = 0; i < id.length; i++) h = ((h << 5) - h + id.charCodeAt(i)) | 0;
-  return DATA_COLORS[Math.abs(h) % DATA_COLORS.length];
-}
-
 function showPage(p) {
   page = p;
   document.querySelectorAll('.nav').forEach(n => n.classList.remove('active'));
   const nav = document.getElementById('nav-' + p);
   if (nav) nav.classList.add('active');
-  document.getElementById('page-title').textContent = p.charAt(0).toUpperCase() + p.slice(1).replace('crash','Crash reports').replace('setup','Setup');
-  if (p === 'crash') document.getElementById('page-title').textContent = 'Crash reports';
-  if (p === 'setup') document.getElementById('page-title').textContent = 'Setup';
+  const titles = { overview: 'Overview', profiles: 'Profiles', crash: 'Crash reports', setup: 'Setup' };
+  document.getElementById('page-title').textContent = titles[p] || p;
+  document.getElementById('activity-panel').style.display = p === 'overview' ? 'block' : 'none';
   render();
 }
 
@@ -170,12 +162,8 @@ function openCmd() {
   document.getElementById('cmd-input').focus();
   buildCmdList('');
 }
-function closeCmd(e) {
-  if (!e || e.target.id === 'cmd-overlay') document.getElementById('cmd-overlay').classList.remove('show');
-}
-function filterCmd() {
-  buildCmdList(document.getElementById('cmd-input').value.toLowerCase());
-}
+function closeCmd(e) { if (!e || e.target.id === 'cmd-overlay') document.getElementById('cmd-overlay').classList.remove('show'); }
+function filterCmd() { buildCmdList(document.getElementById('cmd-input').value.toLowerCase()); }
 function buildCmdList(filter) {
   const cmds = [
     { label: 'Go to Overview', action: () => { showPage('overview'); closeCmd(); } },
@@ -193,24 +181,15 @@ function buildCmdList(filter) {
   ).join('');
 }
 
-function fmtGiB(kb) {
-  const gib = kb / 1024 / 1024;
-  if (gib >= 1) return gib.toFixed(2);
-  return (kb / 1024).toFixed(0);
-}
+document.addEventListener('keydown', (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openCmd(); }
+  if (e.key === 'Escape') closeCmd();
+});
 
-function pressureLabel(p) {
-  if (p < 5) return 'Calm';
-  if (p < 15) return 'Rising';
-  return 'High';
-}
-
-function tempColor(t) {
-  if (t == null || t < 10 || t > 120) return 'var(--muted)';
-  if (t > 92) return 'var(--danger)';
-  if (t > 85) return 'var(--warning)';
-  return 'var(--text)';
-}
+function fmtGiB(kb) { const g = kb/1024/1024; return g >= 1 ? g.toFixed(2) : (kb/1024).toFixed(0); }
+function truncGiB(kb) { return (Math.floor(kb/1024/1024*100)/100).toFixed(2); }
+function pressureLabel(p) { if (p < 5) return 'Calm'; if (p < 15) return 'Rising'; return 'High'; }
+function tempColor(t) { if (t == null || t < 10 || t > 120) return 'var(--muted)'; if (t > 92) return 'var(--danger)'; if (t > 85) return 'var(--warning)'; return 'var(--text)'; }
 
 async function refresh() {
   try {
@@ -220,7 +199,12 @@ async function refresh() {
   } catch(e) {}
 }
 
-function render() { if (page === 'overview') renderOverview(); else if (page === 'profiles') renderProfiles(); else if (page === 'crash') renderCrash(); else if (page === 'setup') renderSetup(); }
+function render() {
+  if (page === 'overview') renderOverview();
+  else if (page === 'profiles') renderProfiles();
+  else if (page === 'crash') renderCrash();
+  else if (page === 'setup') renderSetup();
+}
 
 function renderOverview() {
   const c = document.getElementById('content');
@@ -237,11 +221,10 @@ function renderOverview() {
   const swapUsed = (sample.mem.swap_total_kb - sample.mem.swap_free_kb)/1024/1024;
   const swapTotal = sample.mem.swap_total_kb/1024/1024;
   const cpu = sample.cpu.usage_percent;
+  const tColor = tempColor(temp);
 
-  // Build segments: focused app, then apps, then other, system, free
-  // For now single segment for used + free (real per-app data needs process sampling)
-  let barHtml = `<div class="seg" style="flex-basis:${pct}%; background:var(--text);" data-seg="focused" data-bytes="${(sample.mem.total_kb - sample.mem.available_kb)*1024}"></div>`;
-  barHtml += `<div class="free-space" style="flex-basis:${(100-parseFloat(pct)).toFixed(1)}%;" data-seg="free" data-bytes="${sample.mem.available_kb*1024}"></div>`;
+  let barHtml = `<div class="seg" style="flex-basis:${pct}%; background:var(--text);" data-seg="focused"></div>`;
+  barHtml += `<div class="free-space" style="flex-basis:${(100-parseFloat(pct)).toFixed(1)}%;" data-seg="free"></div>`;
 
   c.innerHTML = `
     <div class="big">${used.toFixed(2)} <span class="unit">GiB</span></div>
@@ -251,15 +234,25 @@ function renderOverview() {
       <span>Memory pressure <span class="val" style="color:${pColor}">${pLabel}, ${pressure.toFixed(1)}%</span></span>
       <span>Swap <span class="val">${swapUsed.toFixed(2)} of ${swapTotal.toFixed(2)} GiB</span></span>
       <span>CPU <span class="val">${Math.round(cpu)}%</span></span>
-      <span>Temp <span class="val" style="color:${tempColor(temp)}">${tempStr}</span></span>
+      <span>Temp <span class="val" style="color:${tColor}">${tempStr}</span></span>
     </div>
     <div class="bar-wrap">
-      <div class="bar" data-testid="memory-bar" role="img" aria-label="Memory: ${used.toFixed(2)} GiB used of ${total.toFixed(2)} GiB">${barHtml}</div>
+      <div class="bar" data-testid="memory-bar" role="img">${barHtml}</div>
       <div class="bar-label">${free.toFixed(2)} GiB free</div>
     </div>
-    <div class="group-header">In focus <span class="count">1</span></div>
-    <div class="app-row"><div class="dot" style="background:var(--text);"></div><span class="app-name">Focused app</span><span class="app-state">In focus, protected</span><span class="app-mem">${used.toFixed(2)} GiB</span><div class="row-actions"><button>Limit</button><button>Freeze</button><button>More</button></div></div>
+    <div style="margin-top:20px;">
+      <div class="group-header">History</div>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+        <div><div style="font-size:14px; color:var(--muted); margin-bottom:4px;">Memory in use</div><div class="chart"></div><div style="font-size:13px; color:var(--muted); margin-top:4px;">Collecting data</div></div>
+        <div><div style="font-size:14px; color:var(--muted); margin-bottom:4px;">Memory pressure</div><div class="chart"></div><div style="font-size:13px; color:var(--muted); margin-top:4px;">Collecting data</div></div>
+        <div><div style="font-size:14px; color:var(--muted); margin-bottom:4px;">CPU</div><div class="chart"></div><div style="font-size:13px; color:var(--muted); margin-top:4px;">Collecting data</div></div>
+        <div><div style="font-size:14px; color:var(--muted); margin-bottom:4px;">Temperature</div><div class="chart"></div><div style="font-size:13px; color:var(--muted); margin-top:4px;">Collecting data</div></div>
+      </div>
+    </div>
   `;
+  // activity
+  const al = document.getElementById('activity-list');
+  if (al) al.innerHTML = '<div class="activity-empty">Nothing yet. Trim explains every action here.</div>';
 }
 
 function renderProfiles(c) {
@@ -269,11 +262,25 @@ function renderProfiles(c) {
       <button onclick="newProfile()">New profile</button>
       <button class="secondary" onclick="saveSetup()">Save current setup</button>
     </div>
+    <div style="margin-top:24px;">
+      <div class="group-header">Seen on this machine</div>
+      <table class="seen-table">
+        <thead><tr><th>App</th><th>Typical</th><th>Peak</th><th>Last seen</th></tr></thead>
+        <tbody><tr><td colspan="4" style="color:var(--muted); font-size:14px; padding:16px 0;">Trim is still learning your apps.</td></tr></tbody>
+      </table>
+    </div>
   `;
 }
 
 function renderCrash(c) {
-  c.innerHTML = '<div class="empty-state">No crashes recorded. If your laptop shuts down unexpectedly, Trim shows what happened here.</div>';
+  c.innerHTML = `
+    <div class="blackbox">
+      <div style="font-size:14px; font-weight:500; margin-bottom:8px;">Black box</div>
+      <div class="chart"></div>
+      <div style="font-size:13px; color:var(--muted); margin-top:8px;">Recording. Last sample just now. 0 samples kept.</div>
+    </div>
+    <div class="empty-state">No crashes recorded. If your laptop shuts down unexpectedly, Trim shows what happened here.</div>
+  `;
 }
 
 function renderSetup(c) {
