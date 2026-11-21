@@ -4,10 +4,12 @@
 <meta charset="UTF-8">
 <title>trim</title>
 <style>
+  @font-face { font-family: 'SF Pro'; src: url('sf-pro.otf') format('opentype'); font-weight: 400; }
+  @font-face { font-family: 'SF Pro'; src: url('sf-pro.otf') format('opentype'); font-weight: 500; }
   :root { --ground:#0f0f10; --sidebar:#0b0b0c; --raised:#161617; --hover:#1d1d1f; --line:#262628; --text:#f2f2f3; --muted:#9a9a9f; --success:#5fbf7f; --warning:#e5a24a; --danger:#e5645a; --sys:#5a5d63; --other:#8f9299; --bar-h:32px; }
   @media (prefers-color-scheme: light) { :root { --ground:#fff; --sidebar:#f6f6f7; --raised:#f2f2f3; --hover:#ebebed; --line:#e3e3e6; --text:#111113; --muted:#5f5f66; --success:#2f8f55; --warning:#b7791f; --danger:#c9372c; --sys:#a9acb3; --other:#7b7e86; } }
   * { box-sizing:border-box; margin:0; padding:0; }
-  html,body { background:var(--ground); color:var(--text); font-family:system-ui,sans-serif; font-size:15px; line-height:22px; height:100%; }
+  html,body { background:var(--ground); color:var(--text); font-family:'SF Pro',system-ui,sans-serif; font-size:15px; line-height:22px; height:100%; }
   .layout { display:flex; height:100vh; }
   .sidebar { width:240px; background:var(--sidebar); border-right:1px solid var(--line); padding:16px 12px; display:flex; flex-direction:column; gap:2px; flex-shrink:0; }
   .brand { font-weight:500; font-size:15px; margin-bottom:12px; display:flex; align-items:center; gap:8px; padding:0 8px; }
@@ -57,6 +59,10 @@
   .app-name { font-size:15px; font-weight:500; min-width:160px; }
   .app-state { font-size:14px; color:var(--muted); flex:1; }
   .app-mem { font-variant-numeric:tabular-nums; font-size:15px; width:96px; text-align:right; }
+  .row-actions { display:none; gap:4px; }
+  .app-row:hover .row-actions { display:flex; }
+  .row-actions button { background:transparent; border:1px solid var(--line); color:var(--muted); padding:4px 8px; border-radius:4px; cursor:pointer; font-size:13px; }
+  .row-actions button:hover { background:var(--hover); color:var(--text); }
   .activity-title { font-size:15px; font-weight:500; margin-bottom:12px; }
   .activity-item { padding:8px 0; border-bottom:1px solid var(--line); }
   .activity-item .sentence { font-size:14px; color:var(--text); }
@@ -95,14 +101,13 @@
   .suggestion p { color:var(--muted); font-size:14px; margin:4px 0 12px; }
   .empty-state { color:var(--muted); font-size:15px; padding:24px 0; }
   .loading { color:var(--muted); font-size:15px; padding:24px 0; }
-  .tooltip { position:absolute; background:var(--raised); border:1px solid var(--line); border-radius:6px; padding:8px 12px; font-size:14px; pointer-events:none; z-index:50; white-space:nowrap; box-shadow:0 4px 12px rgba(0,0,0,0.3); }
-  .cap-label { font-size:13px; color:var(--muted); }
   .chart { width:100%; height:140px; background:var(--raised); border-radius:6px; margin-top:8px; }
   .seen-table { width:100%; border-collapse:collapse; }
   .seen-table th { text-align:left; font-size:13px; color:var(--muted); font-weight:500; padding:8px 0; border-bottom:1px solid var(--line); }
   .seen-table td { padding:8px 0; border-bottom:1px solid var(--line); font-size:14px; }
   .blackbox { background:var(--raised); border:1px solid var(--line); border-radius:8px; padding:16px; margin-bottom:16px; }
   .blackbox .chart { height:120px; }
+  .cap-label { font-size:13px; color:var(--muted); }
 </style>
 </head>
 <body>
@@ -171,9 +176,6 @@ function buildCmdList(filter) {
     { label: 'Go to Crash reports', action: () => { showPage('crash'); closeCmd(); } },
     { label: 'Go to Setup', action: () => { showPage('setup'); closeCmd(); } },
     { label: paused ? 'Resume Trim' : 'Pause Trim for 1 hour', action: () => { paused = !paused; closeCmd(); } },
-    { label: 'Increase text size', action: () => { closeCmd(); } },
-    { label: 'Decrease text size', action: () => { closeCmd(); } },
-    { label: 'Reset text size', action: () => { closeCmd(); } },
   ];
   const ul = document.getElementById('cmd-list');
   ul.innerHTML = cmds.filter(c => c.label.toLowerCase().includes(filter)).map(c =>
@@ -223,38 +225,50 @@ function renderOverview() {
   const cpu = sample.cpu.usage_percent;
   const tColor = tempColor(temp);
 
-  // build segments from app_groups
-  let segs = [];
   const groups = sample.app_groups || [];
-  const total = sample.mem.total_kb;
-  // focused first
+  const totalKb = sample.mem.total_kb;
   const focused = groups.find(g => g.focused);
-  if (focused) segs.push({name: focused.name, bytes: focused.pss_kb*1024, color: 'var(--text)'});
-  // others sorted by pss desc, above 1.2% of total
   const others = groups.filter(g => !g.focused).sort((a,b) => b.pss_kb - a.pss_kb);
-  const big = others.filter(g => (g.pss_kb*1024/total) >= 0.012);
-  const small = others.filter(g => (g.pss_kb*1024/total) < 0.012);
+  const big = others.filter(g => (g.pss_kb*1024/totalKb) >= 0.012);
+  const small = others.filter(g => (g.pss_kb*1024/totalKb) < 0.012);
   const colors = ['#e59c4a','#d9788b','#7cc49a','#c3cf6a','#d6b68d','#e5815a','#a8a560','#c4675a','#e5b86a'];
-  let ci = 0;
   const usedColors = new Set();
+  let ci = 0;
+  let barHtml = '';
+  if (focused) {
+    barHtml += `<div class="seg" style="flex-basis:${(focused.pss_kb*1024/totalKb*100).toFixed(2)}%; background:var(--text);" data-seg="focused" title="${focused.name}: ${(focused.pss_kb/1024/1024).toFixed(2)} GiB"></div>`;
+  }
   big.forEach(g => {
     let c = colors[ci % colors.length];
     while (usedColors.has(c)) { ci++; c = colors[ci % colors.length]; }
     usedColors.add(c); ci++;
-    segs.push({name: g.name, bytes: g.pss_kb*1024, color: c});
+    barHtml += `<div class="seg" style="flex-basis:${(g.pss_kb*1024/totalKb*100).toFixed(2)}%; background:${c};" data-seg="app" title="${g.name}: ${(g.pss_kb/1024/1024).toFixed(2)} GiB"></div>`;
   });
-  if (small.length > 0) segs.push({name: 'Other apps ('+small.length+')', bytes: small.reduce((a,g)=>a+g.pss_kb*1024,0), color: 'var(--other)'});
+  if (small.length > 0) {
+    const sb = small.reduce((a,g) => a + g.pss_kb*1024, 0);
+    barHtml += `<div class="seg" style="flex-basis:${(sb/totalKb*100).toFixed(2)}%; background:var(--other);" data-seg="other" title="Other apps (${small.length})"></div>`;
+  }
   const sysBytes = sample.sysmem_kb*1024;
-  segs.push({name: 'System', bytes: sysBytes, color: 'var(--sys)'});
+  barHtml += `<div class="seg" style="flex-basis:${(sysBytes/totalKb*100).toFixed(2)}%; background:var(--sys);" data-seg="system" title="System"></div>`;
   const freeBytes = sample.mem.available_kb*1024;
-  segs.push({name: 'Free', bytes: freeBytes, color: null});
-  // build html
-  let barHtml = '';
-  segs.forEach(s => {
-    const w = (s.bytes/total*100).toFixed(2);
-    if (s.color === null) barHtml += `<div class="free-space" style="flex-basis:${w}%;" data-seg="free"></div>`;
-    else barHtml += `<div class="seg" style="flex-basis:${w}%; background:${s.color};" data-seg="app" title="${s.name}: ${(s.bytes/1024/1024).toFixed(2)} GiB"></div>`;
-  });
+  barHtml += `<div class="free-space" style="flex-basis:${(freeBytes/totalKb*100).toFixed(2)}%;" data-seg="free" title="Free"></div>`;
+
+  let appListHtml = '';
+  if (focused) {
+    appListHtml += `<div class="group-header">In focus <span class="count">1</span></div>`;
+    appListHtml += `<div class="app-row"><div class="dot" style="background:var(--text);"></div><span class="app-name">${focused.name}</span><span class="app-state">In focus, protected</span><span class="app-mem">${(focused.pss_kb/1024/1024).toFixed(2)} GiB</span></div>`;
+  }
+  const bgGroups = groups.filter(g => !g.focused);
+  if (bgGroups.length > 0) {
+    appListHtml += `<div class="group-header">Background <span class="count">${bgGroups.length}</span></div>`;
+    bgGroups.forEach((g, i) => {
+      const c = colors[i % colors.length];
+      appListHtml += `<div class="app-row"><div class="dot" style="background:${c};"></div><span class="app-name">${g.name}</span><span class="app-state">Background</span><span class="app-mem">${(g.pss_kb/1024/1024).toFixed(2)} GiB</span></div>`;
+    });
+  }
+  if (small.length > 0) {
+    appListHtml += `<div class="app-row"><div class="dot" style="background:var(--other);"></div><span class="app-name">Other apps (${small.length})</span><span class="app-state">System apps Trim never touches</span><span class="app-mem">${(small.reduce((a,g)=>a+g.pss_kb,0)/1024/1024).toFixed(2)} GiB</span></div>`;
+  }
 
   c.innerHTML = `
     <div class="big">${used.toFixed(2)} <span class="unit">GiB</span></div>
@@ -270,58 +284,21 @@ function renderOverview() {
       <div class="bar" data-testid="memory-bar" role="img">${barHtml}</div>
       <div class="bar-label">${free.toFixed(2)} GiB free</div>
     </div>
-    <div style="margin-top:20px;">
-      <div class="group-header">History</div>
-      <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
-        <div><div style="font-size:14px; color:var(--muted); margin-bottom:4px;">Memory in use</div><div class="chart"></div><div style="font-size:13px; color:var(--muted); margin-top:4px;">Collecting data</div></div>
-        <div><div style="font-size:14px; color:var(--muted); margin-bottom:4px;">Memory pressure</div><div class="chart"></div><div style="font-size:13px; color:var(--muted); margin-top:4px;">Collecting data</div></div>
-        <div><div style="font-size:14px; color:var(--muted); margin-bottom:4px;">CPU</div><div class="chart"></div><div style="font-size:13px; color:var(--muted); margin-top:4px;">Collecting data</div></div>
-        <div><div style="font-size:14px; color:var(--muted); margin-bottom:4px;">Temperature</div><div class="chart"></div><div style="font-size:13px; color:var(--muted); margin-top:4px;">Collecting data</div></div>
-      </div>
-    </div>
+    ${appListHtml}
   `;
-  // activity
   const al = document.getElementById('activity-list');
   if (al) al.innerHTML = '<div class="activity-empty">Nothing yet. Trim explains every action here.</div>';
 }
 
 function renderProfiles(c) {
-  c.innerHTML = `
-    <div class="empty-state">No profiles yet. Trim already protects the app you are using. Create a profile if you want fixed rules for a kind of work.</div>
-    <div style="margin-top:12px; display:flex; gap:8px;">
-      <button onclick="newProfile()">New profile</button>
-      <button class="secondary" onclick="saveSetup()">Save current setup</button>
-    </div>
-    <div style="margin-top:24px;">
-      <div class="group-header">Seen on this machine</div>
-      <table class="seen-table">
-        <thead><tr><th>App</th><th>Typical</th><th>Peak</th><th>Last seen</th></tr></thead>
-        <tbody><tr><td colspan="4" style="color:var(--muted); font-size:14px; padding:16px 0;">Trim is still learning your apps.</td></tr></tbody>
-      </table>
-    </div>
-  `;
+  c.innerHTML = '<div class="empty-state">No profiles yet. Trim already protects the app you are using. Create a profile if you want fixed rules for a kind of work.</div><div style="margin-top:12px; display:flex; gap:8px;"><button onclick="newProfile()">New profile</button><button class="secondary" onclick="saveSetup()">Save current setup</button></div><div style="margin-top:24px;"><div class="group-header">Seen on this machine</div><table class="seen-table"><thead><tr><th>App</th><th>Typical</th><th>Peak</th><th>Last seen</th></tr></thead><tbody><tr><td colspan="4" style="color:var(--muted); font-size:14px; padding:16px 0;">Trim is still learning your apps.</td></tr></tbody></table></div>';
 }
-
 function renderCrash(c) {
-  c.innerHTML = `
-    <div class="blackbox">
-      <div style="font-size:14px; font-weight:500; margin-bottom:8px;">Black box</div>
-      <div class="chart"></div>
-      <div style="font-size:13px; color:var(--muted); margin-top:8px;">Recording. Last sample just now. 0 samples kept.</div>
-    </div>
-    <div class="empty-state">No crashes recorded. If your laptop shuts down unexpectedly, Trim shows what happened here.</div>
-  `;
+  c.innerHTML = '<div class="blackbox"><div style="font-size:14px; font-weight:500; margin-bottom:8px;">Black box</div><div class="chart"></div><div style="font-size:13px; color:var(--muted); margin-top:8px;">Recording. Last sample just now. 0 samples kept.</div></div><div class="empty-state">No crashes recorded. If your laptop shuts down unexpectedly, Trim shows what happened here.</div>';
 }
-
 function renderSetup(c) {
-  c.innerHTML = `
-    <div class="setup-row"><div class="info"><h3>Compress memory with zram</h3><p>Uses about 60% of RAM as compressed swap.</p></div><div class="actions"><span class="tag">Not set up</span><button class="secondary">Review change</button></div></div>
-    <div class="setup-row"><div class="info"><h3>Stop runaway apps early</h3><p>earlyoom closes the biggest hog before the system freezes.</p></div><div class="actions"><span class="tag">Not set up</span><button class="secondary">Review change</button></div></div>
-    <div class="setup-row"><div class="info"><h3>Cap JetBrains IDE heap</h3><p>Writes a lower heap limit to idea.vmoptions.</p></div><div class="actions"><span class="tag">Unavailable</span></div></div>
-    <div class="setup-row"><div class="info"><h3>Let Trim control CPU</h3><p>Delegates the cpu controller to your user session.</p></div><div class="actions"><span class="tag on">On</span><button class="secondary">Undo</button></div></div>
-  `;
+  c.innerHTML = '<div class="setup-row"><div class="info"><h3>Compress memory with zram</h3><p>Uses about 60% of RAM as compressed swap.</p></div><div class="actions"><span class="tag">Not set up</span><button class="secondary">Review change</button></div></div><div class="setup-row"><div class="info"><h3>Stop runaway apps early</h3><p>earlyoom closes the biggest hog before the system freezes.</p></div><div class="actions"><span class="tag">Not set up</span><button class="secondary">Review change</button></div></div><div class="setup-row"><div class="info"><h3>Cap JetBrains IDE heap</h3><p>Writes a lower heap limit to idea.vmoptions.</p></div><div class="actions"><span class="tag">Unavailable</span></div></div><div class="setup-row"><div class="info"><h3>Let Trim control CPU</h3><p>Delegates the cpu controller to your user session.</p></div><div class="actions"><span class="tag on">On</span><button class="secondary">Undo</button></div></div>';
 }
-
 function newProfile() {}
 function saveSetup() {}
 
