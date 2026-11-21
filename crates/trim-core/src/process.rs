@@ -13,17 +13,25 @@ pub struct ProcInfo {
     pub rss_kb: u64,
     pub pss_kb: u64,
     pub approx: bool,
+    pub cpu_jiffies: u64,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AppGroup {
     pub name: String,
+    pub group_id: String,
     pub pids: Vec<u32>,
     pub pss_kb: u64,
     pub approx: bool,
     pub focused: bool,
     pub color: String,
+    pub cpu_percent: f64,
+    pub members: Vec<crate::model::MemberInfo>,
+    pub protected: bool,
 }
+
+static PREV_JIFFIES: std::sync::OnceLock<std::sync::Mutex<std::collections::HashMap<u32, u64>>> =
+    std::sync::OnceLock::new();
 
 const LAUNCHERS: &[&str] = &[
     "systemd", "(sd-pam)", "dbus-daemon", "dbus-broker", "dbus-broker-lau", "login", "greetd",
@@ -66,7 +74,9 @@ pub fn read_procs() -> HashMap<u32, ProcInfo> {
         let exe = fs::read_link(format!("/proc/{}/exe", pid)).map(|p| p.to_string_lossy().to_string()).unwrap_or_default();
         let cgroup = fs::read_to_string(format!("/proc/{}/cgroup", pid)).unwrap_or_default();
         let cg = cgroup.lines().last().and_then(|l| l.split(':').nth(2)).unwrap_or("").to_string();
-        procs.push(ProcInfo { pid, ppid, comm, exe, cgroup: cg, rss_kb, pss_kb: rss_kb, approx: false });
+        let utime: u64 = fields.get(11).and_then(|v| v.parse().ok()).unwrap_or(0);
+        let stime: u64 = fields.get(12).and_then(|v| v.parse().ok()).unwrap_or(0);
+        procs.push(ProcInfo { pid, ppid, comm, exe, cgroup: cg, rss_kb, pss_kb: rss_kb, approx: false, cpu_jiffies: utime + stime });
     }
 
     // pss is expensive, so read it only for the top 40 by rss. the rest use rss
@@ -233,10 +243,40 @@ pub fn group_procs(procs: &HashMap<u32, ProcInfo>, focused_pid: Option<u32>) -> 
         pb.cmp(&pa)
     });
 
+    // per process cpu from jiffies deltas. percentages are relative to all cpus
+    // so the app bands stack to at most 100 percent.
+    let mut deltas: HashMap<u32, u64> = HashMap::new();
+    let mut total_delta: u64 = 0;
+    if let Ok(mut prev) = PREV_JIFFIES.get_or_init(|| std::sync::Mutex::new(std::collections::HashMap::new())).lock() {
+        for p in procs.values() {
+            let d = p.cpu_jiffies.saturating_sub(prev.get(&p.pid).copied().unwrap_or(p.cpu_jiffies));
+            deltas.insert(p.pid, d);
+            total_delta += d;
+        }
+        *prev = procs.iter().map(|(k, p)| (*k, p.cpu_jiffies)).collect();
+    }
+
     for (name, pids) in &named_vec {
         let pss: u64 = pids.iter().map(|pid| procs.get(pid).map(|p| p.pss_kb).unwrap_or(0)).sum();
         let approx = pids.iter().any(|pid| procs.get(pid).map(|p| p.approx).unwrap_or(false));
         let focused = focused_pid.map_or(false, |fp| pids.contains(&fp));
+        let group_delta: u64 = pids.iter().map(|pid| deltas.get(pid).copied().unwrap_or(0)).sum();
+        let cpu_percent = if total_delta > 0 { group_delta as f64 / total_delta as f64 * 100.0 } else { 0.0 };
+        let mut members: Vec<crate::model::MemberInfo> = pids
+            .iter()
+            .map(|pid| {
+                let p = &procs[pid];
+                let d = deltas.get(pid).copied().unwrap_or(0);
+                let mcpu = if total_delta > 0 { d as f64 / total_delta as f64 * 100.0 } else { 0.0 };
+                crate::model::MemberInfo { pid: *pid, name: p.comm.clone(), pss_kb: p.pss_kb, cpu_percent: mcpu }
+            })
+            .collect();
+        members.sort_by(|a, b| b.pss_kb.cmp(&a.pss_kb));
+        let protected = focused
+            || pids.iter().any(|pid| {
+                let c = &procs[pid].comm;
+                COMPOSITORS.contains(&c.as_str()) || c == "pipewire" || c == "trim-gui" || c == "trimd"
+            });
         let color = if focused {
             "#f2f2f3".to_string()
         } else {
@@ -255,11 +295,15 @@ pub fn group_procs(procs: &HashMap<u32, ProcInfo>, focused_pid: Option<u32>) -> 
         };
         apps.push(AppGroup {
             name: name.clone(),
+            group_id: name.clone(),
             pids: pids.clone(),
             pss_kb: pss,
             approx,
             focused,
             color,
+            cpu_percent,
+            members,
+            protected,
         });
     }
 
