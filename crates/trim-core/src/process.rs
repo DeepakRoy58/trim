@@ -208,8 +208,14 @@ pub fn group_procs(procs: &HashMap<u32, ProcInfo>, focused_pid: Option<u32>) -> 
     // name resolution
     let desktop_names = read_desktop_names();
     let mut named: HashMap<String, Vec<u32>> = HashMap::new();
-    for (_root_key, pids) in &merged {
-        let lead_pid = *pids.iter().max_by_key(|&&pid| procs.get(&pid).map(|p| p.pss_kb).unwrap_or(0)).unwrap();
+    for (&root_key, pids) in &merged {
+        // name from the group root, not the biggest helper, so an app is not
+        // renamed after a runtime it loads.
+        let lead_pid = if procs.contains_key(&root_key) {
+            root_key
+        } else {
+            *pids.iter().max_by_key(|&&pid| procs.get(&pid).map(|p| p.pss_kb).unwrap_or(0)).unwrap()
+        };
         let lead = &procs[&lead_pid];
         let name = resolve_name(lead, &desktop_names);
         named.entry(name).or_default().extend(pids.clone());
