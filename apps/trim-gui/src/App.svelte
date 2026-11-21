@@ -1,7 +1,7 @@
 <script lang="ts">
 </script>
 
-<div style="background:#0f1011; color:#f7f8f8; padding:40px; min-height:100vh; font-family:sans-serif;">
-  <h1 style="color:#5e6ad2;">trim</h1>
-  <p style="color:#8a8f98;">trim is on</p>
+<div style="background:#ff0000; color:#ffffff; padding:40px; min-height:100vh; font-family:sans-serif;">
+  <h1 style="color:#ffff00; font-size:64px;">TRIM IS HERE</h1>
+  <p style="color:#ffffff; font-size:24px;">if you see this, rendering works</p>
 </div>
