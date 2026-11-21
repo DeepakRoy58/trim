@@ -1,5 +1,3 @@
-use std::fs;
-
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     std::env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", "1");
@@ -28,13 +26,11 @@ pub fn run() {
 </script>
 </body>
 </html>"#;
-    let path = std::env::temp_dir().join("trim_ui.html");
-    let _ = fs::write(&path, html);
-    let url = format!("file://{}", path.display());
+    let data_url = format!("data:text/html,{}", urlencoding::encode(html));
     tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![get_sample])
         .setup(move |app| {
-            let win = tauri::WebviewWindowBuilder::new(app, "main", tauri::WebviewUrl::External(url.parse().unwrap()))
+            let win = tauri::WebviewWindowBuilder::new(app, "main", tauri::WebviewUrl::External(data_url.parse().unwrap()))
                 .title("trim")
                 .inner_size(1100.0, 720.0)
                 .build()?;
