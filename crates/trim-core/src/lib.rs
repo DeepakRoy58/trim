@@ -1,4 +1,5 @@
 // trim-core: sampling, data model, forecaster, store.
+pub mod actions;
 pub mod model;
 pub mod sampler;
 pub mod forecast;
