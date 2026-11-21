@@ -43,54 +43,61 @@ fn is_launcher(comm: &str) -> bool {
 
 pub fn read_procs() -> HashMap<u32, ProcInfo> {
     let page_size = 4096u64; // typical
-    let mut procs = HashMap::new();
+    let mut procs: Vec<ProcInfo> = Vec::new();
     let entries = match fs::read_dir("/proc") {
         Ok(e) => e,
-        Err(_) => return procs,
+        Err(_) => return HashMap::new(),
     };
     for entry in entries.flatten() {
         let name = entry.file_name();
         let name = name.to_string_lossy();
         if !name.chars().all(|c| c.is_ascii_digit()) { continue; }
         let pid: u32 = match name.parse() { Ok(p) => p, Err(_) => continue };
-        // read stat
         let stat = match fs::read_to_string(format!("/proc/{}/stat", pid)) { Ok(s) => s, Err(_) => continue };
         let (comm, rest) = parse_stat(&stat);
         let fields: Vec<&str> = rest.split_whitespace().collect();
         if fields.len() < 2 { continue; }
         let ppid: u32 = fields[1].parse().unwrap_or(0);
-        // read statm for rss
         let statm = fs::read_to_string(format!("/proc/{}/statm", pid)).unwrap_or_default();
         let statm_fields: Vec<&str> = statm.split_whitespace().collect();
         let rss_pages: u64 = statm_fields.get(1).and_then(|s| s.parse().ok()).unwrap_or(0);
         let rss_kb = rss_pages * page_size / 1024;
-        if rss_kb == 0 { continue; } // kernel thread
-        // exe
+        if rss_kb == 0 { continue; }
         let exe = fs::read_link(format!("/proc/{}/exe", pid)).map(|p| p.to_string_lossy().to_string()).unwrap_or_default();
-        // cgroup
         let cgroup = fs::read_to_string(format!("/proc/{}/cgroup", pid)).unwrap_or_default();
         let cg = cgroup.lines().last().and_then(|l| l.split(':').nth(2)).unwrap_or("").to_string();
-        // pss from smaps_rollup (only for top processes, but read for all here; caller can limit)
-        let mut pss_kb = rss_kb;
-        let mut approx = false;
-        match fs::read_to_string(format!("/proc/{}/smaps_rollup", pid)) {
-            Ok(content) => {
-                for line in content.lines() {
-                    if line.starts_with("Pss:") {
-                        if let Some(val) = line.split_whitespace().nth(1) {
-                            if let Ok(v) = val.parse::<u64>() {
-                                pss_kb = v;
-                            }
-                        }
-                        break;
-                    }
-                }
-            }
-            Err(_) => { approx = true; }
-        }
-        procs.insert(pid, ProcInfo { pid, ppid, comm, exe, cgroup: cg, rss_kb, pss_kb, approx });
+        procs.push(ProcInfo { pid, ppid, comm, exe, cgroup: cg, rss_kb, pss_kb: rss_kb, approx: false });
     }
-    procs
+
+    // pss is expensive, so read it only for the top 40 by rss. the rest use rss
+    // and are marked approximate.
+    let mut order: Vec<(u64, u32)> = procs.iter().map(|p| (p.rss_kb, p.pid)).collect();
+    order.sort_unstable_by(|a, b| b.0.cmp(&a.0));
+    let top: std::collections::HashSet<u32> = order.iter().take(40).map(|&(_, pid)| pid).collect();
+
+    // pss is slow, so only the top 40 by rss get it. serial is faster than
+    // threads here because this machine has few cores and the reads are io bound.
+    for p in procs.iter_mut() {
+        if top.contains(&p.pid) {
+            match read_pss_kb(p.pid) {
+                Some(v) => p.pss_kb = v,
+                None => p.approx = true,
+            }
+        } else {
+            p.approx = true;
+        }
+    }
+    procs.into_iter().map(|p| (p.pid, p)).collect()
+}
+
+fn read_pss_kb(pid: u32) -> Option<u64> {
+    let content = fs::read_to_string(format!("/proc/{}/smaps_rollup", pid)).ok()?;
+    for line in content.lines() {
+        if let Some(rest) = line.strip_prefix("Pss:") {
+            return rest.split_whitespace().next()?.parse().ok();
+        }
+    }
+    None
 }
 
 fn parse_stat(s: &str) -> (String, String) {
@@ -228,11 +235,16 @@ pub fn group_procs(procs: &HashMap<u32, ProcInfo>, focused_pid: Option<u32>) -> 
             "#f2f2f3".to_string()
         } else {
             let h = hash_str(name);
-            let mut idx = (h as usize) % 9;
-            while taken_colors.contains(&idx) {
-                idx = (idx + 1) % 9;
+            let mut idx = (h as usize) % colors.len();
+            let mut tries = 0;
+            // only 9 colors exist, so stop searching once all are taken.
+            while taken_colors.contains(&idx) && tries < colors.len() {
+                idx = (idx + 1) % colors.len();
+                tries += 1;
             }
-            taken_colors.push(idx);
+            if !taken_colors.contains(&idx) {
+                taken_colors.push(idx);
+            }
             colors[idx].to_string()
         };
         apps.push(AppGroup {
@@ -372,7 +384,7 @@ pub fn get_focused_pid() -> Option<u32> {
     // parse pid from json
     // simple: find "pid": number
     if let Some(idx) = text.find("\"pid\":") {
-        let rest = &text[idx + 6..];
+        let rest = text[idx + 6..].trim_start();
         let num: String = rest.chars().take_while(|c| c.is_ascii_digit()).collect();
         if let Ok(pid) = num.parse::<u32>() {
             if pid > 0 { return Some(pid); }
