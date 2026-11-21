@@ -129,12 +129,27 @@ pub fn read_cpu_temp() -> Option<f64> {
     None
 }
 
+static PREV_CPU: std::sync::Mutex<Option<(u64, u64)>> = std::sync::Mutex::new(None);
+
 pub fn read_cpu_usage() -> f64 {
-    if let Ok(s) = fs::read_to_string("/proc/loadavg") {
-        let first: f64 = s.split_whitespace().next().and_then(|x| x.parse().ok()).unwrap_or(0.0);
-        return (first / 4.0 * 100.0).min(100.0);
-    }
-    0.0
+    // real usage from /proc/stat deltas, not load average.
+    let stat = match fs::read_to_string("/proc/stat") { Ok(s) => s, Err(_) => return 0.0 };
+    let line = match stat.lines().next() { Some(l) => l, None => return 0.0 };
+    let vals: Vec<u64> = line.split_whitespace().skip(1).filter_map(|v| v.parse().ok()).collect();
+    if vals.len() < 4 { return 0.0; }
+    let idle = vals[3] + vals.get(4).copied().unwrap_or(0);
+    let total: u64 = vals.iter().take(8).sum();
+    let mut prev = match PREV_CPU.lock() { Ok(p) => p, Err(_) => return 0.0 };
+    let usage = match *prev {
+        Some((pi, pt)) if total > pt => {
+            let dt = (total - pt) as f64;
+            let di = idle.saturating_sub(pi) as f64;
+            ((dt - di) / dt * 100.0).clamp(0.0, 100.0)
+        }
+        _ => 0.0,
+    };
+    *prev = Some((idle, total));
+    usage
 }
 
 pub fn sample() -> Sample {
