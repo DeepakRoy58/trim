@@ -6,3 +6,5 @@ pub mod store;
 pub mod cgroup;
 pub mod profile;
 pub mod blackbox;
+pub mod protected;
+pub mod auto;
