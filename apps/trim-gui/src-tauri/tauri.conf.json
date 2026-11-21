@@ -5,9 +5,7 @@
   "identifier": "com.trim.app",
   "build": {
     "beforeBuildCommand": "npm run build",
-    "frontendDist": "../dist",
-    "beforeDevCommand": "npm run dev",
-    "devUrl": "http://localhost:1420"
+    "frontendDist": "../dist"
   },
   "app": {
     "windows": [
