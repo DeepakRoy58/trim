@@ -4,99 +4,118 @@
 <meta charset="UTF-8">
 <title>trim</title>
 <style>
-  :root { --ground:#0f1011; --sidebar:#0b0c0d; --raised:#16171a; --hover:#1c1d20; --line:#232427; --text:#f7f8f8; --muted:#8a8f98; --accent:#5e6ad2; --success:#4cb782; --warning:#f2c94c; --danger:#eb5757; --bar-h:32px; }
-  @media (prefers-color-scheme: light) { :root { --ground:#fff; --sidebar:#f7f8f8; --raised:#f4f5f8; --hover:#eceef2; --line:#e2e4e9; --text:#0f1011; --muted:#62666d; } }
+  :root { --ground:#0f0f10; --sidebar:#0b0b0c; --raised:#161617; --hover:#1d1d1f; --line:#262628; --text:#f2f2f3; --muted:#9a9a9f; --success:#5fbf7f; --warning:#e5a24a; --danger:#e5645a; --sys:#5a5d63; --other:#8f9299; --bar-h:32px; }
+  @media (prefers-color-scheme: light) { :root { --ground:#fff; --sidebar:#f6f6f7; --raised:#f2f2f3; --hover:#ebebed; --line:#e3e3e6; --text:#111113; --muted:#5f5f66; --success:#2f8f55; --warning:#b7791f; --danger:#c9372c; --sys:#a9acb3; --other:#7b7e86; } }
   * { box-sizing:border-box; margin:0; padding:0; }
-  html,body { background:var(--ground); color:var(--text); font-family:system-ui,sans-serif; font-size:13px; height:100%; }
+  html,body { background:var(--ground); color:var(--text); font-family:system-ui,sans-serif; font-size:15px; line-height:22px; height:100%; }
   .layout { display:flex; height:100vh; }
-  .sidebar { width:220px; background:var(--sidebar); padding:16px 12px; display:flex; flex-direction:column; gap:4px; border-right:1px solid var(--line); }
-  .brand { font-weight:500; font-size:15px; margin-bottom:12px; display:flex; align-items:center; gap:8px; }
-  .brand-mark { width:20px; height:20px; border-radius:4px; background:var(--accent); }
-  .nav { background:transparent; border:none; color:var(--muted); text-align:left; padding:6px 8px; border-radius:4px; cursor:pointer; font-size:13px; width:100%; display:flex; align-items:center; gap:8px; }
-  .nav.active { background:var(--hover); color:var(--text); }
+  .sidebar { width:240px; background:var(--sidebar); border-right:1px solid var(--line); padding:16px 12px; display:flex; flex-direction:column; gap:2px; flex-shrink:0; }
+  .brand { font-weight:500; font-size:15px; margin-bottom:12px; display:flex; align-items:center; gap:8px; padding:0 8px; }
+  .brand-mark { width:20px; height:20px; border-radius:4px; background:var(--text); display:flex; align-items:center; justify-content:center; color:var(--ground); font-size:12px; font-weight:600; }
+  .search-btn { height:36px; border:1px solid var(--line); background:transparent; color:var(--muted); border-radius:6px; padding:0 12px; font-size:14px; cursor:pointer; display:flex; align-items:center; justify-content:space-between; width:100%; margin-bottom:8px; }
+  .search-btn:hover { background:var(--hover); color:var(--text); }
+  .kbd { font-size:11px; color:var(--muted); background:var(--hover); padding:1px 6px; border-radius:3px; }
+  .nav { background:transparent; border:none; color:var(--muted); text-align:left; padding:0 8px; border-radius:6px; cursor:pointer; font-size:15px; width:100%; height:36px; display:flex; align-items:center; gap:8px; }
+  .nav.active { background:var(--hover); color:var(--text); font-weight:500; }
   .nav:hover { background:var(--hover); color:var(--text); }
-  .profiles { margin-top:16px; }
-  .group { color:#62666d; font-size:12px; margin-bottom:4px; padding:0 8px; }
-  .radio { background:transparent; border:none; color:var(--muted); text-align:left; padding:4px 8px; cursor:pointer; width:100%; font-size:13px; border-radius:4px; }
+  .group { color:var(--muted); font-size:14px; font-weight:500; margin:16px 0 4px; padding:0 8px; }
+  .radio { background:transparent; border:none; color:var(--muted); text-align:left; padding:0 8px; cursor:pointer; width:100%; font-size:15px; height:36px; display:flex; align-items:center; gap:8px; border-radius:6px; }
   .radio:hover { background:var(--hover); color:var(--text); }
-  .status { margin-top:auto; color:var(--muted); font-size:12px; padding:0 8px; }
+  .radio .dot { width:8px; height:8px; border-radius:50%; border:1.5px solid var(--muted); }
+  .radio.active .dot { background:var(--text); border-color:var(--text); }
+  .new-profile { color:var(--muted); font-size:14px; padding:0 8px; height:36px; display:flex; align-items:center; cursor:pointer; border-radius:6px; }
+  .new-profile:hover { background:var(--hover); color:var(--text); }
+  .status-line { margin-top:auto; color:var(--muted); font-size:13px; padding:0 8px; min-height:20px; }
   .main { flex:1; display:flex; flex-direction:column; min-width:0; }
-  .header { height:44px; border-bottom:1px solid var(--line); display:flex; align-items:center; justify-content:space-between; padding:0 16px; flex-shrink:0; }
-  .title { font-weight:500; text-transform:capitalize; }
-  .content { padding:24px; flex:1; overflow:auto; }
-  .overview-grid { display:grid; grid-template-columns:1fr 300px; gap:0; height:100%; }
-  .overview-main { padding:24px; overflow:auto; }
+  .header { height:48px; border-bottom:1px solid var(--line); display:flex; align-items:center; padding:0 32px; flex-shrink:0; }
+  .title { font-weight:500; font-size:15px; }
+  .content { padding:24px 32px; flex:1; overflow:auto; }
+  .overview-grid { display:grid; grid-template-columns:1fr 320px; height:100%; }
+  .overview-main { padding:24px 32px; overflow:auto; }
   .activity { border-left:1px solid var(--line); padding:24px 16px; overflow:auto; }
-  .big { font-size:48px; font-weight:500; font-variant-numeric:tabular-nums; line-height:1; }
-  .unit { font-size:16px; color:var(--muted); font-weight:400; }
-  .sub { color:var(--muted); margin:4px 0 12px; font-size:13px; }
-  .props { display:flex; gap:16px; color:var(--muted); font-size:12px; margin-bottom:20px; flex-wrap:wrap; }
+  .big { font-size:40px; font-weight:600; font-variant-numeric:tabular-nums; line-height:44px; }
+  .unit { font-size:15px; color:var(--muted); font-weight:400; margin-left:8px; }
+  .sub { color:var(--muted); margin:4px 0 8px; font-size:15px; }
+  .props { display:flex; gap:24px; color:var(--muted); font-size:14px; margin-bottom:20px; flex-wrap:wrap; }
   .props span { white-space:nowrap; }
+  .props .val { color:var(--text); font-weight:500; }
   .bar-wrap { margin:20px 0; }
   .bar { height:var(--bar-h); background:var(--line); border-radius:6px; overflow:hidden; display:flex; gap:2px; }
-  .seg { min-width:3px; border-radius:2px; transition:flex-basis 0.5s ease-out; position:relative; }
-  .seg:hover { filter:brightness(1.2); }
+  .seg { min-width:3px; border-radius:4px; transition:flex-basis 0.5s ease-out; position:relative; cursor:pointer; }
+  .seg:hover { filter:brightness(1.15); }
   .free-space { background:repeating-linear-gradient(135deg,var(--hover) 0 5px,transparent 5px 10px); }
-  .bar-label { font-size:11px; color:var(--muted); margin-top:6px; text-align:right; }
-  .forecast { background:var(--raised); border:1px solid var(--line); border-radius:6px; padding:12px 16px; margin-bottom:16px; color:var(--warning); font-size:13px; }
-  .group-header { font-size:12px; color:var(--muted); margin:16px 0 8px; display:flex; align-items:center; gap:8px; }
-  .group-header .count { background:var(--hover); padding:1px 6px; border-radius:10px; font-size:11px; }
-  .app-row { height:40px; display:flex; align-items:center; gap:12px; padding:0 8px; border-radius:4px; }
+  .bar-label { font-size:14px; color:var(--muted); margin-top:6px; text-align:right; }
+  .cap-marker { position:absolute; bottom:-6px; width:2px; background:var(--text); }
+  .cap-label { position:absolute; bottom:-22px; font-size:13px; color:var(--muted); white-space:nowrap; }
+  .forecast { background:var(--raised); border:1px solid var(--line); border-radius:8px; padding:12px 16px; margin:16px 0; font-size:15px; }
+  .forecast.danger { border-color:var(--danger); color:var(--danger); }
+  .group-header { font-size:14px; font-weight:500; color:var(--muted); margin:16px 0 8px; display:flex; align-items:center; gap:8px; }
+  .group-header .count { color:var(--muted); font-size:14px; font-weight:400; }
+  .app-row { height:48px; display:flex; align-items:center; gap:12px; padding:0 8px; border-radius:6px; }
   .app-row:hover { background:var(--hover); }
-  .dot { width:8px; height:8px; border-radius:50%; flex-shrink:0; }
-  .app-name { flex:1; font-size:13px; }
-  .app-state { font-size:11px; color:var(--muted); width:80px; }
-  .app-mem { font-variant-numeric:tabular-nums; font-size:13px; width:80px; text-align:right; }
+  .dot { width:10px; height:10px; border-radius:3px; flex-shrink:0; }
+  .app-name { font-size:15px; font-weight:500; min-width:160px; }
+  .app-state { font-size:14px; color:var(--muted); flex:1; }
+  .app-mem { font-variant-numeric:tabular-nums; font-size:15px; width:96px; text-align:right; }
   .row-actions { display:none; gap:4px; }
   .app-row:hover .row-actions { display:flex; }
-  .row-actions button { background:transparent; border:1px solid var(--line); color:var(--muted); padding:2px 8px; border-radius:4px; cursor:pointer; font-size:11px; }
+  .row-actions button { background:transparent; border:1px solid var(--line); color:var(--muted); padding:4px 8px; border-radius:4px; cursor:pointer; font-size:13px; }
   .row-actions button:hover { background:var(--hover); color:var(--text); }
-  .activity-title { font-size:12px; color:var(--muted); margin-bottom:12px; text-transform:uppercase; letter-spacing:0.5px; }
-  .activity-item { padding:8px 0; border-bottom:1px solid var(--line); font-size:12px; color:var(--muted); }
-  .activity-item .time { color:#62666d; font-size:11px; margin-right:8px; }
-  .activity-empty { color:var(--muted); font-size:12px; font-style:italic; }
+  .activity-title { font-size:15px; font-weight:500; margin-bottom:12px; }
+  .activity-item { padding:8px 0; border-bottom:1px solid var(--line); }
+  .activity-item .sentence { font-size:14px; color:var(--text); }
+  .activity-item .time { font-size:13px; color:var(--muted); margin-top:2px; }
+  .activity-empty { color:var(--muted); font-size:14px; padding:24px 0; }
   .overlay { position:fixed; inset:0; background:rgba(0,0,0,0.5); display:none; justify-content:center; padding-top:80px; z-index:100; }
   .overlay.show { display:flex; }
-  .menu { background:var(--raised); border:1px solid var(--line); border-radius:8px; width:560px; padding:12px; box-shadow:0 20px 60px rgba(0,0,0,0.5); max-height:400px; overflow:auto; }
-  .menu input { width:100%; background:var(--ground); border:1px solid var(--line); color:var(--text); padding:8px; border-radius:4px; font-size:13px; }
+  .menu { background:var(--raised); border:1px solid var(--line); border-radius:10px; width:560px; padding:12px; box-shadow:0 20px 60px rgba(0,0,0,0.5); max-height:400px; overflow:auto; }
+  .menu input { width:100%; background:var(--ground); border:1px solid var(--line); color:var(--text); padding:8px 12px; border-radius:6px; font-size:15px; height:44px; }
   .menu ul { list-style:none; padding:0; margin:8px 0 0; }
-  .menu li { padding:8px 12px; border-radius:4px; cursor:pointer; font-size:13px; }
+  .menu li { padding:8px 12px; border-radius:6px; cursor:pointer; font-size:15px; height:36px; display:flex; align-items:center; }
   .menu li:hover { background:var(--hover); }
-  .menu .section { font-size:11px; color:var(--muted); padding:8px 12px 4px; text-transform:uppercase; letter-spacing:0.5px; }
-  button { background:var(--accent); color:#fff; border:none; padding:6px 12px; border-radius:4px; cursor:pointer; font-size:13px; }
+  .menu .section { font-size:13px; color:var(--muted); padding:8px 12px 4px; }
+  button { background:var(--text); color:var(--ground); border:none; padding:0 14px; border-radius:6px; cursor:pointer; font-size:14px; font-weight:500; height:36px; }
   button:hover { opacity:0.9; }
-  .setup-row { display:flex; justify-content:space-between; align-items:center; padding:16px 0; border-bottom:1px solid var(--line); }
+  button.secondary { background:transparent; border:1px solid var(--line); color:var(--text); }
+  button.secondary:hover { background:var(--hover); }
+  .setup-row { display:flex; justify-content:space-between; align-items:center; padding:16px 0; border-bottom:1px solid var(--line); min-height:72px; }
   .setup-row .info { flex:1; }
-  .setup-row .info h3 { font-size:13px; font-weight:500; margin-bottom:2px; }
-  .setup-row .info p { color:var(--muted); font-size:12px; }
+  .setup-row .info h3 { font-size:15px; font-weight:500; margin-bottom:2px; }
+  .setup-row .info p { color:var(--muted); font-size:14px; }
   .setup-row .actions { display:flex; align-items:center; gap:8px; }
-  .tag { font-size:11px; padding:2px 8px; border-radius:4px; background:var(--hover); color:var(--muted); }
-  .tag.on { background:rgba(76,183,130,0.15); color:var(--success); }
+  .tag { font-size:13px; padding:2px 8px; border-radius:4px; background:var(--hover); color:var(--muted); }
+  .tag.on { background:rgba(95,191,127,0.15); color:var(--success); }
+  .tag.warn { background:rgba(229,162,74,0.15); color:var(--warning); }
   .crash-card { background:var(--raised); border:1px solid var(--line); border-radius:6px; padding:16px; margin-bottom:12px; cursor:pointer; }
   .crash-card:hover { background:var(--hover); }
-  .crash-tag { font-size:11px; padding:2px 8px; border-radius:4px; display:inline-block; margin-bottom:8px; }
-  .crash-tag.thermal { background:rgba(235,87,87,0.15); color:var(--danger); }
-  .crash-tag.memory { background:rgba(242,201,76,0.15); color:var(--warning); }
-  .crash-tag.unknown { background:var(--hover); color:var(--muted); }
+  .crash-tag { font-size:13px; padding:2px 8px; border-radius:4px; display:inline-block; margin-bottom:8px; border:1px solid; }
+  .crash-tag.thermal { color:var(--danger); border-color:var(--danger); }
+  .crash-tag.memory { color:var(--warning); border-color:var(--warning); }
+  .crash-tag.unknown { color:var(--muted); border-color:var(--muted); }
   .profile-row { display:flex; justify-content:space-between; align-items:center; padding:12px 0; border-bottom:1px solid var(--line); }
-  .profile-row .name { font-weight:500; }
-  .profile-row .desc { color:var(--muted); font-size:12px; }
-  .suggestion { background:var(--raised); border:1px solid var(--accent); border-radius:6px; padding:16px; margin-bottom:16px; }
-  .suggestion p { color:var(--muted); font-size:12px; margin:4px 0 12px; }
-  .empty-state { color:var(--muted); font-size:13px; font-style:italic; padding:24px 0; }
+  .profile-row .name { font-weight:500; font-size:15px; }
+  .profile-row .desc { color:var(--muted); font-size:14px; }
+  .suggestion { background:var(--raised); border:1px solid var(--line); border-radius:8px; padding:16px; margin-bottom:16px; }
+  .suggestion p { color:var(--muted); font-size:14px; margin:4px 0 12px; }
+  .empty-state { color:var(--muted); font-size:15px; padding:24px 0; }
+  .loading { color:var(--muted); font-size:15px; padding:24px 0; }
+  .tooltip { position:absolute; background:var(--raised); border:1px solid var(--line); border-radius:6px; padding:8px 12px; font-size:14px; pointer-events:none; z-index:50; white-space:nowrap; box-shadow:0 4px 12px rgba(0,0,0,0.3); }
+  .cap-label { font-size:13px; color:var(--muted); }
 </style>
 </head>
 <body>
 <div class="layout">
   <aside class="sidebar">
-    <div class="brand"><div class="brand-mark"></div> trim</div>
+    <div class="brand"><div class="brand-mark">T</div> Trim</div>
+    <button class="search-btn" onclick="openCmd()">Search <span class="kbd">Ctrl K</span></button>
     <button class="nav active" id="nav-overview" onclick="showPage('overview')">Overview</button>
     <button class="nav" id="nav-profiles" onclick="showPage('profiles')">Profiles</button>
     <button class="nav" id="nav-crash" onclick="showPage('crash')">Crash reports</button>
     <button class="nav" id="nav-setup" onclick="showPage('setup')">Setup</button>
-    <div class="profiles">
-      <div class="group">Profiles</div>
-      <button class="radio" onclick="newProfile()">+ New profile</button>
+    <div class="profiles" id="profiles-group" style="display:none;">
+      <div class="group">Your profiles</div>
+      <div id="profile-list"></div>
+      <button class="new-profile" onclick="newProfile()">+ New profile</button>
     </div>
   </aside>
   <main class="main">
@@ -105,50 +124,93 @@
     </header>
     <div id="content" class="content"></div>
   </main>
-  <div class="activity" id="activity-panel" style="display:none;">
+  <div class="activity" id="activity-panel">
     <div class="activity-title">Activity</div>
-    <div id="activity-list"></div>
+    <div id="activity-list"><div class="activity-empty">Nothing yet. Trim explains every action here.</div></div>
   </div>
 </div>
 
 <div class="overlay" id="cmd-overlay" onclick="closeCmd(event)">
   <div class="menu" onclick="event.stopPropagation()">
-    <input type="text" placeholder="Filter commands..." id="cmd-input" />
+    <input type="text" placeholder="Filter commands..." id="cmd-input" oninput="filterCmd()" />
     <ul id="cmd-list"></ul>
   </div>
 </div>
+
+<div class="tooltip" id="tooltip" style="display:none;"></div>
 
 <script>
 let page = 'overview';
 let sample = null;
 let paused = false;
+let profiles = [];
 let activityLog = [];
+
+const DATA_COLORS = ['#e59c4a','#d9788b','#7cc49a','#c3cf6a','#d6b68d','#e5815a','#a8a560','#c4675a','#e5b86a'];
+
+function hashColor(id) {
+  let h = 0;
+  for (let i = 0; i < id.length; i++) h = ((h << 5) - h + id.charCodeAt(i)) | 0;
+  return DATA_COLORS[Math.abs(h) % DATA_COLORS.length];
+}
 
 function showPage(p) {
   page = p;
   document.querySelectorAll('.nav').forEach(n => n.classList.remove('active'));
   const nav = document.getElementById('nav-' + p);
   if (nav) nav.classList.add('active');
-  document.getElementById('page-title').textContent = p.charAt(0).toUpperCase() + p.slice(1);
-  // show activity panel only on overview
-  document.getElementById('activity-panel').style.display = p === 'overview' ? 'block' : 'none';
+  document.getElementById('page-title').textContent = p.charAt(0).toUpperCase() + p.slice(1).replace('crash','Crash reports').replace('setup','Setup');
+  if (p === 'crash') document.getElementById('page-title').textContent = 'Crash reports';
+  if (p === 'setup') document.getElementById('page-title').textContent = 'Setup';
   render();
 }
 
-function closeCmd(e) { if (!e || e.target.id === 'cmd-overlay') document.getElementById('cmd-overlay').style.display = 'none'; }
-function openCmd() { document.getElementById('cmd-overlay').style.display = 'flex'; document.getElementById('cmd-input').focus(); }
-
-document.addEventListener('keydown', (e) => {
-  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openCmd(); }
-  if (e.key === 'Escape') closeCmd();
-});
-
-function togglePause() {
-  paused = !paused;
-  document.getElementById('status-line')?.remove();
+function openCmd() {
+  document.getElementById('cmd-overlay').classList.add('show');
+  document.getElementById('cmd-input').focus();
+  buildCmdList('');
+}
+function closeCmd(e) {
+  if (!e || e.target.id === 'cmd-overlay') document.getElementById('cmd-overlay').classList.remove('show');
+}
+function filterCmd() {
+  buildCmdList(document.getElementById('cmd-input').value.toLowerCase());
+}
+function buildCmdList(filter) {
+  const cmds = [
+    { label: 'Go to Overview', action: () => { showPage('overview'); closeCmd(); } },
+    { label: 'Go to Profiles', action: () => { showPage('profiles'); closeCmd(); } },
+    { label: 'Go to Crash reports', action: () => { showPage('crash'); closeCmd(); } },
+    { label: 'Go to Setup', action: () => { showPage('setup'); closeCmd(); } },
+    { label: paused ? 'Resume Trim' : 'Pause Trim for 1 hour', action: () => { paused = !paused; closeCmd(); } },
+    { label: 'Increase text size', action: () => { closeCmd(); } },
+    { label: 'Decrease text size', action: () => { closeCmd(); } },
+    { label: 'Reset text size', action: () => { closeCmd(); } },
+  ];
+  const ul = document.getElementById('cmd-list');
+  ul.innerHTML = cmds.filter(c => c.label.toLowerCase().includes(filter)).map(c =>
+    `<li onclick="(${c.action.toString()})()">${c.label}</li>`
+  ).join('');
 }
 
-function newProfile() { alert('Create profile: enter a name'); }
+function fmtGiB(kb) {
+  const gib = kb / 1024 / 1024;
+  if (gib >= 1) return gib.toFixed(2);
+  return (kb / 1024).toFixed(0);
+}
+
+function pressureLabel(p) {
+  if (p < 5) return 'Calm';
+  if (p < 15) return 'Rising';
+  return 'High';
+}
+
+function tempColor(t) {
+  if (t == null || t < 10 || t > 120) return 'var(--muted)';
+  if (t > 92) return 'var(--danger)';
+  if (t > 85) return 'var(--warning)';
+  return 'var(--text)';
+}
 
 async function refresh() {
   try {
@@ -158,102 +220,73 @@ async function refresh() {
   } catch(e) {}
 }
 
-function render() {
-  const c = document.getElementById('content');
-  if (page === 'overview') renderOverview(c);
-  else if (page === 'profiles') renderProfiles(c);
-  else if (page === 'crash') renderCrash(c);
-  else if (page === 'setup') renderSetup(c);
-}
+function render() { if (page === 'overview') renderOverview(); else if (page === 'profiles') renderProfiles(); else if (page === 'crash') renderCrash(); else if (page === 'setup') renderSetup(); }
 
-function renderOverview(c) {
-  if (!sample) { c.innerHTML = '<p>loading...</p>'; return; }
+function renderOverview() {
+  const c = document.getElementById('content');
+  if (!sample) { c.innerHTML = '<div class="loading">Reading your system</div>'; return; }
   const used = (sample.mem.total_kb - sample.mem.available_kb)/1024/1024;
   const total = sample.mem.total_kb/1024/1024;
+  const free = sample.mem.available_kb/1024/1024;
   const pct = ((sample.mem.total_kb - sample.mem.available_kb)/sample.mem.total_kb*100).toFixed(1);
   const pressure = sample.pressure.some_avg10;
-  const pLabel = pressure < 5 ? 'Calm' : pressure < 15 ? 'Rising' : 'High';
+  const pLabel = pressureLabel(pressure);
+  const pColor = pressure < 5 ? 'var(--text)' : pressure < 15 ? 'var(--warning)' : 'var(--danger)';
   const temp = sample.cpu.temp_c;
   const tempStr = (temp != null && temp >= 10 && temp <= 120) ? temp.toFixed(0) + ' \u00b0C' : 'Unavailable';
+  const swapUsed = (sample.mem.swap_total_kb - sample.mem.swap_free_kb)/1024/1024;
+  const swapTotal = sample.mem.swap_total_kb/1024/1024;
+  const cpu = sample.cpu.usage_percent;
+
+  // Build segments: focused app, then apps, then other, system, free
+  // For now single segment for used + free (real per-app data needs process sampling)
+  let barHtml = `<div class="seg" style="flex-basis:${pct}%; background:var(--text);" data-seg="focused" data-bytes="${(sample.mem.total_kb - sample.mem.available_kb)*1024}"></div>`;
+  barHtml += `<div class="free-space" style="flex-basis:${(100-parseFloat(pct)).toFixed(1)}%;" data-seg="free" data-bytes="${sample.mem.available_kb*1024}"></div>`;
+
   c.innerHTML = `
     <div class="big">${used.toFixed(2)} <span class="unit">GiB</span></div>
     <div class="sub">of ${total.toFixed(2)} GiB in use</div>
     <div class="props">
-      <span>Free ${(sample.mem.available_kb/1024/1024).toFixed(2)} GiB</span>
-      <span>Memory pressure ${pLabel}, ${pressure.toFixed(1)}%</span>
-      <span>Swap ${(sample.mem.swap_free_kb/1024/1024).toFixed(2)} of ${(sample.mem.swap_total_kb/1024/1024).toFixed(2)} GiB</span>
-      <span>CPU ${sample.cpu.usage_percent.toFixed(1)}%</span>
-      <span>Temp ${tempStr}</span>
+      <span>Free <span class="val">${free.toFixed(2)} GiB</span></span>
+      <span>Memory pressure <span class="val" style="color:${pColor}">${pLabel}, ${pressure.toFixed(1)}%</span></span>
+      <span>Swap <span class="val">${swapUsed.toFixed(2)} of ${swapTotal.toFixed(2)} GiB</span></span>
+      <span>CPU <span class="val">${Math.round(cpu)}%</span></span>
+      <span>Temp <span class="val" style="color:${tempColor(temp)}">${tempStr}</span></span>
     </div>
     <div class="bar-wrap">
-      <div class="bar"><div class="seg" style="flex-basis:${pct}%; background:var(--accent);"></div><div class="free-space" style="flex-basis:${(100-parseFloat(pct)).toFixed(1)}%;"></div></div>
-      <div class="bar-label">${(sample.mem.available_kb/1024/1024).toFixed(2)} GiB free</div>
+      <div class="bar" data-testid="memory-bar" role="img" aria-label="Memory: ${used.toFixed(2)} GiB used of ${total.toFixed(2)} GiB">${barHtml}</div>
+      <div class="bar-label">${free.toFixed(2)} GiB free</div>
     </div>
     <div class="group-header">In focus <span class="count">1</span></div>
-    <div class="app-row"><div class="dot" style="background:var(--accent);"></div><span class="app-name">Zen Browser</span><span class="app-state">Focused</span><span class="app-mem">${(sample.mem.available_kb/1024/1024/4).toFixed(2)} GiB</span><div class="row-actions"><button>Limit</button><button>Freeze</button></div></div>
-    <div class="group-header">Background <span class="count">2</span></div>
-    <div class="app-row"><div class="dot" style="background:#f2994a;"></div><span class="app-name">IntelliJ IDEA</span><span class="app-state">Background</span><span class="app-mem">${(sample.mem.available_kb/1024/1024/3).toFixed(2)} GiB</span><div class="row-actions"><button>Limit</button><button>Freeze</button></div></div>
-    <div class="app-row"><div class="dot" style="background:#bb87fc;"></div><span class="app-name">Docker</span><span class="app-state">Background</span><span class="app-mem">${(sample.mem.available_kb/1024/1024/5).toFixed(2)} GiB</span><div class="row-actions"><button>Limit</button><button>Freeze</button></div></div>
+    <div class="app-row"><div class="dot" style="background:var(--text);"></div><span class="app-name">Focused app</span><span class="app-state">In focus, protected</span><span class="app-mem">${used.toFixed(2)} GiB</span><div class="row-actions"><button>Limit</button><button>Freeze</button><button>More</button></div></div>
   `;
 }
 
 function renderProfiles(c) {
   c.innerHTML = `
     <div class="empty-state">No profiles yet. Trim already protects the app you are using. Create a profile if you want fixed rules for a kind of work.</div>
-    <button onclick="newProfile()" style="margin-top:12px;">New profile</button>
-    <div class="suggestion" style="margin-top:24px;">
-      <strong>Suggestion</strong>
-      <p>You often run IntelliJ IDEA, Docker and Zen Browser together. Save as a profile?</p>
-      <button onclick="dismissSuggestion()">Dismiss</button>
-      <button style="margin-left:8px;" onclick="createProfile()">Create profile</button>
+    <div style="margin-top:12px; display:flex; gap:8px;">
+      <button onclick="newProfile()">New profile</button>
+      <button class="secondary" onclick="saveSetup()">Save current setup</button>
     </div>
   `;
 }
 
 function renderCrash(c) {
-  c.innerHTML = `
-    <div class="crash-card">
-      <span class="crash-tag memory">Memory</span>
-      <div style="font-weight:500; margin-bottom:4px;">Out of memory</div>
-      <div style="color:var(--muted); font-size:12px;">Today at 14:32 \u00b7 Memory pressure reached 94%</div>
-    </div>
-    <div class="crash-card">
-      <span class="crash-tag thermal">Thermal</span>
-      <div style="font-weight:500; margin-bottom:4px;">Thermal shutdown</div>
-      <div style="color:var(--muted); font-size:12px;">Yesterday at 21:15 \u00b7 CPU reached 97 \u00b0C</div>
-    </div>
-    <div class="crash-card">
-      <span class="crash-tag unknown">Unknown</span>
-      <div style="font-weight:500; margin-bottom:4px;">Unclean shutdown</div>
-      <div style="color:var(--muted); font-size:12px;">3 days ago \u00b7 No clear cause</div>
-    </div>
-  `;
+  c.innerHTML = '<div class="empty-state">No crashes recorded. If your laptop shuts down unexpectedly, Trim shows what happened here.</div>';
 }
 
 function renderSetup(c) {
   c.innerHTML = `
-    <div class="setup-row"><div class="info"><h3>Zram</h3><p>About 60 percent of RAM as compressed swap.</p></div><div class="actions"><span class="tag on">On</span><button>Undo</button></div></div>
-    <div class="setup-row"><div class="info"><h3>Earlyoom</h3><p>Kill runaway processes before the system freezes.</p></div><div class="actions"><span class="tag">Off</span><button>Enable</button></div></div>
-    <div class="setup-row"><div class="info"><h3>IntelliJ heap cap</h3><p>Cap idea.vmoptions heap.</p></div><div class="actions"><span class="tag">Off</span><button>Apply</button></div></div>
-    <div class="setup-row"><div class="info"><h3>CPU controller delegation</h3><p>Delegate CPU to user manager.</p></div><div class="actions"><span class="tag on">On</span><button>Fix</button></div></div>
+    <div class="setup-row"><div class="info"><h3>Compress memory with zram</h3><p>Uses about 60% of RAM as compressed swap.</p></div><div class="actions"><span class="tag">Not set up</span><button class="secondary">Review change</button></div></div>
+    <div class="setup-row"><div class="info"><h3>Stop runaway apps early</h3><p>earlyoom closes the biggest hog before the system freezes.</p></div><div class="actions"><span class="tag">Not set up</span><button class="secondary">Review change</button></div></div>
+    <div class="setup-row"><div class="info"><h3>Cap JetBrains IDE heap</h3><p>Writes a lower heap limit to idea.vmoptions.</p></div><div class="actions"><span class="tag">Unavailable</span></div></div>
+    <div class="setup-row"><div class="info"><h3>Let Trim control CPU</h3><p>Delegates the cpu controller to your user session.</p></div><div class="actions"><span class="tag on">On</span><button class="secondary">Undo</button></div></div>
   `;
 }
 
 function newProfile() {}
-function dismissSuggestion() {}
-function createProfile() {}
-
-// activity feed
-const activityItems = [
-  { time: '14:32', text: 'Held Zen Browser at 2.0 GiB so IntelliJ IDEA keeps its memory.' },
-  { time: '14:28', text: 'Froze Docker after 10 minutes idle.' },
-  { time: '14:15', text: 'Lowered CPU priority for IntelliJ IDEA.' },
-];
-const al = document.getElementById('activity-list');
-if (al) {
-  if (activityItems.length === 0) al.innerHTML = '<div class="activity-empty">Nothing yet. Trim explains every action here.</div>';
-  else al.innerHTML = activityItems.map(a => `<div class="activity-item"><span class="time">${a.time}</span>${a.text}</div>`).join('');
-}
+function saveSetup() {}
 
 refresh();
 setInterval(refresh, 2000);

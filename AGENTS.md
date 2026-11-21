@@ -18,12 +18,10 @@ cargo workspace: crates/trim-core (sampling, model, forecast, store), crates/tri
 - binaries: trim, trimd. never use "governor".
 
 ## skills loaded
-- design-taste-frontend, web-design-guidelines, emil-design-eng, appllama-app-design-skill, appllama-usage: applied by hand.
-- uizze.com, thinkui.xyz: anti-slop rules by hand.
+- design-taste-frontend, web-design-guidelines, emil-design-eng, appllama, cursor/plugins: applied by hand.
 
 ## how to run and test
 - build core: cargo build -p trim-core
 - build daemon: cargo build -p trimd
 - run daemon: ./target/debug/trimd
-- gui: cd apps/trim-gui && npm run build && cd src-tauri && cargo build && ./target/debug/trim-gui
-- fonts: inter via @fontsource-variable/inter
+- gui: cd apps/trim-gui/web && npm run build && cd ../src-tauri && cargo build && ./target/debug/trim-gui
