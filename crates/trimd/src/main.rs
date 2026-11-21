@@ -1,4 +1,3 @@
-// trimd: daemon. json-lines over unix socket.
 use anyhow::Result;
 use std::path::PathBuf;
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
@@ -28,14 +27,35 @@ async fn main() -> Result<()> {
 }
 
 fn handle(line: &str, dry_run: bool) -> String {
-    // minimal json-lines: echo sample on "sample", status on "status"
     let v: serde_json::Value = serde_json::from_str(line).unwrap_or(serde_json::json!({}));
-    match v.get("cmd").and_then(|x| x.as_str()).unwrap_or("") {
+    let cmd = v.get("cmd").and_then(|x| x.as_str()).unwrap_or("");
+    match cmd {
         "sample" => {
             let s = trim_core::sampler::sample();
             serde_json::to_string(&s).unwrap_or_default()
         }
         "status" => serde_json::json!({"ok":true,"dry_run":dry_run,"name":"trim"}).to_string(),
+        "limit" => {
+            let app = v.get("app").and_then(|x| x.as_str()).unwrap_or("");
+            let mem = v.get("mem_bytes").and_then(|x| x.as_u64()).unwrap_or(0);
+            let ops = trim_core::cgroup::plan_limit(app, mem);
+            if dry_run { tracing::info!("dry-run limit {:?}", ops); }
+            serde_json::json!({"ok":true,"dry_run":dry_run,"ops":ops}).to_string()
+        }
+        "freeze" => {
+            let app = v.get("app").and_then(|x| x.as_str()).unwrap_or("");
+            let f = v.get("freeze").and_then(|x| x.as_bool()).unwrap_or(false);
+            let op = trim_core::cgroup::plan_freeze(app, f);
+            if dry_run { tracing::info!("dry-run freeze {:?}", op); }
+            serde_json::json!({"ok":true,"dry_run":dry_run,"op":op}).to_string()
+        }
+        "release" => {
+            let app = v.get("app").and_then(|x| x.as_str()).unwrap_or("");
+            let ops = trim_core::cgroup::plan_release(app);
+            if dry_run { tracing::info!("dry-run release {:?}", ops); }
+            serde_json::json!({"ok":true,"dry_run":dry_run,"ops":ops}).to_string()
+        }
+        "profiles" => serde_json::json!({"ok":true,"profiles":trim_core::profile::list()}).to_string(),
         _ => serde_json::json!({"error":"unknown cmd"}).to_string(),
     }
 }
