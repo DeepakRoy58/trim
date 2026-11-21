@@ -8,7 +8,23 @@
     "frontendDist": "../dist"
   },
   "app": {
-    "windows": [],
+    "windows": [
+      {
+        "title": "trim",
+        "width": 1100,
+        "height": 720,
+        "url": "index.html",
+        "backgroundColor": [
+          15,
+          16,
+          17,
+          255
+        ],
+        "decorations": true,
+        "transparent": false,
+        "resizable": true
+      }
+    ],
     "security": {
       "csp": null
     }
