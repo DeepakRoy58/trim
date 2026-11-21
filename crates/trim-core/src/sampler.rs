@@ -170,12 +170,19 @@ pub fn sample() -> Sample {
     let (groups, sysmem) = process::group_procs(&procs, focused);
     let app_groups: Vec<crate::model::AppGroup> = groups.iter().map(|g| crate::model::AppGroup {
         name: g.name.clone(),
+        group_id: g.group_id.clone(),
         pss_kb: g.pss_kb,
         approx: g.approx,
         focused: g.focused,
         color: g.color.clone(),
         pid_count: g.pids.len() as u32,
+        cpu_percent: g.cpu_percent,
+        members: g.members.clone(),
+        cap_bytes: None,
+        frozen: false,
+        protected: g.protected,
     }).collect();
+    let (core_temps, core_labels) = read_core_temps();
     Sample {
         ts_ms: chrono::Utc::now().timestamp_millis(),
         mem,
@@ -185,5 +192,43 @@ pub fn sample() -> Sample {
         app_groups,
         sysmem_kb: sysmem,
         focused_pid: focused,
+        core_temps,
+        core_labels,
     }
+}
+
+// per core temps from hwmon. falls back to an empty list if the sensors are
+// not readable, so the chart shows only the package line then.
+pub fn read_core_temps() -> (Vec<f64>, Vec<String>) {
+    let mut temps = Vec::new();
+    let mut labels = Vec::new();
+    let entries = match fs::read_dir("/sys/class/hwmon") {
+        Ok(e) => e,
+        Err(_) => return (temps, labels),
+    };
+    for entry in entries.flatten() {
+        let hwmon = entry.path();
+        let name = fs::read_to_string(hwmon.join("name")).unwrap_or_default().trim().to_string();
+        if name != "coretemp" && name != "k10temp" && name != "zenpower" {
+            continue;
+        }
+        let mut idx = 0;
+        while let Ok(label) = fs::read_to_string(hwmon.join(format!("temp{}_label", idx + 1))) {
+            let label = label.trim().to_string();
+            if let Ok(raw) = fs::read_to_string(hwmon.join(format!("temp{}_input", idx + 1))) {
+                if let Ok(v) = raw.trim().parse::<f64>() {
+                    let t = v / 1000.0;
+                    if t >= 10.0 && t <= 120.0 {
+                        labels.push(label);
+                        temps.push(t);
+                    }
+                }
+            }
+            idx += 1;
+            if idx > 32 {
+                break;
+            }
+        }
+    }
+    (temps, labels)
 }
