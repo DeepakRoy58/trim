@@ -1,0 +1,13 @@
+[package]
+name = "trimd"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+trim-core = { path = "../trim-core" }
+serde = { workspace = true }
+serde_json = { workspace = true }
+tokio = { workspace = true }
+anyhow = { workspace = true }
+tracing = { workspace = true }
+tracing-subscriber = { workspace = true }

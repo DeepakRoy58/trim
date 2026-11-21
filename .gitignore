@@ -1,0 +1,11 @@
+target/
+node_modules/
+dist/
+build/
+*.db
+*.db-wal
+*.db-shm
+.env
+*.log
+.tauri/
+src-tauri/target/
