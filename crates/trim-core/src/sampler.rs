@@ -1,4 +1,5 @@
 // read /proc and sysfs. no allocations beyond needed.
+use crate::actions;
 use crate::model::{CpuInfo, MemoryInfo, Pressure, Sample};
 use crate::process;
 use anyhow::Result;
@@ -168,7 +169,7 @@ pub fn sample() -> Sample {
     let procs = process::read_procs();
     let focused = process::get_focused_pid();
     let (groups, sysmem) = process::group_procs(&procs, focused);
-    let app_groups: Vec<crate::model::AppGroup> = groups.iter().map(|g| crate::model::AppGroup {
+    let mut app_groups: Vec<crate::model::AppGroup> = groups.iter().map(|g| crate::model::AppGroup {
         name: g.name.clone(),
         group_id: g.group_id.clone(),
         pss_kb: g.pss_kb,
@@ -182,6 +183,9 @@ pub fn sample() -> Sample {
         frozen: false,
         protected: g.protected,
     }).collect();
+    // reflect limits and freezes from persisted state into the groups
+    actions::apply_action_state(&mut app_groups);
+    
     let (core_temps, core_labels) = read_core_temps();
     Sample {
         ts_ms: chrono::Utc::now().timestamp_millis(),
