@@ -30,7 +30,6 @@ pub fn read_meminfo() -> Result<MemoryInfo> {
 }
 
 pub fn read_pressure() -> Pressure {
-    // /proc/pressure/memory
     let mut some = 0.0;
     let mut full = 0.0;
     if let Ok(raw) = fs::read_to_string("/proc/pressure/memory") {
@@ -49,7 +48,6 @@ pub fn read_pressure() -> Pressure {
 }
 
 fn parse_psi_avg10(line: &str) -> f64 {
-    // "some avg10=0.00 avg60=0.00 avg300=0.00 total=0"
     for tok in line.split_whitespace() {
         if let Some(v) = tok.strip_prefix("avg10=") {
             return v.parse().unwrap_or(0.0);
@@ -59,13 +57,70 @@ fn parse_psi_avg10(line: &str) -> f64 {
 }
 
 pub fn read_cpu_temp() -> Option<f64> {
-    // first thermal zone
+    // probe order: x86_pkg_temp, then coretemp (Package id 0), then k10temp, then acpitz
+    // 1. thermal zones with type x86_pkg_temp
     if let Ok(entries) = fs::read_dir("/sys/class/thermal") {
         for e in entries.flatten() {
-            let p = e.path().join("temp");
-            if let Ok(s) = fs::read_to_string(&p) {
-                if let Ok(v) = s.trim().parse::<i64>() {
-                    return Some(v as f64 / 1000.0);
+            let zone = e.path();
+            let typ = fs::read_to_string(zone.join("type")).unwrap_or_default();
+            if typ.trim() == "x86_pkg_temp" {
+                if let Ok(s) = fs::read_to_string(zone.join("temp")) {
+                    if let Ok(v) = s.trim().parse::<i64>() {
+                        let t = v as f64 / 1000.0;
+                        if t >= 10.0 && t <= 120.0 { return Some(t); }
+                    }
+                }
+            }
+        }
+    }
+    // 2. hwmon coretemp (Package id 0)
+    if let Ok(entries) = fs::read_dir("/sys/class/hwmon") {
+        for e in entries.flatten() {
+            let hwmon = e.path();
+            let name = fs::read_to_string(hwmon.join("name")).unwrap_or_default();
+            if name.trim() == "coretemp" {
+                // find the temp input whose label is "Package id 0"
+                for i in 1..=10 {
+                    let label_path = hwmon.join(format!("temp{}_label", i));
+                    let label = fs::read_to_string(&label_path).unwrap_or_default();
+                    if label.trim() == "Package id 0" {
+                        if let Ok(s) = fs::read_to_string(hwmon.join(format!("temp{}_input", i))) {
+                            if let Ok(v) = s.trim().parse::<i64>() {
+                                let t = v as f64 / 1000.0;
+                                if t >= 10.0 && t <= 120.0 { return Some(t); }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    // 3. k10temp
+    if let Ok(entries) = fs::read_dir("/sys/class/hwmon") {
+        for e in entries.flatten() {
+            let hwmon = e.path();
+            let name = fs::read_to_string(hwmon.join("name")).unwrap_or_default();
+            if name.trim() == "k10temp" {
+                if let Ok(s) = fs::read_to_string(hwmon.join("temp1_input")) {
+                    if let Ok(v) = s.trim().parse::<i64>() {
+                        let t = v as f64 / 1000.0;
+                        if t >= 10.0 && t <= 120.0 { return Some(t); }
+                    }
+                }
+            }
+        }
+    }
+    // 4. acpitz
+    if let Ok(entries) = fs::read_dir("/sys/class/thermal") {
+        for e in entries.flatten() {
+            let zone = e.path();
+            let typ = fs::read_to_string(zone.join("type")).unwrap_or_default();
+            if typ.trim() == "acpitz" {
+                if let Ok(s) = fs::read_to_string(zone.join("temp")) {
+                    if let Ok(v) = s.trim().parse::<i64>() {
+                        let t = v as f64 / 1000.0;
+                        if t >= 10.0 && t <= 120.0 { return Some(t); }
+                    }
                 }
             }
         }
@@ -74,8 +129,6 @@ pub fn read_cpu_temp() -> Option<f64> {
 }
 
 pub fn read_cpu_usage() -> f64 {
-    // simple: read /proc/stat first line, compute not tracked; return 0 placeholder delta.
-    // real delta handled by daemon over time. here return instantaneous-ish via loadavg.
     if let Ok(s) = fs::read_to_string("/proc/loadavg") {
         let first: f64 = s.split_whitespace().next().and_then(|x| x.parse().ok()).unwrap_or(0.0);
         return (first / 4.0 * 100.0).min(100.0);
@@ -84,8 +137,7 @@ pub fn read_cpu_usage() -> f64 {
 }
 
 pub fn sample() -> Sample {
-    use crate::model::Sample;
-    let mem = read_meminfo().unwrap_or(crate::model::MemoryInfo {
+    let mem = read_meminfo().unwrap_or(MemoryInfo {
         total_kb: 0,
         available_kb: 0,
         swap_total_kb: 0,
