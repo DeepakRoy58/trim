@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>trim</title>
+<style>
+  :root { --ground:#0f1011; --sidebar:#0b0c0d; --raised:#16171a; --hover:#1c1d20; --line:#232427; --text:#f7f8f8; --muted:#8a8f98; --accent:#5e6ad2; --success:#4cb782; --warning:#f2c94c; --danger:#eb5757; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  html,body { background:var(--ground); color:var(--text); font-family:'SF Pro Display',system-ui,sans-serif; font-size:13px; height:100%; }
+  .layout { display:flex; height:100vh; }
+  .sidebar { width:220px; background:var(--sidebar); padding:16px 12px; display:flex; flex-direction:column; gap:4px; border-right:1px solid var(--line); }
+  .brand { font-weight:500; font-size:15px; margin-bottom:12px; }
+  .nav { background:transparent; border:none; color:var(--muted); text-align:left; padding:6px 8px; border-radius:4px; cursor:pointer; font-size:13px; width:100%; }
+  .nav.active { background:var(--hover); color:var(--text); }
+  .profiles { margin-top:16px; }
+  .group { color:#62666d; font-size:12px; margin-bottom:4px; }
+  .radio { background:transparent; border:none; color:var(--muted); text-align:left; padding:4px 8px; cursor:pointer; width:100%; font-size:13px; }
+  .radio:hover { color:var(--text); }
+  .status { margin-top:auto; color:var(--muted); font-size:12px; }
+  .main { flex:1; display:flex; flex-direction:column; }
+  .header { height:44px; border-bottom:1px solid var(--line); display:flex; align-items:center; justify-content:space-between; padding:0 16px; }
+  .title { font-weight:500; text-transform:capitalize; }
+  .content { padding:24px; flex:1; overflow:auto; }
+  .big { font-size:48px; font-weight:500; font-variant-numeric:tabular-nums; }
+  .unit { font-size:16px; color:var(--muted); }
+  .sub { color:var(--muted); margin-bottom:12px; }
+  .props { display:flex; gap:16px; color:var(--muted); font-size:12px; margin-bottom:12px; flex-wrap:wrap; }
+  .bar { height:6px; background:var(--line); border-radius:3px; overflow:hidden; margin-bottom:16px; }
+  .fill { height:100%; background:var(--accent); transition:width 0.3s; }
+  .row { display:flex; justify-content:space-between; align-items:center; padding:12px 0; border-bottom:1px solid var(--line); }
+  .row p { color:var(--muted); font-size:12px; margin:2px 0 0; }
+  button { background:var(--accent); color:#fff; border:none; padding:6px 12px; border-radius:4px; cursor:pointer; font-size:13px; }
+  button:hover { opacity:0.9; }
+  .overlay { position:fixed; inset:0; background:rgba(0,0,0,0.5); display:flex; justify-content:center; padding-top:80px; z-index:10; }
+  .menu { background:var(--raised); border:1px solid var(--line); border-radius:8px; width:560px; padding:12px; box-shadow:0 20px 60px rgba(0,0,0,0.5); }
+  .menu input { width:100%; background:var(--ground); border:1px solid var(--line); color:var(--text); padding:8px; border-radius:4px; }
+  .menu ul { list-style:none; padding:0; margin:8px 0 0; }
+  .menu li { padding:6px 8px; border-radius:4px; cursor:pointer; }
+  .menu li:hover { background:var(--hover); }
+  .feed { margin-top:16px; }
+  .feed-item { padding:8px 0; border-bottom:1px solid var(--line); color:var(--muted); font-size:12px; }
+</style>
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="brand">trim</div>
+    <button class="nav active" id="nav-overview" onclick="showPage('overview')">overview</button>
+    <button class="nav" id="nav-crash" onclick="showPage('crash')">crash reports</button>
+    <button class="nav" id="nav-setup" onclick="showPage('setup')">setup</button>
+    <div class="profiles">
+      <div class="group">profiles</div>
+      <button class="radio" onclick="setProfile('ide')">ide</button>
+      <button class="radio" onclick="setProfile('docker')">docker</button>
+      <button class="radio" onclick="setProfile('browse')">browse</button>
+      <button class="radio" onclick="setProfile('saver')">saver</button>
+    </div>
+    <div class="status" id="status-line">trim is on</div>
+  </aside>
+  <main class="main">
+    <header class="header">
+      <span class="title" id="page-title">overview</span>
+      <button onclick="togglePause()" id="pause-btn">pause trim</button>
+    </header>
+    <div class="content" id="content"></div>
+  </main>
+</div>
+
+<div class="overlay" id="cmd-overlay" style="display:none;" onclick="closeCmd()">
+  <div class="menu" onclick="event.stopPropagation()">
+    <input type="text" placeholder="filter commands..." id="cmd-input" />
+    <ul>
+      <li onclick="goCmd('overview')">go to overview</li>
+      <li onclick="goCmd('crash')">go to crash reports</li>
+      <li onclick="goCmd('setup')">go to setup</li>
+      <li onclick="togglePause(); closeCmd();">pause or resume trim</li>
+    </ul>
+  </div>
+</div>
+
+<script>
+let page = 'overview';
+let paused = false;
+let sample = null;
+
+function showPage(p) {
+  page = p;
+  document.querySelectorAll('.nav').forEach(n => n.classList.remove('active'));
+  document.getElementById('nav-' + p)?.classList.add('active');
+  document.getElementById('page-title').textContent = p;
+  render();
+}
+
+function togglePause() {
+  paused = !paused;
+  document.getElementById('pause-btn').textContent = paused ? 'resume trim' : 'pause trim';
+  document.getElementById('status-line').textContent = paused ? 'trim is paused' : 'trim is on';
+}
+
+function closeCmd() { document.getElementById('cmd-overlay').style.display = 'none'; }
+function goCmd(p) { showPage(p); closeCmd(); }
+
+document.addEventListener('keydown', (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); document.getElementById('cmd-overlay').style.display = 'flex'; document.getElementById('cmd-input').focus(); }
+  if (e.key === 'Escape') closeCmd();
+});
+
+async function refresh() {
+  try {
+    const r = await window.__TAURI_INTERNALS__.invoke('get_sample');
+    sample = JSON.parse(r);
+    render();
+  } catch(e) {}
+}
+
+function render() {
+  const c = document.getElementById('content');
+  if (page === 'overview') {
+    if (!sample) { c.innerHTML = '<p>loading...</p>'; return; }
+    const used = (sample.mem.total_kb - sample.mem.available_kb)/1024/1024;
+    const total = sample.mem.total_kb/1024/1024;
+    const pct = ((sample.mem.total_kb - sample.mem.available_kb)/sample.mem.total_kb*100).toFixed(1);
+    c.innerHTML = `
+      <div class="big">${used.toFixed(2)} <span class="unit">gib</span></div>
+      <div class="sub">of ${total.toFixed(2)} gib in use</div>
+      <div class="props">
+        <span>free ${(sample.mem.available_kb/1024/1024).toFixed(2)} gib</span>
+        <span>pressure ${sample.pressure.some_avg10}</span>
+        <span>swap ${(sample.mem.swap_free_kb/1024).toFixed(0)} mb free</span>
+        <span>cpu ${sample.cpu.usage_percent.toFixed(1)}%</span>
+        <span>temp ${sample.cpu.temp_c ?? 'n/a'} c</span>
+      </div>
+      <div class="bar"><div class="fill" style="width:${pct}%"></div></div>
+    `;
+  } else if (page === 'crash') {
+    c.innerHTML = '<p>no crash reports yet. trim records a black box; after an unclean shutdown a report appears here.</p>';
+  } else if (page === 'setup') {
+    c.innerHTML = `
+      <div class="row"><div><strong>zram</strong><p>about 60 percent of ram as compressed swap.</p></div><button>enable</button></div>
+      <div class="row"><div><strong>earlyoom</strong><p>kill runaway processes before the system freezes.</p></div><button>enable</button></div>
+      <div class="row"><div><strong>intellij heap cap</strong><p>cap idea.vmoptions heap.</p></div><button>apply</button></div>
+      <div class="row"><div><strong>cpu controller delegation</strong><p>delegate cpu to user manager.</p></div><button>fix</button></div>
+    `;
+  }
+}
+
+refresh();
+setInterval(refresh, 2000);
+render();
+</script>
+</body>
+</html>
