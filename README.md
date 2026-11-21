@@ -6,7 +6,13 @@ keep a low-end linux laptop smooth.
 ```
 cargo build -p trim-core
 cargo build -p trimd
-cd apps/trim-gui && cargo tauri dev
+cd apps/trim-gui && cargo build
+```
+
+## run
+```
+./target/debug/trimd &
+cd apps/trim-gui/src-tauri && ./target/debug/trim-gui
 ```
 
 ## install
