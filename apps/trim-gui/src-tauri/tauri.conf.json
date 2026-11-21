@@ -4,11 +4,23 @@
   "version": "0.1.0",
   "identifier": "com.trim.app",
   "build": {
+    "beforeDevCommand": "cd ../web && npm run dev",
+    "devUrl": "http://localhost:3000",
     "beforeBuildCommand": "cd ../web && npm run build",
     "frontendDist": "../web/out"
   },
   "app": {
-    "windows": [],
+    "windows": [
+      {
+        "title": "trim",
+        "width": 1100,
+        "height": 720,
+        "backgroundColor": [15, 16, 17, 255],
+        "decorations": true,
+        "transparent": false,
+        "resizable": true
+      }
+    ],
     "security": {
       "csp": null
     }

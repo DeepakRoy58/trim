@@ -2,29 +2,35 @@
 @import "@fontsource-variable/inter";
 
 :root {
-  --ground: #0f1011;
-  --sidebar: #0b0c0d;
-  --raised: #16171a;
-  --hover: #1c1d20;
-  --line: #232427;
-  --text: #f7f8f8;
-  --muted: #8a8f98;
-  --accent: #5e6ad2;
-  --success: #4cb782;
-  --warning: #f2c94c;
-  --danger: #eb5757;
+  --ground: #0f0f10;
+  --sidebar: #0b0b0c;
+  --raised: #161617;
+  --hover: #1d1d1f;
+  --line: #262628;
+  --text: #f2f2f3;
+  --muted: #9a9a9f;
+  --success: #5fbf7f;
+  --warning: #e5a24a;
+  --danger: #e5645a;
+  --sys: #5a5d63;
+  --other: #8f9299;
   --bar-h: 32px;
 }
 
 @media (prefers-color-scheme: light) {
   :root {
     --ground: #ffffff;
-    --sidebar: #f7f8f8;
-    --raised: #f4f5f8;
-    --hover: #eceef2;
-    --line: #e2e4e9;
-    --text: #0f1011;
-    --muted: #62666d;
+    --sidebar: #f6f6f7;
+    --raised: #f2f2f3;
+    --hover: #ebebed;
+    --line: #e3e3e6;
+    --text: #111113;
+    --muted: #5f5f66;
+    --success: #2f8f55;
+    --warning: #b7791f;
+    --danger: #c9372c;
+    --sys: #a9acb3;
+    --other: #7b7e86;
   }
 }
 
@@ -32,7 +38,8 @@ body {
   background: var(--ground);
   color: var(--text);
   font-family: "Inter Variable", system-ui, sans-serif;
-  font-size: 13px;
+  font-size: 15px;
+  line-height: 22px;
   margin: 0;
 }
 
