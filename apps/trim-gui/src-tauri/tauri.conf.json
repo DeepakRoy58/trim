@@ -15,7 +15,12 @@
         "title": "trim",
         "width": 1100,
         "height": 720,
-        "backgroundColor": "#0f1011"
+        "backgroundColor": [
+          15,
+          16,
+          17,
+          255
+        ]
       }
     ],
     "security": {
