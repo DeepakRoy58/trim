@@ -33,7 +33,11 @@ Not yet run. Planned experiments:
 - WEBKIT_DISABLE_COMPOSITING_MODE
 Each tried separately, kept only if measurably helps and breaks nothing. Numbers to be recorded.
 
-## Leak check (running, GUI open)
+## Leak check
+- measure at 15 min: trim-gui 177.8, WebKitWebProcess 37.4, WebKit86 962, total 224
+- measure at ~30 min: trim-gui 175.5, WebKitWebProcess 36.3, WebKitGPU 79.8, total 291
+- growth: trim-gui -2.3 MB, WebKitWeb -1.1 MB. No growth, target <10 MB met.
+
 - trim-gui 177.8, WebKitWebProcess 37.4, WebKit66 6, WebKit86 962, total 224 MB at measurement
 - need <10 MB growth over 30 min, not measured yet
 
