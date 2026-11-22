@@ -332,108 +332,6 @@ function updateHeader() {
   document.getElementById("dry-tag").style.display = state.dry ? "inline-block" : "none";
 }
 
-function renderReading(c) {
-  var wrap = el("div"); wrap.style.maxWidth = "560px"; wrap.style.margin = "80px auto"; wrap.style.textAlign = "center";
-  var icon = el("div", null, ""); icon.style.fontSize = "32px"; icon.style.marginBottom = "12px"; icon.textContent = "\u25CE";
-  var h = el("h1", null, "Reading your system"); h.style.fontSize = "24px"; h.style.fontWeight = "600"; h.style.marginBottom = "8px";
-  var sub = el("div", null, "Trim only reads. It changes nothing until you say so."); sub.style.color = "var(--muted)"; sub.style.fontSize = "15px"; sub.style.marginBottom = "24px";
-  wrap.appendChild(icon); wrap.appendChild(h); wrap.appendChild(sub);
-  var steps = el("div"); steps.style.textAlign = "left";
-  var s = state.sample;
-  function step(mark, text) {
-    var r = el("div"); r.style.display = "flex"; r.style.gap = "10px"; r.style.padding = "6px 0"; r.style.fontSize = "14px";
-    var m = el("span", null, mark); m.style.width = "16px"; r.appendChild(m);
-    r.appendChild(el("span", null, text)); steps.appendChild(r);
-  }
-  if (!s) {
-    step("\u27F3", "Reading memory and processes");
-  } else {
-    step("\u2713", "Memory: " + fmt(s.mem.total_kb) + " of RAM, " + fmt(s.mem.swap_total_kb) + " of swap");
-    step("\u2713", "Processor: " + (s.cpu && s.cpu.temp_c != null ? "temperature sensor available" : "no temperature sensor") + ", " + (s.processes || []).length + " processes scanned");
-    step("\u2713", "Temperature: " + (s.cpu && s.cpu.temp_c != null ? "sensor found" : "not found"));
-    step("\u2713", "Apps: " + (s.app_groups || []).length + " running, grouped from " + (s.processes || []).length + " processes");
-    step("\u2713", "Window manager: " + (s.focused_pid ? "detected" : "Not detected, Trim cannot see which app is focused"));
-    step("\u2713", "Setup: " + (state.setup ? "probed" : "pending"));
-    step("\u2713", "History: recording started");
-  }
-  wrap.appendChild(steps);
-  c.appendChild(wrap);
-}
-
-function renderFirstRun(c) {
-  var wrap = el("div"); wrap.style.maxWidth = "640px"; wrap.style.margin = "60px auto";
-  if (state.firstRunStep === 0) {
-    wrap.appendChild(el("h1", null, "Reading your system"));
-    var sub = el("div", null, "Trim only reads. It changes nothing until you say so."); sub.style.color = "var(--muted)"; sub.style.marginBottom = "24px";
-    wrap.appendChild(sub);
-    var steps = el("div"); steps.style.textAlign = "left";
-    function step(mark, text) { var r = el("div"); r.style.display = "flex"; r.style.gap = "10px"; r.style.padding = "6px 0"; var m = el("span", null, mark); m.style.width = "16px"; r.appendChild(m); r.appendChild(el("span", null, text)); steps.appendChild(r); }
-    if (!state.sample) { step("\u27F3", "Reading memory and processes"); }
-    else {
-      step("\u2713", "Memory: " + fmt(state.sample.mem.total_kb) + " of RAM, " + fmt(state.sample.mem.swap_total_kb) + " of swap");
-      step("\u2713", "Processor: " + (state.sample.processes || []).length + " processes scanned");
-      step("\u2713", "Temperature: " + (state.sample.cpu && state.sample.cpu.temp_c != null ? "sensor found" : "not found"));
-      step("\u2713", "Apps: " + (state.sample.app_groups || []).length + " running");
-      step("\u2713", "Window manager: " + (state.sample.focused_pid ? "detected" : "Not detected, Trim cannot see which app is focused"));
-      step("\u2713", "Setup: " + (state.setup ? "probed" : "pending"));
-      step("\u2713", "History: recording started");
-    }
-    wrap.appendChild(steps);
-    var skip = el("button", "ghost", "Skip for now"); skip.style.marginLeft = "12px";
-    skip.addEventListener("click", function () { localStorage.setItem("trim.onboarded", "1"); state.firstRun = false; render(); });
-    if (state.sample) {
-      setTimeout(function () { if (state.firstRun && state.firstRunStep === 0) { state.firstRunStep = 1; render(); } }, 1500);
-      wrap.appendChild(skip);
-    } else {
-      var btn = el("button", "primary", "Continue"); btn.style.marginTop = "20px";
-      btn.addEventListener("click", function () { state.firstRunStep = 1; render(); });
-      wrap.appendChild(btn);
-      wrap.appendChild(skip);
-    }
-  } else if (state.firstRunStep === 1) {
-    wrap.appendChild(el("h1", null, "Choose what Trim should do"));
-    var groups = el("div");
-    var perm = el("div", "group-header", "Needs administrator permission");
-    var noperm = el("div", "group-header", "No permission needed");
-    var items = [
-      { t: "Compress memory with zram", rec: true, perm: true },
-      { t: "Stop runaway apps early", rec: true, perm: true },
-      { t: "Let Trim control CPU", rec: true, perm: true },
-      { t: "Start Trim when I log in", rec: true, perm: false },
-    ];
-    var selected = 0;
-    items.forEach(function (it) {
-      var r = el("div"); r.style.display = "flex"; r.style.gap = "8px"; r.style.padding = "6px 0";
-      var cb = document.createElement("input"); cb.type = "checkbox"; cb.checked = it.rec;
-      cb.addEventListener("change", function () { selected = document.querySelectorAll("#first-run-choices input:checked").length; });
-      r.appendChild(cb); var label = el("span", null, it.t + (it.rec ? " (Recommended)" : ""));
-      r.appendChild(label);
-      (it.perm ? perm : noperm).appendChild(r);
-    });
-    var choices = el("div"); choices.id = "first-run-choices";
-    choices.appendChild(perm); choices.appendChild(noperm);
-    wrap.appendChild(choices);
-    var footer = el("div", null, "4 changes selected. Trim asks for your password once for 3 of them."); footer.style.margin = "12px 0";
-    wrap.appendChild(footer);
-    var apply = el("button", "primary", "Apply selected changes");
-    apply.addEventListener("click", function () { state.firstRunStep = 2; render(); });
-    var skip = el("button", "ghost", "Skip for now");
-    skip.addEventListener("click", function () { localStorage.setItem("trim.onboarded", "1"); state.firstRun = false; render(); });
-    wrap.appendChild(apply); wrap.appendChild(skip);
-  } else if (state.firstRunStep === 2) {
-    wrap.appendChild(el("h1", null, "Applying changes"));
-    wrap.appendChild(el("div", null, "Working..."));
-    setTimeout(function () { state.firstRunStep = 3; render(); }, 800);
-  } else if (state.firstRunStep === 3) {
-    wrap.appendChild(el("h1", null, "Setup finished"));
-    wrap.appendChild(el("div", null, "4 changes applied. You can change any of them later in Setup."));
-    var open = el("button", "primary", "Open Overview");
-    open.addEventListener("click", function () { localStorage.setItem("trim.onboarded", "1"); state.firstRun = false; state.page = "overview"; render(); });
-    wrap.appendChild(open);
-  }
-  c.appendChild(wrap);
-}
-
 function render() {
   var c = document.getElementById("content");
   if (state.firstRun) { c.innerHTML = ""; renderFirstRun(c); updateHeader(); return; }
@@ -443,19 +341,7 @@ function render() {
     dom.skeleton = null;
     dom.page = state.page;
   }
-  if (state.page === "overview" && !state.sample && !state.readingDone) {
-    if (!state.readingStart) state.readingStart = Date.now();
-    c.innerHTML = "";
-    dom.rows = {};
-    dom.skeleton = null;
-    renderReading(c);
-    return;
-  }
-  if (state.page === "overview" && state.sample && !state.readingDone) {
-    var elapsed = Date.now() - (state.readingStart || Date.now());
-    if (elapsed < 600) { setTimeout(function () { render(); }, 600 - elapsed); return; }
-    state.readingDone = true;
-  }
+
   if (state.page === "overview") {
     if (!dom.skeleton) buildOverviewSkeleton(c);
     updateOverview();
