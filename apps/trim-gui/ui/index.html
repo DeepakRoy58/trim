@@ -1548,7 +1548,7 @@ function renderSetup(c) {
       rp.appendChild(el("div", null, "Review: flipping this " + (sw.checked ? "enables" : "disables") + " " + title + "."));
       rp.appendChild(el("div", null, on ? "Needs administrator permission" : "No permission needed"));
       var apply = el("button", "primary", "Apply change"); var cancel = el("button", "ghost", "Cancel");
-      apply.addEventListener("click", function () { rp.remove(); sw.checked = on; });
+      apply.addEventListener("click", function () { rp.remove(); sw.checked = !on; loadSetup(); });
       cancel.addEventListener("click", function () { rp.remove(); sw.checked = on; });
       rp.appendChild(apply); rp.appendChild(cancel);
       r.parentNode.insertBefore(rp, r.nextSibling);
