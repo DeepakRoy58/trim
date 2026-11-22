@@ -15,7 +15,7 @@ Targets:
 - window closed: 25 MiB or less (daemon 20 MiB or less)
 - window open on Overview: 150 MiB or less (stretch 120 MiB)
 
-Status: trimd PSS measured at 3.4 MB (dry-run, idle), well under 20 MB target. RSS 6.0 MB. CPU not measured.
+Status: trimd PSS 3.4 MB (idle). GUI with window open: trim-gui 97.5 MB + WebKitWebProcess 34.9 MB + WebKit 113.8 MB = 246.2 MB total (above 150 MB target). WebKit process is the main consumer. WEBKIT_DISABLE_DMABUF_RENDERER=1 did not help enough.
 
 ## WebKit experiments (v4.1 B5)
 Not yet run. Planned experiments:
