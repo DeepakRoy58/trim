@@ -28,5 +28,8 @@ cargo workspace: crates/trim-core (sampling, model, forecast, store), crates/tri
 ## stack
 next.js static export in tauri 2, react 18, ts strict. psi thresholds: calm <10, busy 10-25, tight >25 (some avg10). deps justified in cargo.toml and package.json.
 
+## fonts
+sf pro from system only, never bundled. *.otf *.ttf *.woff2 named SF* are gitignored. fallback Inter. letter-spacing -0.01em at 14-19px, -0.02em at 20px+.
+
 ## tokens
 light only. ground #f7f8f8, sidebar #f1f2f5, panel #ffffff, hover #eceef2, line #e2e4e9, text #0f1011, muted #62666d, ember gradient 160deg #f7b25a to #ee7f3c. app colors: focused #ee7f3c, then #52b4c4 #bb87fc #4cb782 #d9a82b #c85a9a #8fb83a #b79a6a #8a93a3, other #b8bcc6, system #d3d6dc. ember scope: only focused app square/segment/bar/tag, primary buttons, 3x16 nav indicator, active profile dot. no blue (hue 205-260).
