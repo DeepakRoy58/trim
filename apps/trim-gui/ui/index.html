@@ -616,16 +616,28 @@ function buildPanel(type, g) {
   panel.setAttribute("data-group", g.group_id);
   if (type === "limit") {
     panel.appendChild(el("h4", null, "Limit " + g.name));
+    var liveLine = el("div", null, g.name + " uses " + fmt(g.pss_kb) + " now.");
+    panel.appendChild(liveLine);
     var presets = el("div", "preset");
-    [1, 2, 3].forEach(function (v) {
-      var b = el("button", null, v + " GiB");
-      b.setAttribute("data-gib", String(v));
+    function roundStep(gib) {
+      if (gib < 1) return Math.round(gib * 1024 / 16) * 16 / 1024;
+      return Math.round(gib * 20) / 20;
+    }
+    var curGiB = g.pss_kb / 1048576;
+    var opts = [
+      { label: "Hold at " + fmt(g.pss_kb), val: curGiB },
+      { label: "Trim 20%", val: roundStep(curGiB * 0.8) },
+      { label: "Trim 40%", val: roundStep(curGiB * 0.6) },
+    ];
+    var seen = {};
+    opts.forEach(function (o) {
+      if (seen[o.val]) return;
+      seen[o.val] = true;
+      var b = el("button", null, o.label + " (" + o.val.toFixed(2) + " GiB)");
       b.addEventListener("click", function () {
-        ui.selectedPreset = v;
-        ui.customGiB = String(v);
+        ui.customGiB = String(o.val);
         var inp = panel.querySelector("input");
-        if (inp) inp.value = String(v);
-        updatePresetButtons(panel, currentGroup(g.group_id) || g);
+        if (inp) inp.value = String(o.val);
       });
       presets.appendChild(b);
     });
@@ -642,14 +654,12 @@ function buildPanel(type, g) {
       if (!live) return;
       var v = parseFloat(ui.customGiB);
       if (!isFinite(v) || v <= 0) { input.focus(); return; }
-      if (v >= live.pss_kb / 1048576) { input.value = ""; input.placeholder = "above current size"; return; }
       applyLimit(g.group_id, Math.round(v * 1073741824));
     });
     var cancel = el("button", "ghost", "Cancel");
     cancel.addEventListener("click", function () { closePanels(); });
     actions.appendChild(ok); actions.appendChild(cancel);
     panel.appendChild(actions);
-    updatePresetButtons(panel, g);
   } else if (type === "more") {
     panel.style.width = "220px";
     function item(label, fn) { var b = el("button", "ghost", label); b.style.width = "100%"; b.style.marginBottom = "6px"; b.style.height = "30px"; b.addEventListener("click", fn); panel.appendChild(b); }
