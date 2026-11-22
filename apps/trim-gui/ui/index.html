@@ -469,21 +469,27 @@ function updateOverview() {
   // bar
   barHost.innerHTML = "";
   var bar = el("div", "bar"); bar.setAttribute("data-testid", "memory-bar");
-  function seg(kb, gid, color, title) {
+  function seg(kb, gid, color, title, name) {
     var d = el("div", "seg");
     d.style.flexBasis = Math.max(0.1, (kb / total) * 100).toFixed(3) + "%";
     d.style.background = color;
     d.title = title + " " + fmt(kb);
     d.setAttribute("data-group", gid);
     d.setAttribute("data-testid", "bar-seg");
+    if (kb / total * 100 > 8) {
+      d.textContent = (name || title) + " " + fmt(kb);
+      d.style.fontSize = "13px"; d.style.fontWeight = "500"; d.style.color = "#0f1011";
+      d.style.display = "flex"; d.style.alignItems = "center"; d.style.paddingLeft = "12px";
+      d.style.overflow = "hidden"; d.style.whiteSpace = "nowrap";
+    }
     attachBarHover(d, gid);
     bar.appendChild(d);
   }
-  if (v.focused) seg(v.focused.pss_kb, v.focused.group_id, FOCUS_COLOR, v.focused.name);
-  v.shown.forEach(function (g) { seg(g.pss_kb, g.group_id, colorFor(g), g.name); });
+  if (v.focused) seg(v.focused.pss_kb, v.focused.group_id, FOCUS_COLOR, v.focused.name, v.focused.name);
+  v.shown.forEach(function (g) { seg(g.pss_kb, g.group_id, colorFor(g), g.name, g.name); });
   var restKb = v.rest.reduce(function (a, g) { return a + g.pss_kb; }, 0);
-  if (v.rest.length) seg(restKb, "other", OTHER_COLOR, "Other apps (" + v.rest.length + ")");
-  if (s.sysmem_kb > 0) seg(s.sysmem_kb, "system", SYSTEM_COLOR, "System");
+  if (v.rest.length) seg(restKb, "other", OTHER_COLOR, "Other apps (" + v.rest.length + ")", "Other apps");
+  if (s.sysmem_kb > 0) seg(s.sysmem_kb, "system", SYSTEM_COLOR, "System", "System");
   var availSeg = el("div", "free-space");
   availSeg.style.flexBasis = Math.max(0.1, (available / total) * 100).toFixed(3) + "%";
   availSeg.title = "Available " + fmt(available);
