@@ -16,3 +16,14 @@ Targets:
 - window open on Overview: 150 MiB or less (stretch 120 MiB)
 
 Status: not yet measured. Run scripts/measure-self.sh to populate.
+
+## WebKit experiments (v4.1 B5)
+Not yet run. Planned experiments:
+- document viewer cache model
+- disable WebGL
+- disable web audio
+- disable media
+- disable offline cache
+- WEBKIT_DISABLE_DMABUF_RENDERER
+- WEBKIT_DISABLE_COMPOSITING_MODE
+Each tried separately, kept only if measurably helps and breaks nothing. Numbers to be recorded.
