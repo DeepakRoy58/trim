@@ -78,7 +78,7 @@
   .card { background:var(--raised); border:1px solid var(--line); border-radius:8px; padding:14px; position:relative; }
   .card-title { font-size:14px; color:var(--muted); }
   .card-value { font-size:15px; font-weight:500; margin-bottom:6px; }
-  .chart { width:100%; height:200px; display:block; }
+  .chart { width:100%; height:280px; display:block; }
   .axis { font-size:13px; fill:var(--faint); }
   .legend { display:flex; flex-wrap:wrap; gap:8px 14px; margin-top:8px; font-size:13px; color:var(--muted); }
   .legend span { display:flex; align-items:center; gap:6px; cursor:pointer; border-radius:3px; padding:0 2px; }
@@ -86,7 +86,7 @@
   .legend i { width:9px; height:9px; border-radius:2px; display:inline-block; }
   .toggle { background:transparent; border:1px solid var(--line); color:var(--muted); border-radius:4px; height:26px; padding:0 10px; font-size:13px; cursor:pointer; }
   .toggle.on { color:var(--text); background:var(--hover); }
-    .chart-empty { height:200px; display:flex; align-items:center; justify-content:center; color:var(--faint); font-size:13px; }
+    .chart-empty { height:280px; display:flex; align-items:center; justify-content:center; color:var(--faint); font-size:13px; }
   .tooltip { position:fixed; z-index:200; background:var(--tip-bg); border:1px solid var(--tip-line); border-radius:6px; padding:8px 10px; font-size:13px; line-height:19px; color:var(--text); pointer-events:none; max-width:320px; font-variant-numeric:tabular-nums; display:none; }
   .tooltip.show { display:block; }
   .tooltip .tt-name { font-weight:500; margin-bottom:2px; }
@@ -1077,7 +1077,7 @@ function chartFrame(container, title, value) {
 function drawChart(holder, build) {
   holder.innerHTML = "";
   var w = Math.max(240, holder.clientWidth || 300);
-  var h = 200;
+  var h = 280;
   var svg = svgEl("svg", { width: w, height: h, viewBox: "0 0 " + w + " " + h, class: "chart" });
   build(svg, w, h);
   holder.appendChild(svg);
@@ -1109,8 +1109,8 @@ function spanLabel(spanMs) {
 }
 
 function drawStacked(holder, opts) {
-  var w = Math.max(240, holder.clientWidth || 300), h = 200;
-  var padL = 44, padR = 12, padB = 22, padT = 12;
+  var w = Math.max(240, holder.clientWidth || 300), h = 280;
+  var padL = 40, padR = 10, padB = 24, padT = 12;
   var data = opts.data;
   if (data.length < 2) { holder.innerHTML = '<div class="chart-empty">Collecting data</div>'; return; }
   var t0 = data[0].t, t1 = data[data.length - 1].t;
@@ -1143,8 +1143,8 @@ function drawStacked(holder, opts) {
 }
 
 function drawLine(holder, pts, valueFn, color, yMax, fmtFn) {
-  var w = Math.max(240, holder.clientWidth || 300), h = 200;
-  var padL = 44, padR = 12, padB = 22, padT = 12;
+  var w = Math.max(240, holder.clientWidth || 300), h = 280;
+  var padL = 40, padR = 10, padB = 24, padT = 12;
   if (pts.length < 2) { holder.innerHTML = '<div class="chart-empty">Collecting data</div>'; return; }
   var t0 = pts[0].t, t1 = pts[pts.length - 1].t, span = Math.max(1, t1 - t0);
   var x = function (t) { return padL + ((t - t0) / span) * (w - padL - padR); };
@@ -1287,7 +1287,7 @@ function renderCharts(s, v) {
       var pad = Math.max(1, (hi - lo) * 0.1);
       if (lo > 0) lo = 0; else lo -= pad;
       hi += pad;
-      var w = Math.max(240, mCard.holder.clientWidth || 300), h = 200, padL = 44, padR = 12, padB = 22, padT = 12;
+      var w = Math.max(240, mCard.holder.clientWidth || 300), h = 280, padL = 40, padR = 10, padB = 24, padT = 12;
       var t0 = win.pts[0].t, t1 = win.pts[win.pts.length - 1].t, span = Math.max(1, t1 - t0);
       var svg = svgEl("svg", { width: w, height: h, viewBox: "0 0 " + w + " " + h, class: "chart" });
       series.forEach(function (sr) {
@@ -1335,7 +1335,7 @@ function renderCharts(s, v) {
   var pPeak = 0;
   win.pts.forEach(function (p) { pPeak = Math.max(pPeak, p.pressure); });
   var pMax = Math.max(25, niceMax(pPeak * 1.2));
-  var w = Math.max(240, pCard.holder.clientWidth || 300), h = 200, padL = 44, padR = 12, padB = 22, padT = 12;
+  var w = Math.max(240, pCard.holder.clientWidth || 300), h = 280, padL = 40, padR = 10, padB = 24, padT = 12;
   var svg = svgEl("svg", { width: w, height: h, viewBox: "0 0 " + w + " " + h, class: "chart" });
   [{ from: 0, to: 10, color: "#4cb782" }, { from: 10, to: 25, color: "#f2c94c" }, { from: 25, to: pMax, color: "#e5645a" }].forEach(function (b) {
     var y1 = padT + (1 - b.from / pMax) * (h - padT - padB);
@@ -1358,7 +1358,7 @@ function renderCharts(s, v) {
   if (allTemps.length) {
     var lo = Math.min.apply(null, allTemps) - 3, hi = Math.max.apply(null, allTemps) + 3;
     lo = Math.floor(lo / 5) * 5; hi = Math.ceil(hi / 5) * 5;
-    var w = Math.max(240, tCard.holder.clientWidth || 300), h = 200, padL = 44, padR = 12, padB = 22, padT = 12;
+    var w = Math.max(240, tCard.holder.clientWidth || 300), h = 280, padL = 40, padR = 10, padB = 24, padT = 12;
     var svg = svgEl("svg", { width: w, height: h, viewBox: "0 0 " + w + " " + h, class: "chart" });
     function plot(vals, color) {
       var parts = [];
@@ -1422,7 +1422,7 @@ function renderCrash(c) {
   box.appendChild(el("div", "card-value", "Recording. " + state.history.length + " samples kept."));
   var pts = state.history.slice(-60);
   if (pts.length >= 2) {
-    var w = Math.max(240, document.getElementById("content").clientWidth - 70), h = 200, padL = 44, padR = 12, padB = 22, padT = 12;
+    var w = Math.max(240, document.getElementById("content").clientWidth - 70), h = 280, padL = 40, padR = 10, padB = 24, padT = 12;
     var svg = svgEl("svg", { width: w, height: h, viewBox: "0 0 " + w + " " + h, class: "chart" });
     var temps = pts.map(function (p) { return p.temp != null ? p.temp : 0; });
     var press = pts.map(function (p) { return p.pressure; });
