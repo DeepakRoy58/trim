@@ -398,6 +398,10 @@ function updateOverview() {
   if (state.sample && state.sample.app_groups) {
     var lastAlert = parseInt(localStorage.getItem("trim.lastAlert") || "0");
     var cooldownOk = Date.now() - lastAlert > 5 * 60 * 1000;
+    var loginTime = parseInt(localStorage.getItem("trim.loginTime") || "0");
+    if (!loginTime) { localStorage.setItem("trim.loginTime", String(Date.now())); loginTime = Date.now(); }
+    var first2min = Date.now() - loginTime < 2 * 60 * 1000;
+    if (first2min) cooldownOk = false;
     var recentlyAlerted = Date.now() - lastAlert < 5 * 60 * 1000;
     var snoozes = JSON.parse(localStorage.getItem("trim.snoozes") || "{}");
     var totalKb = state.sample.mem.total_kb || 1;
