@@ -17,7 +17,7 @@
     --ember-solid:#ee7f3c; --ember-ink:#a4501a; --ember-focus:#c4601f; --ember-tint:rgba(238,127,60,.14);
   }
   * { box-sizing:border-box; margin:0; padding:0; }
-  html,body { background:var(--ground); color:var(--text); font-family:"SF Pro Text",system-ui,sans-serif; font-size:15px; line-height:22px; height:100%; }
+  html,body { background:var(--ground); color:var(--text); font-family:"SF Pro Text","SF Pro Display",Inter,system-ui,sans-serif; font-size:14px; line-height:20px; height:100%; font-variant-numeric:tabular-nums; letter-spacing:-0.01em; }
   .layout { display:flex; height:100vh; overflow:hidden; }
   .sidebar { width:232px; background:var(--sidebar); border-right:1px solid var(--line); padding:16px 12px; display:flex; flex-direction:column; gap:2px; flex-shrink:0; }
   .brand { font-weight:500; font-size:15px; margin-bottom:14px; display:flex; align-items:center; gap:8px; padding:0 8px; }
@@ -31,14 +31,14 @@
   .sidebar-foot { margin-top:auto; color:var(--faint); font-size:13px; padding:8px; }
   .main { flex:1; display:flex; flex-direction:column; min-width:0; }
   .header { height:48px; border-bottom:1px solid var(--line); display:flex; align-items:center; gap:12px; padding:0 32px; flex-shrink:0; }
-  .title { font-weight:500; font-size:15px; }
+  .title { font-weight:600; font-size:17px; }
   .header .spacer { flex:1; }
   .tag { font-size:13px; padding:2px 8px; border-radius:4px; background:var(--hover); color:var(--muted); white-space:nowrap; }
   .tag.on { background:rgba(95,191,127,.15); color:var(--success); }
   .tag.warn { background:rgba(229,162,74,.15); color:var(--warning); }
   .tag.dry { background:rgba(229,100,90,.15); color:var(--danger); }
   .content { padding:24px 32px 64px; flex:1; overflow:auto; }
-  .big { font-size:40px; font-weight:600; font-variant-numeric:tabular-nums; line-height:44px; }
+  .big { font-size:52px; font-weight:600; font-variant-numeric:tabular-nums; line-height:56px; letter-spacing:-0.02em; }
   .unit { font-size:15px; color:var(--muted); font-weight:400; margin-left:6px; }
   .sub { color:var(--muted); margin:4px 0 10px; font-size:15px; }
   .props { display:flex; gap:24px; color:var(--muted); font-size:14px; margin-bottom:18px; flex-wrap:wrap; }
