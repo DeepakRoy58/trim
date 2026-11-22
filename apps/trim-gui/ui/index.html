@@ -675,10 +675,13 @@ function buildPanel(type, g) {
   } else if (type === "more") {
     panel.style.width = "220px";
     function item(label, fn) { var b = el("button", "ghost", label); b.style.width = "100%"; b.style.marginBottom = "6px"; b.style.height = "30px"; b.addEventListener("click", fn); panel.appendChild(b); }
-    item("show processes", function () { var gid = g.group_id; closePanels(); expandMembers(gid); });
-    item("quit " + g.name, function () { var gid = g.group_id; beginPanel("quit", gid); });
-    item("copy details", function () {
-      var live = currentGroup(g.group_id) || g;
+    var live = currentGroup(g.group_id) || g;
+    item(live.protected ? "Stop protecting" : "Always protect", function () { live.protected = !live.protected; feed((live.protected ? "protected " : "stopped protecting ") + live.name + "."); closePanels(); });
+    item("Show processes", function () { var gid = g.group_id; closePanels(); expandMembers(gid); });
+    if (live.cap_bytes) item("Remove cap", function () { undoLimit(live.group_id); closePanels(); });
+    if (live.frozen) item("Resume", function () { resume(live.group_id); closePanels(); });
+    if (live.window_id) item("Show window", function () { if (invoke) invoke("focus_window", { app: live.group_id }).catch(function () {}); closePanels(); });
+    item("Copy details", function () {
       var text = live.name + " " + live.group_id + " " + live.members.map(function (m) { return m.pid; }).join(",");
       if (navigator.clipboard) navigator.clipboard.writeText(text).then(function () { feed("copied details for " + live.name + "."); });
       closePanels();
