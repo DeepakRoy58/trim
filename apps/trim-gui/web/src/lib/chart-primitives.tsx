@@ -136,7 +136,7 @@ export function Tooltip({
     <motion.div
       ref={ref}
       aria-hidden
-      className={`pointer-events-none absolute left-0 top-0 z-20 min-w-[112px] rounded-xl bg-white/95 px-3 py-2 text-[12px] shadow-lg backdrop-blur dark:bg-neutral-900/95 ${ring}`}
+      className={`pointer-events-none absolute left-0 top-0 z-20 min-w-[112px] rounded-xl bg-white/95 px-3 py-2 text-[13px] shadow-lg backdrop-blur dark:bg-neutral-900/95 ${ring}`}
       style={{ x, y }}
       initial={false}
       animate={{ opacity: pos ? 1 : 0 }}
@@ -206,7 +206,7 @@ export function SegmentedControl<T extends string>({
             role="radio"
             aria-checked={on}
             onClick={() => onChange(o.value)}
-            className={`relative z-10 h-8 rounded-full px-3.5 text-[12px] font-medium transition-colors duration-150 [-webkit-tap-highlight-color:transparent] sm:h-7 sm:px-3 ${focus} ${
+            className={`relative z-10 h-8 rounded-full px-3.5 text-[13px] font-medium transition-colors duration-150 [-webkit-tap-highlight-color:transparent] sm:h-7 sm:px-3 ${focus} ${
               on ? "text-neutral-900 dark:text-white" : "text-neutral-500"
             }`}
           >
