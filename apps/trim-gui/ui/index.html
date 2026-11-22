@@ -918,7 +918,7 @@ function drawStacked(holder, opts) {
 }
 
 function attachChartHover(holder, svg, data, names, opts) {
-  var line = svgEl("line", { y1: 0, y2: 140, stroke: "var(--line)", "stroke-width": 1, visibility: "hidden" });
+  var line = svgEl("line", { y1: 0, y2: 140, stroke: "var(--text)", "stroke-width": 1, "stroke-opacity": 0.6, visibility: "hidden" });
   svg.appendChild(line);
   holder.onmousemove = function (e) {
     var rect = svg.getBoundingClientRect();
