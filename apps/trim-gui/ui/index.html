@@ -1469,7 +1469,7 @@ function renderAlerts(c) {
   c.appendChild(el("div", null, "Trim has not asked you anything yet."));
 }
 function renderHistory(c) {
-  c.appendChild(el("div", "group-header", "History"));
+  c.appendChild(el("div", "group-header", "History (" + state.history.length + " pts)"));
   if (!state.sample || state.history.length < 10) { c.appendChild(el("div", "chart-empty", "Collecting data")); return; }
   var v = visibleGroups(state.sample);
   c.appendChild(renderCharts(state.sample, v));
