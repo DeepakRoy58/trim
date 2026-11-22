@@ -7,11 +7,14 @@
 <link rel="icon" href="icon.png">
 <style>
   :root {
-    --ground:#11100f; --sidebar:#0c0b0a; --raised:#181614; --hover:#201d1a;
-    --line:#2a2622; --text:#f3f1ee; --muted:#a39e96; --faint:#6f6a63;
-    --success:#6bc48a; --warning:#e8a84f; --danger:#e86a5f;
-    --focus:#f3f1ee; --system:#4d4a45; --other:#96928c; --bar-h:32px;
-    --tip-bg:#181614; --tip-line:#2a2622;
+    color-scheme: light;
+    --ground:#f7f8f8; --sidebar:#f1f2f5; --raised:#ffffff; --hover:#eceef2;
+    --line:#e2e4e9; --text:#0f1011; --muted:#62666d; --faint:#9a9ea6;
+    --success:#2f9e6b; --warning:#d9a82b; --danger:#d13f3f;
+    --focus:#c4601f; --system:#d3d6dc; --other:#b8bcc6; --bar-h:14px;
+    --tip-bg:#ffffff; --tip-line:#e2e4e9;
+    --ember:linear-gradient(160deg, #f7b25a 0%, #ee7f3c 100%);
+    --ember-solid:#ee7f3c; --ember-ink:#a4501a; --ember-focus:#c4601f; --ember-tint:rgba(238,127,60,.14);
   }
   * { box-sizing:border-box; margin:0; padding:0; }
   html,body { background:var(--ground); color:var(--text); font-family:"SF Pro Text",system-ui,sans-serif; font-size:15px; line-height:22px; height:100%; }
@@ -164,10 +167,10 @@ function reportError(msg) { try { if (invoke) invoke("log_frontend", { message: 
 window.addEventListener("error", function (e) { reportError("error: " + (e.message || e.error)); });
 window.addEventListener("unhandledrejection", function (e) { reportError("reject: " + (e.reason && e.reason.message ? e.reason.message : e.reason)); });
 
-var PALETTE = ["#f19488", "#59c9a6", "#d3ab54", "#c06d96", "#81c583", "#c17842", "#afba60", "#e892bb", "#5c9e5f", "#e99d67", "#2aa281", "#c86f64", "#8a943a", "#ac862b"];
-var FOCUS_COLOR = "#f2f2f3";
-var SYSTEM_COLOR = "#4a4d53";
-var OTHER_COLOR = "#8f9299";
+var PALETTE = ["#52b4c4", "#bb87fc", "#4cb782", "#d9a82b", "#c85a9a", "#8fb83a", "#b79a6a", "#8a93a3"];
+var FOCUS_COLOR = "#ee7f3c";
+var SYSTEM_COLOR = "#d3d6dc";
+var OTHER_COLOR = "#b8bcc6";
 var appColors = Object.create(null);
 var usedColors = [];
 
