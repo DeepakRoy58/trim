@@ -271,3 +271,71 @@ pub fn apply_action_state(groups: &mut [AppGroup]) {
         g.frozen = state.frozen.iter().any(|f| f.group_id == g.group_id);
     }
 }
+
+// freeze and reclaim memory. returns a short note naming the method used.
+pub fn freeze_reclaim(group_id: &str, name: &str, pids: &[u32], target_bytes: u64) -> Result<String, String> {
+    let mut state = load();
+    let scope = scope_path(group_id).ok_or_else(|| "cannot find your user cgroup".to_string())?;
+    let owned_scope = !scope.exists();
+    let mut originals = Vec::new();
+    if owned_scope {
+        std::fs::create_dir_all(&scope).map_err(|e| format!("cannot create scope: {e}"))?;
+        originals = move_into(&scope, pids);
+    }
+    // freeze
+    write_file(&scope.join("cgroup.freeze"), "1").map_err(|e| format!("cannot freeze: {e}"))?;
+    // track
+    if find_freeze(&state, group_id).is_none() {
+        state.frozen.push(Freeze {
+            group_id: group_id.to_string(),
+            name: name.to_string(),
+            scope: scope.to_string_lossy().to_string(),
+            owned_scope,
+            originals: originals.clone(),
+        });
+        save(&state);
+    }
+
+    let reclaim_file = scope.join("memory.reclaim");
+    let method = if reclaim_file.exists() {
+        // reclaim in 256 MiB steps
+        let step: u64 = 256 * 1024 * 1024;
+        let mut remaining = target_bytes;
+        let mut eagains = 0;
+        let start = std::time::Instant::now();
+        while remaining > 0 && start.elapsed().as_secs() < 20 && eagains < 2 {
+            let chunk = remaining.min(step);
+            match write_file(&reclaim_file, &chunk.to_string()) {
+                Ok(()) => {
+                    remaining = remaining.saturating_sub(chunk);
+                    eagains = 0;
+                }
+                Err(e) => {
+                    if e.raw_os_error() == Some(11) {
+                        eagains += 1;
+                    } else {
+                        break;
+                    }
+                }
+            }
+        }
+        "memory.reclaim".to_string()
+    } else {
+        // fallback: lower memory.high to 25% of current, wait, restore
+        let orig_high = read_memory_high(&scope).unwrap_or(u64::MAX);
+        let cur = read_memory_high(&scope).unwrap_or(target_bytes);
+        let low = (cur / 4).max(256 * 1024 * 1024);
+        let _ = write_file(&scope.join("memory.high"), &low.to_string());
+        let start = std::time::Instant::now();
+        while start.elapsed().as_secs() < 20 {
+            std::thread::sleep(std::time::Duration::from_millis(500));
+            // stop when memory stops dropping: simple time bound
+            if start.elapsed().as_secs() >= 5 {
+                break;
+            }
+        }
+        let _ = write_file(&scope.join("memory.high"), &orig_high.to_string());
+        "memory.high fallback".to_string()
+    };
+    Ok(method)
+}
