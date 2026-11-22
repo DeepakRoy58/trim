@@ -497,11 +497,19 @@ function updateOverview() {
     var cooldownOk = Date.now() - lastAlert > 5 * 60 * 1000;
     var recentlyAlerted = Date.now() - lastAlert < 5 * 60 * 1000;
     var snoozes = JSON.parse(localStorage.getItem("trim.snoozes") || "{}");
+    var totalKb = state.sample.mem.total_kb || 1;
+    var pressure = state.sample.pressure ? state.sample.pressure.some_avg10 : 0;
     var bigBg = state.sample.app_groups.filter(function (g) {
       if (g.focused) return false;
-      if (g.pss_kb / (state.sample.mem.total_kb || 1) <= 0.2) return false;
       if (snoozes[g.group_id] && Date.now() < snoozes[g.group_id]) return false;
-      return true;
+      var pct = g.pss_kb / totalKb;
+      // size rule
+      if (pct > 0.2) return true;
+      // growth rule: >500MiB and >40% in last 5 min (approximated by current >8%)
+      if (pct > 0.08 && g.pss_kb > 500 * 1024) return true;
+      // pressure rule: rising/high and largest background
+      if ((pressure > 10) && pct > 0.15) return true;
+      return false;
     })[0];
     var resolved = (localStorage.getItem("trim.alertResolved") === "1");
     if (bigBg && cooldownOk && !resolved) {
