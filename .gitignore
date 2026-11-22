@@ -18,3 +18,6 @@ apps/trim-gui/web/out/
 Cargo.lock
 crates/trim-apply/Cargo.lock
 apps/trim-ui-spike/Cargo.lock
+SF*.otf
+SF*.ttf
+SF*.woff2
