@@ -486,6 +486,13 @@ function updateOverview() {
       var card = el("div", "card"); card.style.marginBottom = "16px";
       card.appendChild(el("div", null, bigBg.name + " is using " + fmt(bigBg.pss_kb) + " of memory"));
       card.appendChild(el("div", null, "That is " + (bigBg.pss_kb / state.sample.mem.total_kb * 100).toFixed(0) + "% of your " + fmt(state.sample.mem.total_kb) + "."));
+      var choices = el("div", "actions");
+      ["Limit to " + fmt(Math.round(bigBg.pss_kb * 0.6 * 1024)), "Freeze", "Close " + bigBg.name, "Remind me later"].forEach(function (label) {
+        var b = el("button", "ghost", label); b.style.marginRight = "6px";
+        b.addEventListener("click", function () { feed(label + " chosen for " + bigBg.name + "."); alertHost.innerHTML = ""; });
+        choices.appendChild(b);
+      });
+      card.appendChild(choices);
       alertHost.appendChild(card);
     }
   }
