@@ -486,7 +486,9 @@ function updateOverview() {
   // charts
   charts.innerHTML = "";
   charts.appendChild(renderCharts(s, v));
-  document.getElementById("sidebar-foot").textContent = (s.app_groups || []).length + " apps grouped";
+  var trimGroup = (s.app_groups || []).filter(function (g) { return /trim/i.test(g.name); })[0];
+  var trimKb = trimGroup ? trimGroup.pss_kb : 0;
+  document.getElementById("sidebar-foot").textContent = "Trim uses " + fmt(trimKb);
 }
 
 function getRow(g, focusedRow) {
