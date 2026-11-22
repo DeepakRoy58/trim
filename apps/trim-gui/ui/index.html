@@ -327,6 +327,34 @@ function updateHeader() {
   document.getElementById("dry-tag").style.display = state.dry ? "inline-block" : "none";
 }
 
+function renderReading(c) {
+  var wrap = el("div"); wrap.style.maxWidth = "560px"; wrap.style.margin = "80px auto"; wrap.style.textAlign = "center";
+  var icon = el("div", null, ""); icon.style.fontSize = "32px"; icon.style.marginBottom = "12px"; icon.textContent = "\u25CE";
+  var h = el("h1", null, "Reading your system"); h.style.fontSize = "24px"; h.style.fontWeight = "600"; h.style.marginBottom = "8px";
+  var sub = el("div", null, "Trim only reads. It changes nothing until you say so."); sub.style.color = "var(--muted)"; sub.style.fontSize = "15px"; sub.style.marginBottom = "24px";
+  wrap.appendChild(icon); wrap.appendChild(h); wrap.appendChild(sub);
+  var steps = el("div"); steps.style.textAlign = "left";
+  var s = state.sample;
+  function step(mark, text) {
+    var r = el("div"); r.style.display = "flex"; r.style.gap = "10px"; r.style.padding = "6px 0"; r.style.fontSize = "14px";
+    var m = el("span", null, mark); m.style.width = "16px"; r.appendChild(m);
+    r.appendChild(el("span", null, text)); steps.appendChild(r);
+  }
+  if (!s) {
+    step("\u27F3", "Reading memory and processes");
+  } else {
+    step("\u2713", "Memory: " + fmt(s.mem.total_kb) + " of RAM, " + fmt(s.mem.swap_total_kb) + " of swap");
+    step("\u2713", "Processor: " + (s.cpu && s.cpu.temp_c != null ? "temperature sensor available" : "no temperature sensor") + ", " + (s.processes || []).length + " processes scanned");
+    step("\u2713", "Temperature: " + (s.cpu && s.cpu.temp_c != null ? "sensor found" : "not found"));
+    step("\u2713", "Apps: " + (s.app_groups || []).length + " running, grouped from " + (s.processes || []).length + " processes");
+    step("\u2713", "Window manager: " + (s.focused_pid ? "detected" : "Not detected, Trim cannot see which app is focused"));
+    step("\u2713", "Setup: " + (state.setup ? "probed" : "pending"));
+    step("\u2713", "History: recording started");
+  }
+  wrap.appendChild(steps);
+  c.appendChild(wrap);
+}
+
 function render() {
   var c = document.getElementById("content");
   if (dom.page !== state.page) {
@@ -334,6 +362,13 @@ function render() {
     dom.rows = {};
     dom.skeleton = null;
     dom.page = state.page;
+  }
+  if (state.page === "overview" && !state.sample) {
+    c.innerHTML = "";
+    dom.rows = {};
+    dom.skeleton = null;
+    renderReading(c);
+    return;
   }
   if (state.page === "overview") {
     if (!dom.skeleton) buildOverviewSkeleton(c);
