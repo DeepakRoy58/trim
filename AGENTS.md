@@ -33,3 +33,7 @@ sf pro from system only, never bundled. *.otf *.ttf *.woff2 named SF* are gitign
 
 ## tokens
 light only. ground #f7f8f8, sidebar #f1f2f5, panel #ffffff, hover #eceef2, line #e2e4e9, text #0f1011, muted #62666d, ember gradient 160deg #f7b25a to #ee7f3c. app colors: focused #ee7f3c, then #52b4c4 #bb87fc #4cb782 #d9a82b #c85a9a #8fb83a #b79a6a #8a93a3, other #b8bcc6, system #d3d6dc. ember scope: only focused app square/segment/bar/tag, primary buttons, 3x16 nav indicator, active profile dot. no blue (hue 205-260).
+
+## git workflow (v4.3)
+all work via pull requests in private repo trim. never push to main directly.
+loop: git switch main && git pull; git switch -c {type}-{short-name}; commit+push each step; cargo check + tsc --noEmit before commit; gh pr create --title "..." --body "..."; gh pr merge --merge --delete-branch; git switch main && git pull. tell pr number and merge hash. keep prs small (1-5 commits). co-author trailer only when a real co-author is provided.
