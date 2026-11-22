@@ -496,7 +496,13 @@ function updateOverview() {
     var lastAlert = parseInt(localStorage.getItem("trim.lastAlert") || "0");
     var cooldownOk = Date.now() - lastAlert > 5 * 60 * 1000;
     var recentlyAlerted = Date.now() - lastAlert < 5 * 60 * 1000;
-    var bigBg = state.sample.app_groups.filter(function (g) { return !g.focused && g.pss_kb / (state.sample.mem.total_kb || 1) > 0.2; })[0];
+    var snoozes = JSON.parse(localStorage.getItem("trim.snoozes") || "{}");
+    var bigBg = state.sample.app_groups.filter(function (g) {
+      if (g.focused) return false;
+      if (g.pss_kb / (state.sample.mem.total_kb || 1) <= 0.2) return false;
+      if (snoozes[g.group_id] && Date.now() < snoozes[g.group_id]) return false;
+      return true;
+    })[0];
     var resolved = (localStorage.getItem("trim.alertResolved") === "1");
     if (bigBg && cooldownOk && !resolved) {
       localStorage.setItem("trim.lastAlert", String(Date.now()));
@@ -506,7 +512,15 @@ function updateOverview() {
       var choices = el("div", "actions");
       ["Limit to " + fmt(Math.round(bigBg.pss_kb * 0.6 * 1024)), "Freeze", "Close " + bigBg.name, "Remind me later"].forEach(function (label) {
         var b = el("button", "ghost", label); b.style.marginRight = "6px";
-        b.addEventListener("click", function () { feed(label + " chosen for " + bigBg.name + "."); alertHost.innerHTML = ""; });
+        b.addEventListener("click", function () {
+          if (label === "Remind me later") {
+            var snoozes = JSON.parse(localStorage.getItem("trim.snoozes") || "{}");
+            snoozes[bigBg.group_id] = Date.now() + 30 * 60 * 1000;
+            localStorage.setItem("trim.snoozes", JSON.stringify(snoozes));
+          }
+          feed(label + " chosen for " + bigBg.name + ".");
+          alertHost.innerHTML = "";
+        });
         choices.appendChild(b);
       });
       card.appendChild(choices);
