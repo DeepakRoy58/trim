@@ -439,12 +439,18 @@ function render() {
     dom.skeleton = null;
     dom.page = state.page;
   }
-  if (state.page === "overview" && !state.sample) {
+  if (state.page === "overview" && !state.sample && !state.readingDone) {
+    if (!state.readingStart) state.readingStart = Date.now();
     c.innerHTML = "";
     dom.rows = {};
     dom.skeleton = null;
     renderReading(c);
     return;
+  }
+  if (state.page === "overview" && state.sample && !state.readingDone) {
+    var elapsed = Date.now() - (state.readingStart || Date.now());
+    if (elapsed < 600) { setTimeout(function () { render(); }, 600 - elapsed); return; }
+    state.readingDone = true;
   }
   if (state.page === "overview") {
     if (!dom.skeleton) buildOverviewSkeleton(c);
