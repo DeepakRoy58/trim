@@ -215,7 +215,7 @@ function pressureBand(p) {
   return { label: "Tight", color: "var(--danger)" };
 }
 
-var state = { page: "overview", sample: null, setup: null, error: "", history: [], hover: null, showGrowth: false, dry: false, firstRun: !localStorage.getItem("trim.onboarded"), firstRunStep: 0, selectedChanges: 0, readingDone: false };
+var state = { page: "overview", sample: null, setup: null, error: "", history: [], hover: null, showGrowth: false, dry: false, firstRun: !localStorage.getItem("trim.onboarded"), firstRunStep: 0, selectedChanges: 0, readingDone: false, usedRing: new Float32Array(300), ringIdx: 0 };
 // UI state - never touched by data refresh
 
 function visibleGroups(sample) {
@@ -250,6 +250,8 @@ function applySample(s) {
     coreTemps: s.core_temps || [],
     coreLabels: s.core_labels || [],
   };
+  state.usedRing[state.ringIdx % 300] = used / 1024;
+  state.ringIdx++;
   state.history.push(point);
   if (state.history.length > 300) state.history.shift();
   render();
