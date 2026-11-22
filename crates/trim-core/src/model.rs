@@ -75,3 +75,4 @@ pub struct AppConfig {
     pub memory_cap_bytes: Option<u64>,
     pub frozen: bool,
 }
+// warm neutrals
