@@ -400,6 +400,8 @@ function updateOverview() {
     var bigBg = state.sample.app_groups.filter(function (g) {
       if (g.focused) return false;
       if (snoozes[g.group_id] && Date.now() < snoozes[g.group_id]) return false;
+      var off = JSON.parse(localStorage.getItem("trim.alertsOff") || "{}");
+      if (off[g.group_id]) return false;
       var pct = g.pss_kb / totalKb;
       // size rule
       if (pct > 0.2) return true;
@@ -416,13 +418,18 @@ function updateOverview() {
       card.appendChild(el("div", null, bigBg.name + " is using " + fmt(bigBg.pss_kb) + " of memory"));
       card.appendChild(el("div", null, "That is " + (bigBg.pss_kb / state.sample.mem.total_kb * 100).toFixed(0) + "% of your " + fmt(state.sample.mem.total_kb) + "."));
       var choices = el("div", "actions");
-      ["Limit to " + fmt(Math.round(bigBg.pss_kb * 0.6 * 1024)), "Freeze", "Close " + bigBg.name, "Remind me later"].forEach(function (label) {
+      ["Limit to " + fmt(Math.round(bigBg.pss_kb * 0.6 * 1024)), "Freeze", "Close " + bigBg.name, "Remind me later", "Don't ask about " + bigBg.name].forEach(function (label) {
         var b = el("button", "ghost", label); b.style.marginRight = "6px";
         b.addEventListener("click", function () {
           if (label === "Remind me later") {
             var snoozes = JSON.parse(localStorage.getItem("trim.snoozes") || "{}");
             snoozes[bigBg.group_id] = Date.now() + 30 * 60 * 1000;
             localStorage.setItem("trim.snoozes", JSON.stringify(snoozes));
+          }
+          if (label.indexOf("Don't ask") === 0) {
+            var off = JSON.parse(localStorage.getItem("trim.alertsOff") || "{}");
+            off[bigBg.group_id] = true;
+            localStorage.setItem("trim.alertsOff", JSON.stringify(off));
           }
           feed(label + " chosen for " + bigBg.name + ".");
           alertHost.innerHTML = "";
