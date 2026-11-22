@@ -1152,6 +1152,16 @@ function attachChartHover(holder, svg, data, names, opts) {
     data.forEach(function (p, i) { var d = Math.abs(p.t - t); if (d < best) { best = d; idx = i; } });
     var px = (46 + ((data[idx].t - t0) / span) * (rect.width - 46 - 8));
     line.setAttribute("x1", px); line.setAttribute("x2", px); line.setAttribute("visibility", "visible");
+    // remove old dots
+    svg.querySelectorAll(".cross-dot").forEach(function (d) { d.remove(); });
+    var cumY = 0;
+    names.forEach(function (n) {
+      var v = data[idx].values[n.id] || 0;
+      var cy = 6 + (1 - Math.min(1, (cumY + v) / (opts.yMax || 1))) * (140 - 6 - 18);
+      var dot = svgEl("circle", { cx: px, cy: cy, r: 3, fill: n.color, class: "cross-dot" });
+      svg.appendChild(dot);
+      cumY += v;
+    });
     var rows = [];
     names.forEach(function (n) { rows.push({ name: n.name, color: n.color, v: data[idx].values[n.id] || 0 }); });
     rows.sort(function (a, b) { return b.v - a.v; });
