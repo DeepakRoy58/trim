@@ -1446,14 +1446,17 @@ function renderCrash(c) {
 }
 
 function renderAlerts(c) {
+  var settings = JSON.parse(localStorage.getItem("trim.alerts") || "{}");
   c.appendChild(el("div", "group-header", "Alerts"));
-  var ask = el("div", null, "When an app uses too much memory: Ask me"); c.appendChild(ask);
-  var slider = document.createElement("input"); slider.type = "range"; slider.min = "10"; slider.max = "50"; slider.value = "20";
-  c.appendChild(el("div", null, "Ask when an app uses more than: " + slider.value + "%"));
-  c.appendChild(slider);
-  c.appendChild(el("div", null, "Ask when an app grows fast: on"));
-  c.appendChild(el("div", null, "Remind me after: 30 minutes"));
-  c.appendChild(el("div", null, "Show notifications when Trim is closed: on"));
+  function row(label, value) { var r = el("div", null, label + ": " + value); r.style.padding = "4px 0"; return r; }
+  c.appendChild(row("When an app uses too much memory", settings.mode || "Ask me"));
+  var slider = document.createElement("input"); slider.type = "range"; slider.min = "10"; slider.max = "50"; slider.value = settings.threshold || 20;
+  var lbl = el("div", null, "Ask when an app uses more than: " + slider.value + "%");
+  slider.addEventListener("input", function () { lbl.textContent = "Ask when an app uses more than: " + slider.value + "%"; settings.threshold = slider.value; localStorage.setItem("trim.alerts", JSON.stringify(settings)); });
+  c.appendChild(lbl); c.appendChild(slider);
+  c.appendChild(row("Ask when an app grows fast", settings.growth !== false ? "on" : "off"));
+  c.appendChild(row("Remind me after", settings.remind || "30 minutes"));
+  c.appendChild(row("Show notifications when Trim is closed", settings.notify !== false ? "on" : "off"));
   c.appendChild(el("div", "group-header", "Apps with their own rule"));
   c.appendChild(el("div", null, "No app has its own rule."));
   c.appendChild(el("div", "group-header", "History"));
