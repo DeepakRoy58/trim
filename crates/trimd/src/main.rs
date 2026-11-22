@@ -18,6 +18,8 @@ async fn main() -> Result<()> {
     // auto mode state + feed
     let feed: Arc<Mutex<Vec<trim_core::feed::Entry>>> = Arc::new(Mutex::new(Vec::new()));
     let feed_clone = feed.clone();
+    let history: Arc<Mutex<Vec<String>>> = Arc::new(Mutex::new(Vec::new()));
+    let history_clone = history.clone();
     let paused = Arc::new(Mutex::new(false));
     let paused_clone = paused.clone();
 
@@ -28,6 +30,11 @@ async fn main() -> Result<()> {
             tokio::time::sleep(tokio::time::Duration::from_secs(5)).await;
             if *paused_clone.lock().unwrap() { continue; }
             let s = trim_core::sampler::sample();
+            if let Ok(j) = serde_json::to_string(&s) {
+                let mut h = history_clone.lock().unwrap();
+                h.push(j);
+                if h.len() > 300 { h.remove(0); }
+            }
             if state.should_squeeze(s.pressure.some_avg10) {
                 let entry = trim_core::feed::Entry::new("held background apps so the focused app keeps its memory.".into());
                 feed_clone.lock().unwrap().push(entry);
@@ -39,11 +46,12 @@ async fn main() -> Result<()> {
         let (stream, _) = listener.accept().await?;
         let feed = feed.clone();
         let paused = paused.clone();
+        let history = history.clone();
         tokio::spawn(async move {
             let (r, mut w) = stream.into_split();
             let mut lines = BufReader::new(r).lines();
             while let Ok(Some(line)) = lines.next_line().await {
-                let resp = handle(&line, dry_run, &feed, &paused);
+                let resp = handle(&line, dry_run, &feed, &paused, &history);
                 let _ = w.write_all(resp.as_bytes()).await;
                 let _ = w.write_all(b"\n").await;
             }
@@ -51,13 +59,17 @@ async fn main() -> Result<()> {
     }
 }
 
-fn handle(line: &str, dry_run: bool, feed: &Arc<Mutex<Vec<trim_core::feed::Entry>>>, paused: &Arc<Mutex<bool>>) -> String {
+fn handle(line: &str, dry_run: bool, feed: &Arc<Mutex<Vec<trim_core::feed::Entry>>>, paused: &Arc<Mutex<bool>>, history: &Arc<Mutex<Vec<String>>>) -> String {
     let v: serde_json::Value = serde_json::from_str(line).unwrap_or(serde_json::json!({}));
     let cmd = v.get("cmd").and_then(|x| x.as_str()).unwrap_or("");
     match cmd {
         "sample" => {
             let s = trim_core::sampler::sample();
             serde_json::to_string(&s).unwrap_or_default()
+        }
+        "history" => {
+            let h = history.lock().unwrap();
+            serde_json::to_string(&*h).unwrap_or_default()
         }
         "status" => serde_json::json!({"ok":true,"dry_run":dry_run,"name":"trim","paused":*paused.lock().unwrap()}).to_string(),
         "notify" => {
