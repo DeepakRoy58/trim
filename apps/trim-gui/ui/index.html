@@ -138,6 +138,7 @@
     <button class="nav" data-route="crash">Crash reports</button>
     <button class="nav" data-route="setup">Setup</button>
     <button class="nav" data-route="alerts">Alerts</button>
+    <button class="nav" data-route="history">History</button>
     <div class="sidebar-foot" id="sidebar-foot"></div>
   </aside>
   <main class="main">
@@ -268,9 +269,9 @@ function refresh() {
 
 function route() {
   var h = (location.hash || "#overview").replace("#", "");
-  if (["overview", "profiles", "crash", "setup", "alerts"].indexOf(h) < 0) h = "overview";
+  if (["overview", "profiles", "crash", "setup", "alerts", "history"].indexOf(h) < 0) h = "overview";
   state.page = h;
-  var titles = { overview: "Overview", profiles: "Profiles", crash: "Crash reports", setup: "Setup", alerts: "Alerts" };
+  var titles = { overview: "Overview", profiles: "Profiles", crash: "Crash reports", setup: "Setup", alerts: "Alerts", history: "History" };
   document.getElementById("page-title").textContent = titles[h];
   document.querySelectorAll(".nav").forEach(function (n) { n.classList.toggle("active", n.getAttribute("data-route") === h); });
   render();
@@ -352,6 +353,7 @@ function render() {
     else if (state.page === "crash") renderCrash(c);
     else if (state.page === "setup") renderSetup(c);
     else if (state.page === "alerts") renderAlerts(c);
+    else if (state.page === "history") renderHistory(c);
   }
   updateHeader();
   renderPanel();
@@ -527,9 +529,13 @@ function updateOverview() {
     list.appendChild(otherRow);
   }
 
-  // charts
+  // activity feed in place of charts
   charts.innerHTML = "";
-  charts.appendChild(renderCharts(s, v));
+  var act = el("div", "card"); act.appendChild(el("div", "group-header", "Activity"));
+  var al = el("div", "activity-list");
+  al.appendChild(el("div", null, "Trim explains every action here."));
+  act.appendChild(al);
+  charts.appendChild(act);
   var trimGroup = (s.app_groups || []).filter(function (g) { return /trim/i.test(g.name); })[0];
   var trimKb = trimGroup ? trimGroup.pss_kb : 0;
   var foot = document.getElementById("sidebar-foot");
@@ -1436,6 +1442,22 @@ function renderAlerts(c) {
   c.appendChild(el("div", null, "No app has its own rule."));
   c.appendChild(el("div", "group-header", "History"));
   c.appendChild(el("div", null, "Trim has not asked you anything yet."));
+}
+function renderHistory(c) {
+  c.appendChild(el("div", "group-header", "History"));
+  if (!state.sample || state.history.length < 10) { c.appendChild(el("div", "chart-empty", "Collecting data")); return; }
+  var v = visibleGroups(state.sample);
+  var grid = el("div", "charts");
+  var mCard = chartFrame(grid, "Memory by app", fmt(state.sample.mem.total_kb - state.sample.mem.available_kb) + " in use");
+  grid.appendChild(mCard.card);
+  // reuse stacked chart logic by delegating to renderCharts memory part is complex; show live line instead
+  var lineCard = chartFrame(grid, "Memory in use (live)", fmt(state.sample.mem.total_kb - state.sample.mem.available_kb) + " in use");
+  grid.appendChild(lineCard.card);
+  var win = windowPoints();
+  var linePts = win.pts;
+  var linePeak = 0; linePts.forEach(function (p) { linePeak = Math.max(linePeak, p.used); });
+  drawLine(lineCard.holder, linePts, function (p) { return p.used / 1024; }, "#0f1011", Math.max(1, linePeak / 1024 * 1.1), function (x) { return x.toFixed(2) + " GiB"; });
+  c.appendChild(grid);
 }
 function renderSetup(c) {
   var setup = state.setup;
