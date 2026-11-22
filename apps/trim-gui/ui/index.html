@@ -10,7 +10,7 @@
     --ground:#0f0f10; --sidebar:#0b0b0c; --raised:#161617; --hover:#1d1d1f;
     --line:#262628; --text:#f2f2f3; --muted:#9a9a9f; --faint:#6b6b70;
     --success:#5fbf7f; --warning:#e5a24a; --danger:#e5645a;
-    --focus:#5e6ad2; --system:#62666d; --other:#8f9299; --bar-h:32px;
+    --focus:#f2f2f3; --system:#4a4d53; --other:#8f9299; --bar-h:32px;
     --tip-bg:#161617; --tip-line:#262628;
   }
   * { box-sizing:border-box; margin:0; padding:0; }
@@ -163,18 +163,30 @@ function reportError(msg) { try { if (invoke) invoke("log_frontend", { message: 
 window.addEventListener("error", function (e) { reportError("error: " + (e.message || e.error)); });
 window.addEventListener("unhandledrejection", function (e) { reportError("reject: " + (e.reason && e.reason.message ? e.reason.message : e.reason)); });
 
-var PALETTE = ["#e5815a", "#bb87fc", "#f2994a", "#52b4c4", "#4cb782", "#d9788b", "#a8b2c0", "#f2c94c"];
-var FOCUS_COLOR = "#5e6ad2";
-var SYSTEM_COLOR = "#62666d";
+var PALETTE = ["#f19488", "#59c9a6", "#d3ab54", "#c06d96", "#81c583", "#c17842", "#afba60", "#e892bb", "#5c9e5f", "#e99d67", "#2aa281", "#c86f64", "#8a943a", "#ac862b"];
+var FOCUS_COLOR = "#f2f2f3";
+var SYSTEM_COLOR = "#4a4d53";
 var OTHER_COLOR = "#8f9299";
 var appColors = Object.create(null);
 var usedColors = [];
 
+function hashStr(s) {
+  var h = 0;
+  for (var i = 0; i < s.length; i++) h = ((h << 5) - h + s.charCodeAt(i)) | 0;
+  return Math.abs(h);
+}
 function colorFor(group) {
   if (group.focused) return FOCUS_COLOR;
+  if (group.system) return SYSTEM_COLOR;
+  if (group.other) return OTHER_COLOR;
   if (!appColors[group.group_id]) {
-    if (usedColors.length >= PALETTE.length) return OTHER_COLOR;
-    var c = PALETTE[usedColors.length];
+    var start = hashStr(String(group.group_id)) % PALETTE.length;
+    var c = null;
+    for (var i = 0; i < PALETTE.length; i++) {
+      var cand = PALETTE[(start + i) % PALETTE.length];
+      if (usedColors.indexOf(cand) === -1) { c = cand; break; }
+    }
+    if (!c) c = PALETTE[start];
     usedColors.push(c);
     appColors[group.group_id] = c;
   }
