@@ -1218,7 +1218,8 @@ function renderCharts(s, v) {
     win.pts.forEach(function (p) { peak = Math.max(peak, p.used); });
     var yMax = niceMax(peak * 1.1);
     var names = [{ id: "system", name: "System", color: SYSTEM_COLOR }];
-    v.shown.forEach(function (g) { names.push({ id: g.group_id, name: g.name, color: colorFor(g) }); });
+    var sortedShown = v.shown.slice().sort(function (a, b) { return a.group_id < b.group_id ? -1 : 1; });
+    sortedShown.forEach(function (g) { names.push({ id: g.group_id, name: g.name, color: colorFor(g) }); });
     if (v.rest.length) names.push({ id: "other", name: "Other apps", color: OTHER_COLOR });
     var data = win.pts.map(function (p) {
       var values = { system: p.systemKb };
@@ -1282,7 +1283,8 @@ function renderCharts(s, v) {
   win.pts.forEach(function (p) { cpuPeak = Math.max(cpuPeak, p.cpuTotal); });
   var cMax = Math.min(100, niceMax(Math.max(1, cpuPeak * 1.1)));
   var cpuNames = [{ id: "system", name: "System", color: SYSTEM_COLOR }];
-  v.shown.forEach(function (g) { cpuNames.push({ id: g.group_id, name: g.name, color: colorFor(g) }); });
+  var sortedShown2 = v.shown.slice().sort(function (a, b) { return a.group_id < b.group_id ? -1 : 1; });
+  sortedShown2.forEach(function (g) { cpuNames.push({ id: g.group_id, name: g.name, color: colorFor(g) }); });
   if (v.rest.length) cpuNames.push({ id: "other", name: "Other apps", color: OTHER_COLOR });
   var cpuData = win.pts.map(function (p) {
     var values = {};
