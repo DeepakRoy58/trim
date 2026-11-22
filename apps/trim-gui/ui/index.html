@@ -1526,7 +1526,7 @@ function loadSetup() {
 }
 function loadHistory() {
   if (!invoke) return;
-  invoke("history").then(function (raw) {
+  invoke("get_history").then(function (raw) {
     var arr = typeof raw === "string" ? JSON.parse(raw) : raw;
     if (Array.isArray(arr) && arr.length) {
       state.history = arr.map(function (j) { var s = typeof j === "string" ? JSON.parse(j) : j; return s; }).filter(Boolean);
