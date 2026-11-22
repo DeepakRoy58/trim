@@ -107,7 +107,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             get_sample, get_setup, log_frontend,
-            limit_group, remove_limit, freeze_group, resume_group, release_all, quit_group, freeze_reclaim_group, focus_window, get_alerts, start_trimd
+            limit_group, remove_limit, freeze_group, resume_group, release_all, quit_group, freeze_reclaim_group, focus_window, get_alerts, start_trimd, get_history
         ])
         .setup(|app| {
             start_sampler();
@@ -217,6 +217,20 @@ async fn quit_group(group_id: String, root_pid: u32, pids: Vec<u32>) -> Result<S
 async fn start_trimd() -> Result<String, String> {
     let _ = std::process::Command::new("systemctl").args(["--user", "start", "trimd"]).status();
     Ok("started".to_string())
+}
+
+#[tauri::command]
+async fn get_history() -> Result<String, String> {
+    use std::io::{Read, Write};
+    let runtime = std::env::var("XDG_RUNTIME_DIR").unwrap_or_else(|_| "/tmp".into());
+    let sock = format!("{runtime}/trim.sock");
+    let mut stream = std::os::unix::net::UnixStream::connect(&sock).map_err(|e| e.to_string())?;
+    stream.write_all(b"{\"cmd\":\"history\"}\n").map_err(|e| e.to_string())?;
+    let mut reader = std::io::BufReader::new(stream);
+    let mut line = String::new();
+    use std::io::BufRead;
+    reader.read_line(&mut line).map_err(|e| e.to_string())?;
+    Ok(line.trim().to_string())
 }
 
 #[tauri::command]
