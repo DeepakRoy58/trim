@@ -584,7 +584,9 @@ function updateOverview() {
   charts.appendChild(renderCharts(s, v));
   var trimGroup = (s.app_groups || []).filter(function (g) { return /trim/i.test(g.name); })[0];
   var trimKb = trimGroup ? trimGroup.pss_kb : 0;
-  document.getElementById("sidebar-foot").textContent = "Trim uses " + fmt(trimKb);
+  var foot = document.getElementById("sidebar-foot");
+  foot.textContent = "Trim uses " + fmt(trimKb);
+  foot.title = "Background service " + fmt(trimKb) + ", window 0 MiB";
 }
 
 function getRow(g, focusedRow) {
