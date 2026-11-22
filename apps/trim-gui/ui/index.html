@@ -134,6 +134,7 @@
     <button class="nav" data-route="profiles">Profiles</button>
     <button class="nav" data-route="crash">Crash reports</button>
     <button class="nav" data-route="setup">Setup</button>
+    <button class="nav" data-route="alerts">Alerts</button>
     <div class="sidebar-foot" id="sidebar-foot"></div>
   </aside>
   <main class="main">
@@ -263,9 +264,9 @@ function refresh() {
 
 function route() {
   var h = (location.hash || "#overview").replace("#", "");
-  if (["overview", "profiles", "crash", "setup"].indexOf(h) < 0) h = "overview";
+  if (["overview", "profiles", "crash", "setup", "alerts"].indexOf(h) < 0) h = "overview";
   state.page = h;
-  var titles = { overview: "Overview", profiles: "Profiles", crash: "Crash reports", setup: "Setup" };
+  var titles = { overview: "Overview", profiles: "Profiles", crash: "Crash reports", setup: "Setup", alerts: "Alerts" };
   document.getElementById("page-title").textContent = titles[h];
   document.querySelectorAll(".nav").forEach(function (n) { n.classList.toggle("active", n.getAttribute("data-route") === h); });
   render();
@@ -414,6 +415,7 @@ function render() {
     if (state.page === "profiles") renderProfiles(c);
     else if (state.page === "crash") renderCrash(c);
     else if (state.page === "setup") renderSetup(c);
+    else if (state.page === "alerts") renderAlerts(c);
   }
   updateHeader();
   renderPanel();
@@ -1253,6 +1255,20 @@ function renderCrash(c) {
   c.appendChild(el("div", "empty-state", "No crashes recorded. If your laptop shuts down unexpectedly, Trim shows what happened here."));
 }
 
+function renderAlerts(c) {
+  c.appendChild(el("div", "group-header", "Alerts"));
+  var ask = el("div", null, "When an app uses too much memory: Ask me"); c.appendChild(ask);
+  var slider = document.createElement("input"); slider.type = "range"; slider.min = "10"; slider.max = "50"; slider.value = "20";
+  c.appendChild(el("div", null, "Ask when an app uses more than: " + slider.value + "%"));
+  c.appendChild(slider);
+  c.appendChild(el("div", null, "Ask when an app grows fast: on"));
+  c.appendChild(el("div", null, "Remind me after: 30 minutes"));
+  c.appendChild(el("div", null, "Show notifications when Trim is closed: on"));
+  c.appendChild(el("div", "group-header", "Apps with their own rule"));
+  c.appendChild(el("div", null, "No app has its own rule."));
+  c.appendChild(el("div", "group-header", "History"));
+  c.appendChild(el("div", null, "Trim has not asked you anything yet."));
+}
 function renderSetup(c) {
   var setup = state.setup;
   c.appendChild(el("div", "group-header", "Setup"));
