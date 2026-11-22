@@ -373,6 +373,7 @@ fn read_desktop_names() -> HashMap<String, String> {
 }
 
 fn resolve_name(p: &ProcInfo, desk: &HashMap<String, String>) -> String {
+    if p.comm == "trim-gui" || p.comm == "trim" || p.exe.contains("trim-gui") { return "Trim".into(); }
     // a. desktop file
     let exe_base = std::path::Path::new(&p.exe).file_name().unwrap_or_default().to_string_lossy().to_lowercase();
     if let Some(name) = desk.get(&exe_base) {
