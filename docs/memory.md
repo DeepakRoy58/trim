@@ -27,3 +27,6 @@ Not yet run. Planned experiments:
 - WEBKIT_DISABLE_DMABUF_RENDERER
 - WEBKIT_DISABLE_COMPOSITING_MODE
 Each tried separately, kept only if measurably helps and breaks nothing. Numbers to be recorded.
+
+## Leak check (v4.1 B6)
+Keep the window open for 30 minutes. PSS must grow by less than 10 MiB. Record before/after PSS. Not yet run.
