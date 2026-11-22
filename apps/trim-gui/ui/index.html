@@ -1529,7 +1529,18 @@ function loadHistory() {
   invoke("get_history").then(function (raw) {
     var arr = typeof raw === "string" ? JSON.parse(raw) : raw;
     if (Array.isArray(arr) && arr.length) {
-      state.history = arr.map(function (j) { var s = typeof j === "string" ? JSON.parse(j) : j; return s; }).filter(Boolean);
+      state.history = arr.map(function (j) {
+        var s = typeof j === "string" ? JSON.parse(j) : j;
+        if (!s) return null;
+        return {
+          t: s.ts_ms,
+          used: (s.mem && s.mem.total_kb || 0) - (s.mem && s.mem.available_kb || 0),
+          cpuTotal: (s.cpu && s.cpu.usage_percent) || 0,
+          temp: (s.cpu && s.cpu.temp_c) || null,
+          pressure: (s.pressure && s.pressure.some_avg10) || 0,
+          coreTemps: s.core_temps || []
+        };
+      }).filter(Boolean);
       render();
     }
   }).catch(function (e) { reportError("history: " + e); });
