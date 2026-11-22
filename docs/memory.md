@@ -18,6 +18,9 @@ Targets:
 Status: trimd PSS 3.4 MB (idle). GUI with window open: trim-gui 97.5 MB + WebKitWebProcess 34.9 MB + WebKit 113.8 MB = 246.2 MB total (above 150 MB target). WebKit process is the main consumer. WEBKIT_DISABLE_DMABUF_RENDERER=1 did not help enough.
 
 ## WebKit experiments (v4.1 B5)
+- baseline (no env): 246 MB total
+- WEBKIT_DISABLE_COMPOSITING_MODE=1: 201 MB
+- WEBKIT_DISABLE_DMABUF_RENDERER=1 + COMPOSITING_MODE=1: 177 MB (trim-gui 89.2 + WebKit 87.7)
 - WEBKIT_DISABLE_DMABUF_RENDERER=1: 246 MB total (baseline)
 - WEBKIT_DISABLE_COMPOSITING_MODE=1: 201 MB total (trim-gui 90.3 + WebKit 110.8)
 Not yet run. Planned experiments:
