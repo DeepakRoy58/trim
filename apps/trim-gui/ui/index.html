@@ -880,7 +880,18 @@ function buildPanel(type, g) {
     var qok = el("button", "danger", "Close " + g.name);
     qok.addEventListener("click", function () {
       status.textContent = "Closing " + g.name + "...";
-      if (invoke) invoke("quit_group", { group: g.group_id }).then(function () { status.textContent = "Closed " + g.name + "."; }).catch(function (e) { status.textContent = g.name + " did not close."; showForceQuit(); });
+      var start = Date.now();
+      var poll = setInterval(function () {
+        if (Date.now() - start > 10000) {
+          clearInterval(poll);
+          status.textContent = g.name + " did not close.";
+          var wait = el("button", "ghost", "Wait longer");
+          wait.addEventListener("click", function () { status.textContent = "Waiting..."; });
+          panel.appendChild(wait);
+          showForceQuit();
+        }
+      }, 1000);
+      if (invoke) invoke("quit_group", { group: g.group_id }).then(function () { clearInterval(poll); status.textContent = "Closed " + g.name + "."; }).catch(function (e) { clearInterval(poll); status.textContent = g.name + " did not close."; showForceQuit(); });
     });
     function showForceQuit() {
       var fq = el("button", "danger", "Force quit " + g.name);
