@@ -45,5 +45,17 @@ fn main() {
             _ => {}
         }
     }
+    // back up files before editing
+    for op in &plan.ops {
+        if let Op::WriteFile { path, .. } = op {
+            let home = std::env::var("HOME").unwrap_or_default();
+            let backup_dir = format!("{home}/.local/share/trim/backups");
+            let _ = std::fs::create_dir_all(&backup_dir);
+            if let Ok(content) = std::fs::read_to_string(path) {
+                let name = path.replace('/', "_");
+                let _ = std::fs::write(format!("{backup_dir}/{name}.bak"), content);
+            }
+        }
+    }
     println!(r#"{{"ok":true,"applied":{}}}"#, plan.ops.len());
 }
