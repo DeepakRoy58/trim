@@ -774,7 +774,7 @@ function buildPanel(type, g) {
     item("Lower CPU priority", function () { feed("CPU priority set to low for " + live.name + "."); closePanels(); });
     if (live.cap_bytes) item("Remove cap", function () { undoLimit(live.group_id); closePanels(); });
     if (live.frozen) item("Resume", function () { resume(live.group_id); closePanels(); });
-    if (live.window_id) item("Show window", function () { if (invoke) invoke("focus_window", { app: live.group_id }).catch(function () {}); closePanels(); });
+    if (live.members && live.members.length) item("Show window", function () { if (invoke) invoke("focus_window", { pid: live.members[0].pid }).catch(function () {}); closePanels(); });
     item("Copy details", function () {
       var text = live.name + " " + live.group_id + " " + live.members.map(function (m) { return m.pid; }).join(",");
       if (navigator.clipboard) navigator.clipboard.writeText(text).then(function () { feed("copied details for " + live.name + "."); });
