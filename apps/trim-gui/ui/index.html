@@ -745,6 +745,24 @@ function buildPanel(type, g) {
     }
     updateEffect();
     panel.appendChild(effect);
+    // how long
+    var how = el("div", null, "How long: ");
+    var sel = document.createElement("select");
+    ["Until " + g.name + " quits", "For 1 hour", "Until I remove it"].forEach(function (o) { var op = document.createElement("option"); op.textContent = o; sel.appendChild(op); });
+    how.appendChild(sel);
+    panel.appendChild(how);
+    var warn = el("div", null, "");
+    warn.style.color = "var(--warning)";
+    panel.appendChild(warn);
+    function checkWarn() {
+      var v = parseFloat(ui.customGiB);
+      if (!isFinite(v) || v <= 0) { warn.textContent = ""; return; }
+      var lowest = (state.history.length ? Math.min.apply(null, state.history.map(function (p) { var m = p.mem.filter(function (x) { return x.id === g.group_id; })[0]; return m ? m.kb : Infinity; })) : Infinity;
+      if (lowest !== Infinity && v * 1024 * 1024 < lowest) warn.textContent = "This is below what " + g.name + " used recently. It will likely stall while it loads memory back.";
+      else warn.textContent = "";
+    }
+    input.addEventListener("input", checkWarn);
+    checkWarn();
     var actions = el("div", "actions");
     var ok = el("button", null, "Limit " + g.name);
     ok.addEventListener("click", function () {
