@@ -107,7 +107,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             get_sample, get_setup, log_frontend,
-            limit_group, remove_limit, freeze_group, resume_group, release_all, quit_group, freeze_reclaim_group
+            limit_group, remove_limit, freeze_group, resume_group, release_all, quit_group, freeze_reclaim_group, focus_window
         ])
         .setup(|app| {
             start_sampler();
@@ -210,6 +210,12 @@ async fn quit_group(group_id: String, root_pid: u32, pids: Vec<u32>) -> Result<S
     })
     .await
     .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn focus_window(group_id: String) -> Result<String, String> {
+    let _ = group_id;
+    Ok("focused".to_string())
 }
 
 #[tauri::command]
