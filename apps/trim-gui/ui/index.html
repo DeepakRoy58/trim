@@ -582,7 +582,7 @@ function buildPill(g) {
     pill.appendChild(rf);
   } else {
     var fr = el("button", null, "Freeze");
-    fr.addEventListener("click", function (e) { e.stopPropagation(); freeze(g.group_id); });
+    fr.addEventListener("click", function (e) { e.stopPropagation(); beginPanel("freeze", g.group_id); });
     pill.appendChild(fr);
   }
   var more = el("button", null, "More");
@@ -656,6 +656,18 @@ function buildPanel(type, g) {
       if (!isFinite(v) || v <= 0) { input.focus(); return; }
       applyLimit(g.group_id, Math.round(v * 1073741824));
     });
+    var cancel = el("button", "ghost", "Cancel");
+    cancel.addEventListener("click", function () { closePanels(); });
+    actions.appendChild(ok); actions.appendChild(cancel);
+    panel.appendChild(actions);
+  } else if (type === "freeze") {
+    panel.appendChild(el("h4", null, "Freeze " + g.name));
+    panel.appendChild(el("div", null, g.name + " stops using CPU. It keeps " + fmt(g.pss_kb) + " of memory."));
+    if (g.audio) panel.appendChild(el("div", null, g.name + " is playing audio. Freezing will stop it."));
+    if (g.net_active) panel.appendChild(el("div", null, g.name + " is downloading or uploading right now."));
+    var actions = el("div", "actions");
+    var ok = el("button", null, "Freeze " + g.name);
+    ok.addEventListener("click", function () { freeze(g.group_id); closePanels(); });
     var cancel = el("button", "ghost", "Cancel");
     cancel.addEventListener("click", function () { closePanels(); });
     actions.appendChild(ok); actions.appendChild(cancel);
