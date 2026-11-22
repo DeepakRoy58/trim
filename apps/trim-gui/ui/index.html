@@ -1197,16 +1197,30 @@ function renderSetup(c) {
   var setup = state.setup;
   c.appendChild(el("div", "group-header", "Setup"));
   if (!setup) { c.appendChild(el("div", "loading", "Checking your system")); return; }
-  function row(title, desc, on) {
-    var r = el("div", "setup-row");
-    var info = el("div"); info.appendChild(el("h3", null, title)); info.appendChild(el("p", null, desc));
-    r.appendChild(info); r.appendChild(el("span", "tag" + (on ? " on" : ""), on ? "On" : "Not set up"));
+  function switchRow(title, desc, on, key) {
+    var r = el("div", "setup-row"); r.style.display = "flex"; r.style.justifyContent = "space-between"; r.style.alignItems = "center"; r.style.padding = "12px 0";
+    var info = el("div"); info.appendChild(el("h3", null, title)); info.appendChild(el("p", null, desc)); info.style.flex = "1";
+    r.appendChild(info);
+    var sw = document.createElement("input"); sw.type = "checkbox"; sw.checked = !!on; sw.style.width = "36px"; sw.style.height = "20px";
+    sw.addEventListener("change", function () {
+      var panel = r.nextElementSibling;
+      if (panel && panel.classList.contains("review")) panel.remove();
+      var rp = el("div", "review"); rp.style.margin = "8px 0 12px 0"; rp.style.padding = "12px"; rp.style.border = "1px solid var(--line)"; rp.style.borderRadius = "6px"; rp.style.background = "var(--raised)";
+      rp.appendChild(el("div", null, "Review: flipping this " + (sw.checked ? "enables" : "disables") + " " + title + "."));
+      rp.appendChild(el("div", null, on ? "Needs administrator permission" : "No permission needed"));
+      var apply = el("button", "primary", "Apply change"); var cancel = el("button", "ghost", "Cancel");
+      apply.addEventListener("click", function () { rp.remove(); sw.checked = on; });
+      cancel.addEventListener("click", function () { rp.remove(); sw.checked = on; });
+      rp.appendChild(apply); rp.appendChild(cancel);
+      r.parentNode.insertBefore(rp, r.nextSibling);
+    });
+    r.appendChild(sw);
     return r;
   }
-  c.appendChild(row("Compress memory with zram", "Uses part of memory as compressed swap.", setup.zram));
-  c.appendChild(row("Stop runaway apps early", "Closes the biggest hog before the system freezes.", setup.earlyoom));
-  c.appendChild(row("Let Trim control CPU", "Delegates the cpu controller to your user session.", setup.cpu_delegated));
-  if (setup.jetbrains) c.appendChild(row("Cap JetBrains IDE heap", "Writes a lower heap limit to idea.vmoptions.", false));
+  c.appendChild(switchRow("Compress memory with zram", "Uses part of memory as compressed swap.", setup.zram));
+  c.appendChild(switchRow("Stop runaway apps early", "Closes the biggest hog before the system freezes.", setup.earlyoom));
+  c.appendChild(switchRow("Let Trim control CPU", "Delegates the cpu controller to your user session.", setup.cpu_delegated));
+  if (setup.jetbrains) c.appendChild(switchRow("Cap JetBrains IDE heap", "Writes a lower heap limit to idea.vmoptions.", false));
 }
 
 function loadSetup() {
