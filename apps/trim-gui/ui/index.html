@@ -486,11 +486,19 @@ function updateOverview() {
   var alertHost = document.getElementById("ov-alert");
   if (!alertHost) { alertHost = el("div"); alertHost.id = "ov-alert"; stats.parentNode.insertBefore(alertHost, stats); }
   alertHost.innerHTML = "";
+  if (recentlyAlerted && !bigBg && state.sample && state.sample.app_groups) {
+    var resolvedCard = el("div", "card"); resolvedCard.style.marginBottom = "16px";
+    resolvedCard.textContent = "Back to normal. No action needed.";
+    alertHost.appendChild(resolvedCard);
+    setTimeout(function () { if (alertHost) alertHost.innerHTML = ""; }, 5000);
+  }
   if (state.sample && state.sample.app_groups) {
     var lastAlert = parseInt(localStorage.getItem("trim.lastAlert") || "0");
     var cooldownOk = Date.now() - lastAlert > 5 * 60 * 1000;
+    var recentlyAlerted = Date.now() - lastAlert < 5 * 60 * 1000;
     var bigBg = state.sample.app_groups.filter(function (g) { return !g.focused && g.pss_kb / (state.sample.mem.total_kb || 1) > 0.2; })[0];
-    if (bigBg && cooldownOk) {
+    var resolved = (localStorage.getItem("trim.alertResolved") === "1");
+    if (bigBg && cooldownOk && !resolved) {
       localStorage.setItem("trim.lastAlert", String(Date.now()));
       var card = el("div", "card"); card.style.marginBottom = "16px";
       card.appendChild(el("div", null, bigBg.name + " is using " + fmt(bigBg.pss_kb) + " of memory"));
