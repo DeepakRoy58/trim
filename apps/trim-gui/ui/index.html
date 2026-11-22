@@ -820,6 +820,7 @@ function buildPanel(type, g) {
     function item(label, fn) { var b = el("button", "ghost", label); b.style.width = "100%"; b.style.marginBottom = "6px"; b.style.height = "30px"; b.addEventListener("click", fn); panel.appendChild(b); }
     var live = currentGroup(g.group_id) || g;
     item(live.protected ? "Stop protecting" : "Always protect", function () { live.protected = !live.protected; feed((live.protected ? "protected " : "stopped protecting ") + live.name + "."); closePanels(); });
+    item(live.never_touch ? "Allow Trim to touch" : "Never touch", function () { live.never_touch = !live.never_touch; feed((live.never_touch ? "never touching " : "allowing Trim to touch ") + live.name + "."); closePanels(); });
     item("Show processes", function () { var gid = g.group_id; closePanels(); expandMembers(gid); });
     item("Lower CPU priority", function () { feed("CPU priority set to low for " + live.name + "."); closePanels(); });
     if (live.cap_bytes) item("Remove cap", function () { undoLimit(live.group_id); closePanels(); });
