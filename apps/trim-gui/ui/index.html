@@ -372,7 +372,13 @@ function updateOverview() {
   if (!dom.skeleton) return;
   var es = document.getElementById("ov-error");
   es.innerHTML = "";
-  if (state.error) es.appendChild(el("div", "error", state.error));
+  if (state.error) {
+    var eb = el("div", "error", "trim cannot reach trimd. it may have stopped. start it with: systemctl --user start trimd");
+    var sb = el("button", "primary", "start trimd");
+    sb.addEventListener("click", function () { if (invoke) invoke("start_trimd").catch(function () {}); });
+    eb.appendChild(sb);
+    es.appendChild(eb);
+  }
 
   var stats = document.getElementById("ov-stats");
   var alertHost = document.getElementById("ov-alert");
