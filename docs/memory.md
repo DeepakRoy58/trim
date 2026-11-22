@@ -33,6 +33,11 @@ Not yet run. Planned experiments:
 - WEBKIT_DISABLE_COMPOSITING_MODE
 Each tried separately, kept only if measurably helps and breaks nothing. Numbers to be recorded.
 
+## egui spike (v4.2 Part 2)
+- spike PSS: 29.9 MB (under 80 MB threshold)
+- spike release binary built, built in 1m41s
+- spike looks promising, needs screenshot check
+
 ## Recommendation
 WebKitGTK floor is ~177 MB (best experiment). Under 150 MB not achievable with WebKitGTK. Suggest egui spike (v4.2 Part 2) as lighter option, pending approval.
 
