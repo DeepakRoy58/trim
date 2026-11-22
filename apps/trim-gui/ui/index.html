@@ -1518,6 +1518,16 @@ function loadSetup() {
   if (!invoke) return;
   invoke("get_setup").then(function (raw) { state.setup = typeof raw === "string" ? JSON.parse(raw) : raw; if (state.page === "setup") render(); }).catch(function (e) { reportError("setup: " + e); });
 }
+function loadHistory() {
+  if (!invoke) return;
+  invoke("history").then(function (raw) {
+    var arr = typeof raw === "string" ? JSON.parse(raw) : raw;
+    if (Array.isArray(arr) && arr.length) {
+      state.history = arr.map(function (j) { var s = typeof j === "string" ? JSON.parse(j) : j; return s; }).filter(Boolean);
+      render();
+    }
+  }).catch(function (e) { reportError("history: " + e); });
+}
 
 // activity feed lives in the sidebar foot area so it is always visible
 function buildActivityDock() {
@@ -1539,6 +1549,7 @@ if (window.ResizeObserver) {
 
 refresh();
 loadSetup();
+loadHistory();
 route();
 setTimeout(function loop() { if (!document.hidden) refresh(); setTimeout(loop, 1000); }, 1000);
 </script>
