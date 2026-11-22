@@ -375,12 +375,16 @@ function renderFirstRun(c) {
       step("\u2713", "History: recording started");
     }
     wrap.appendChild(steps);
+    var skip = el("button", "ghost", "Skip for now"); skip.style.marginLeft = "12px";
+    skip.addEventListener("click", function () { localStorage.setItem("trim.onboarded", "1"); state.firstRun = false; render(); });
     if (state.sample) {
       setTimeout(function () { if (state.firstRun && state.firstRunStep === 0) { state.firstRunStep = 1; render(); } }, 1500);
+      wrap.appendChild(skip);
     } else {
       var btn = el("button", "primary", "Continue"); btn.style.marginTop = "20px";
       btn.addEventListener("click", function () { state.firstRunStep = 1; render(); });
       wrap.appendChild(btn);
+      wrap.appendChild(skip);
     }
   } else if (state.firstRunStep === 1) {
     wrap.appendChild(el("h1", null, "Choose what Trim should do"));
