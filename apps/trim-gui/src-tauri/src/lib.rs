@@ -107,7 +107,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             get_sample, get_setup, log_frontend,
-            limit_group, remove_limit, freeze_group, resume_group, release_all, quit_group, freeze_reclaim_group, focus_window
+            limit_group, remove_limit, freeze_group, resume_group, release_all, quit_group, freeze_reclaim_group, focus_window, get_alerts
         ])
         .setup(|app| {
             start_sampler();
@@ -210,6 +210,14 @@ async fn quit_group(group_id: String, root_pid: u32, pids: Vec<u32>) -> Result<S
     })
     .await
     .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn get_alerts() -> Result<String, String> {
+    let home = std::env::var("HOME").unwrap_or_default();
+    let path = format!("{home}/.local/state/trim/alerts.jsonl");
+    let content = std::fs::read_to_string(&path).unwrap_or_default();
+    Ok(content)
 }
 
 #[tauri::command]
