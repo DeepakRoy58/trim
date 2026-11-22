@@ -252,6 +252,7 @@ function applySample(s) {
 }
 
 function refresh() {
+  if (document.hidden) return;
   if (!invoke) { state.error = "Trim cannot reach its data layer."; render(); return; }
   invoke("get_sample").then(function (raw) {
     applySample(typeof raw === "string" ? JSON.parse(raw) : raw);
@@ -1588,7 +1589,7 @@ if (window.ResizeObserver) {
 refresh();
 loadSetup();
 route();
-setTimeout(function loop() { refresh(); setTimeout(loop, 1000); }, 1000);
+setTimeout(function loop() { if (!document.hidden) refresh(); setTimeout(loop, 1000); }, 1000);
 </script>
 </body>
 </html>
