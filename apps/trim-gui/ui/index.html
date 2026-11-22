@@ -806,7 +806,8 @@ function buildPanel(type, g) {
     function checkWarn() {
       var v = parseFloat(ui.customGiB);
       if (!isFinite(v) || v <= 0) { warn.textContent = ""; return; }
-      var lowest = (state.history.length ? Math.min.apply(null, state.history.map(function (p) { var m = p.mem.filter(function (x) { return x.id === g.group_id; })[0]; return m ? m.kb : Infinity; })) : Infinity;
+      var _vals = state.history.map(function (p) { var m = (p.mem || []).filter(function (x) { return x.id === g.group_id; })[0]; return m ? m.kb : Infinity; });
+      var lowest = (state.history.length && _vals.length) ? Math.min.apply(null, _vals) : Infinity;
       if (lowest !== Infinity && v * 1024 * 1024 < lowest) warn.textContent = "This is below what " + g.name + " used recently. It will likely stall while it loads memory back.";
       else warn.textContent = "";
     }
