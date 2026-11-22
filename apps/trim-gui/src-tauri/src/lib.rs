@@ -118,6 +118,7 @@ pub fn run() {
                 tauri::WebviewUrl::External("trim://localhost/index.html".parse().unwrap()),
             )
             .title("Trim")
+            .theme(Some(tauri::Theme::Light))
             .inner_size(1100.0, 720.0)
             .build()?;
             Ok(())
