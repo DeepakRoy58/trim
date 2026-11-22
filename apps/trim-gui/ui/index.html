@@ -407,6 +407,7 @@ function updateOverview() {
     var pressure = state.sample.pressure ? state.sample.pressure.some_avg10 : 0;
     var bigBg = state.sample.app_groups.filter(function (g) {
       if (g.focused) return false;
+      if (g.protected) return false;
       if (snoozes[g.group_id] && Date.now() < snoozes[g.group_id]) return false;
       var off = JSON.parse(localStorage.getItem("trim.alertsOff") || "{}");
       if (off[g.group_id]) return false;
