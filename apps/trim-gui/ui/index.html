@@ -357,6 +357,9 @@ function render() {
   }
   updateHeader();
   renderPanel();
+  if (document.getElementById("content") && document.getElementById("content").getElementsByTagName("*").length > 1500) {
+    reportError("dom over 1500 nodes");
+  }
 }
 
 function buildOverviewSkeleton(c) {
