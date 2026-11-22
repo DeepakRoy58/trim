@@ -60,6 +60,12 @@ fn handle(line: &str, dry_run: bool, feed: &Arc<Mutex<Vec<trim_core::feed::Entry
             serde_json::to_string(&s).unwrap_or_default()
         }
         "status" => serde_json::json!({"ok":true,"dry_run":dry_run,"name":"trim","paused":*paused.lock().unwrap()}).to_string(),
+        "notify" => {
+            let title = v.get("title").and_then(|x| x.as_str()).unwrap_or("Trim");
+            let body = v.get("body").and_then(|x| x.as_str()).unwrap_or("");
+            let _ = std::process::Command::new("notify-send").arg(title).arg(body).status();
+            serde_json::json!({"ok":true}).to_string()
+        },
         "pause" => { *paused.lock().unwrap() = true; serde_json::json!({"ok":true}).to_string() }
         "resume" => { *paused.lock().unwrap() = false; serde_json::json!({"ok":true}).to_string() }
         "feed" => {
