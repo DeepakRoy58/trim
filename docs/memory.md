@@ -31,5 +31,6 @@ Not yet run. Planned experiments:
 Each tried separately, kept only if measurably helps and breaks nothing. Numbers to be recorded.
 
 ## Leak check (v4.1 B6)
+- 1-min run: trim-gui 88.7->90.6 (+1.9), WebKit 95.9->126.7 (+30.8, charts loading). Full 30-min run not completed (GUI died). WebKit process is the main consumer.
 - 1 min growth: trim-gui +1.9 MB, WebKit +30.8 MB (charts loading). Need 30-min run for full check. Not yet complete.
 Keep the window open for 30 minutes. PSS must grow by less than 10 MiB. Record before/after PSS. Not yet run.
