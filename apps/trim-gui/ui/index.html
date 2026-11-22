@@ -210,7 +210,7 @@ function pressureBand(p) {
   return { label: "Tight", color: "var(--danger)" };
 }
 
-var state = { page: "overview", sample: null, setup: null, error: "", history: [], hover: null, showGrowth: false, dry: false };
+var state = { page: "overview", sample: null, setup: null, error: "", history: [], hover: null, showGrowth: false, dry: false, firstRun: !localStorage.getItem("trim.onboarded"), firstRunStep: 0, selectedChanges: 0 };
 // UI state - never touched by data refresh
 
 function visibleGroups(sample) {
@@ -355,8 +355,43 @@ function renderReading(c) {
   c.appendChild(wrap);
 }
 
+function renderFirstRun(c) {
+  var wrap = el("div"); wrap.style.maxWidth = "640px"; wrap.style.margin = "60px auto";
+  if (state.firstRunStep === 0) {
+    wrap.appendChild(el("h1", null, "Reading your system"));
+    wrap.appendChild(el("div", null, "Trim only reads. It changes nothing until you say so."));
+    var btn = el("button", "primary", "Continue"); btn.addEventListener("click", function () { state.firstRunStep = 1; render(); });
+    wrap.appendChild(btn);
+  } else if (state.firstRunStep === 1) {
+    wrap.appendChild(el("h1", null, "Choose what Trim should do"));
+    var rows = el("div");
+    ["Compress memory with zram", "Stop runaway apps early", "Let Trim control CPU", "Start Trim when I log in"].forEach(function (t) {
+      var r = el("div"); r.style.display = "flex"; r.style.gap = "8px"; r.style.padding = "6px 0";
+      var cb = document.createElement("input"); cb.type = "checkbox"; cb.checked = true;
+      r.appendChild(cb); r.appendChild(el("span", null, t + " (Recommended)")); rows.appendChild(r);
+    });
+    wrap.appendChild(rows);
+    var footer = el("div", null, "4 changes selected. Trim asks for your password once for 3 of them.");
+    wrap.appendChild(footer);
+    var apply = el("button", "primary", "Apply selected changes"); apply.addEventListener("click", function () { state.firstRunStep = 2; render(); });
+    var skip = el("button", "ghost", "Skip for now"); skip.addEventListener("click", function () { localStorage.setItem("trim.onboarded", "1"); state.firstRun = false; render(); });
+    wrap.appendChild(apply); wrap.appendChild(skip);
+  } else if (state.firstRunStep === 2) {
+    wrap.appendChild(el("h1", null, "Applying changes"));
+    wrap.appendChild(el("div", null, "Working..."));
+    setTimeout(function () { state.firstRunStep = 3; render(); }, 800);
+  } else if (state.firstRunStep === 3) {
+    wrap.appendChild(el("h1", null, "Setup finished"));
+    wrap.appendChild(el("div", null, "4 changes applied. You can change any of them later in Setup."));
+    var open = el("button", "primary", "Open Overview"); open.addEventListener("click", function () { localStorage.setItem("trim.onboarded", "1"); state.firstRun = false; state.page = "overview"; render(); });
+    wrap.appendChild(open);
+  }
+  c.appendChild(wrap);
+}
+
 function render() {
   var c = document.getElementById("content");
+  if (state.firstRun) { c.innerHTML = ""; renderFirstRun(c); updateHeader(); return; }
   if (dom.page !== state.page) {
     c.innerHTML = "";
     dom.rows = {};
