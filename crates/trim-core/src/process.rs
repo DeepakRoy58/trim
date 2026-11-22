@@ -32,6 +32,8 @@ pub struct AppGroup {
 
 static PREV_JIFFIES: std::sync::OnceLock<std::sync::Mutex<std::collections::HashMap<u32, u64>>> =
     std::sync::OnceLock::new();
+static PSS_CACHE: std::sync::OnceLock<std::sync::Mutex<std::collections::HashMap<u32, std::time::Instant>>> =
+    std::sync::OnceLock::new();
 
 const LAUNCHERS: &[&str] = &[
     "systemd", "(sd-pam)", "dbus-daemon", "dbus-broker", "dbus-broker-lau", "login", "greetd",
@@ -83,7 +85,25 @@ pub fn read_procs() -> HashMap<u32, ProcInfo> {
     // and are marked approximate, as the brief requires.
     let mut order: Vec<(u64, u32)> = procs.iter().map(|p| (p.rss_kb, p.pid)).collect();
     order.sort_unstable_by(|a, b| b.0.cmp(&a.0));
-    let top: std::collections::HashSet<u32> = order.iter().take(40).map(|&(_, pid)| pid).collect();
+    let mut top: std::collections::HashSet<u32> = order.iter().take(40).map(|&(_, pid)| pid).collect();
+    // hysteresis: keep reading pss for pids read in the last 60s.
+    if let Ok(cache) = PSS_CACHE.get_or_init(|| std::sync::Mutex::new(std::collections::HashMap::new())).lock() {
+        let now = std::time::Instant::now();
+        for (pid, when) in cache.iter() {
+            if now.duration_since(*when).as_secs() < 60 {
+                top.insert(*pid);
+            }
+        }
+    }
+    // update cache: add newly read pids
+    if let Ok(mut cache) = PSS_CACHE.get_or_init(|| std::sync::Mutex::new(std::collections::HashMap::new())).lock() {
+        let now = std::time::Instant::now();
+        for pid in &top {
+            cache.insert(*pid, now);
+        }
+        // prune old
+        cache.retain(|_, when| now.duration_since(*when).as_secs() < 60);
+    }
 
     // pss is slow, so only the top 40 by rss get it. serial is faster than
     // threads here because this machine has few cores and the reads are io bound.
