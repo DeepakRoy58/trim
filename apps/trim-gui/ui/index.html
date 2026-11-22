@@ -252,8 +252,6 @@ function applySample(s) {
   };
   state.usedRing[state.ringIdx % 300] = used / 1024;
   state.ringIdx++;
-  state.history.push(point);
-  if (state.history.length > 300) state.history.shift();
   render();
 }
 
@@ -267,6 +265,7 @@ function refresh() {
     reportError(state.error);
     render();
   });
+  loadHistory();
 }
 
 function route() {
