@@ -33,6 +33,10 @@ Not yet run. Planned experiments:
 - WEBKIT_DISABLE_COMPOSITING_MODE
 Each tried separately, kept only if measurably helps and breaks nothing. Numbers to be recorded.
 
+## Leak check (running, GUI open)
+- trim-gui 177.8, WebKitWebProcess 37.4, WebKit66 6, WebKit86 962, total 224 MB at measurement
+- need <10 MB growth over 30 min, not measured yet
+
 ## egui spike (v4.2 Part 2)
 - spike PSS: 29.9 MB (under 80 MB threshold)
 - spike release binary built, built in 1m41s
