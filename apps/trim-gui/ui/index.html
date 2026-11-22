@@ -1041,7 +1041,15 @@ function attachChartHover(holder, svg, data, names, opts) {
     var html = '<div class="tt-row">' + new Date(data[idx].t).toLocaleTimeString() + '</div>' + rows.map(function (r) {
       return '<div class="tt-row"><i style="background:' + r.color + '"></i>' + r.name + " " + opts.fmt(r.v) + '</div>';
     }).join("");
-    showTip(html, e.clientX, e.clientY);
+    var cardRect = holder.getBoundingClientRect();
+    var tx = e.clientX + 14;
+    if (tx + 220 > cardRect.right) tx = e.clientX - 220;
+    var ty = e.clientY + 14;
+    if (ty + 120 > cardRect.bottom) ty = e.clientY - 120;
+    tip.style.left = Math.max(cardRect.left + 4, tx) + "px";
+    tip.style.top = Math.max(cardRect.top + 4, ty) + "px";
+    tip.innerHTML = html;
+    tip.classList.add("show");
   };
   holder.onmouseleave = function () { line.setAttribute("visibility", "hidden"); hideTip(); };
 }
