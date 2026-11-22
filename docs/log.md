@@ -41,3 +41,17 @@ close button works: PASS
 - could not verify the 2 GiB cgroup read-back on the real app in this session;
   the limit path is wired to `memory.high` with read-back in `actions.rs` but
   was only exercised through the test bridge stub, not against a live cgroup.
+
+## v4.2 Part 1 language stats
+
+diagnostic:
+git ls-files | xargs du: top file apps/trim-gui/ui/index.html 61487 bytes
+git ls-files '*.html': apps/trim-gui/ui/index.html
+generated dirs tracked: none (out/.next/dist/target/node_modules already ignored)
+git count-objects: 620 objects, 2.91 MiB
+
+removed from tracked tree: apps/trim-gui/src-tauri/gen/schemas/*.json (4 files, 4634 lines)
+added .gitignore entries and .gitattributes
+
+languages after: {"HTML":61487,"Rust":59323,"Shell":1074,"JavaScript":465,"TypeScript":181}
+html still 50.2% because the shipped ui is a single 61kb html file
