@@ -107,7 +107,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             get_sample, get_setup, log_frontend,
-            limit_group, remove_limit, freeze_group, resume_group, release_all, quit_group
+            limit_group, remove_limit, freeze_group, resume_group, release_all, quit_group, freeze_reclaim_group
         ])
         .setup(|app| {
             start_sampler();
@@ -167,6 +167,16 @@ async fn freeze_group(group_id: String, name: String, pids: Vec<u32>) -> Result<
     tauri::async_runtime::spawn_blocking(move || {
         trim_core::actions::freeze(&group_id, &name, &pids)?;
         Ok(format!("froze {}.", name))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn freeze_reclaim_group(group_id: String, name: String, pids: Vec<u32>, target_bytes: u64) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let method = trim_core::actions::freeze_reclaim(&group_id, &name, &pids, target_bytes)?;
+        Ok(format!("froze {} and reclaimed memory via {}.", name, method))
     })
     .await
     .map_err(|e| e.to_string())?
