@@ -795,6 +795,11 @@ function buildPanel(type, g) {
     o2.addEventListener("click", function () { freeze(g.group_id); closePanels(); });
     panel.appendChild(o2);
     panel.appendChild(el("div", null, "Stops CPU use. " + g.name + " keeps its " + fmt(g.pss_kb) + " of memory."));
+    var howf = el("div", null, "How long: ");
+    var self = document.createElement("select");
+    ["Until I open it", "For 5 minutes", "For 15 minutes", "For 30 minutes"].forEach(function (o) { var op = document.createElement("option"); op.textContent = o; self.appendChild(op); });
+    howf.appendChild(self);
+    panel.appendChild(howf);
     if (!g.swap_on) panel.appendChild(el("div", null, "Turn on compressed swap in Setup to free memory."));
     if (g.audio) panel.appendChild(el("div", null, g.name + " is playing audio. Freezing will stop it."));
     if (g.net_active) panel.appendChild(el("div", null, g.name + " is downloading or uploading right now."));
