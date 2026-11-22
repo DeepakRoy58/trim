@@ -13,6 +13,7 @@
     --success:#2f9e6b; --warning:#d9a82b; --danger:#d13f3f;
     --focus:#c4601f; --system:#d3d6dc; --other:#b8bcc6; --bar-h:48px;
     --tip-bg:#ffffff; --tip-line:#e2e4e9;
+    --chart-memory:#59c9a6; --chart-pressure:#d3ab54; --chart-cpu:#f19488; --chart-temperature:#e99d67;
     --ember:linear-gradient(160deg, #f7b25a 0%, #ee7f3c 100%);
     --ember-solid:#ee7f3c; --ember-ink:#a4501a; --ember-focus:#c4601f; --ember-tint:rgba(238,127,60,.14);
   }
@@ -37,7 +38,7 @@
   .tag.on { background:rgba(95,191,127,.15); color:var(--success); }
   .tag.warn { background:rgba(229,162,74,.15); color:var(--warning); }
   .tag.dry { background:rgba(229,100,90,.15); color:var(--danger); }
-  .content { padding:24px 32px 64px; flex:1; overflow:auto; }
+  .content { padding:48px 32px 64px; flex:1; overflow:auto; }
   .big { font-size:52px; font-weight:600; font-variant-numeric:tabular-nums; line-height:56px; letter-spacing:-0.02em; }
   .unit { font-size:15px; color:var(--muted); font-weight:400; margin-left:6px; }
   .sub { color:var(--muted); margin:4px 0 10px; font-size:15px; }
@@ -78,7 +79,7 @@
   .card { background:var(--raised); border:1px solid var(--line); border-radius:8px; padding:14px; position:relative; }
   .card-title { font-size:14px; color:var(--muted); }
   .card-value { font-size:15px; font-weight:500; margin-bottom:6px; }
-  .chart { width:100%; height:280px; display:block; }
+  .chart { width:100%; height:240px; display:block; }
   .axis { font-size:13px; fill:var(--faint); }
   .legend { display:flex; flex-wrap:wrap; gap:8px 14px; margin-top:8px; font-size:13px; color:var(--muted); }
   .legend span { display:flex; align-items:center; gap:6px; cursor:pointer; border-radius:3px; padding:0 2px; }
@@ -86,7 +87,7 @@
   .legend i { width:9px; height:9px; border-radius:2px; display:inline-block; }
   .toggle { background:transparent; border:1px solid var(--line); color:var(--muted); border-radius:4px; height:26px; padding:0 10px; font-size:13px; cursor:pointer; }
   .toggle.on { color:var(--text); background:var(--hover); }
-    .chart-empty { height:280px; display:flex; align-items:center; justify-content:center; color:var(--faint); font-size:13px; }
+    .chart-empty { height:240px; display:flex; align-items:center; justify-content:center; color:var(--faint); font-size:13px; }
   .tooltip { position:fixed; z-index:200; background:var(--tip-bg); border:1px solid var(--tip-line); border-radius:6px; padding:8px 10px; font-size:13px; line-height:19px; color:var(--text); pointer-events:none; max-width:320px; font-variant-numeric:tabular-nums; display:none; }
   .tooltip.show { display:block; }
   .tooltip .tt-name { font-weight:500; margin-bottom:2px; }
@@ -250,7 +251,7 @@ function applySample(s) {
     coreTemps: s.core_temps || [],
     coreLabels: s.core_labels || [],
   };
-  state.usedRing[state.ringIdx % 300] = used / 1024;
+  state.usedRing[state.ringIdx % 300] = used / 1048576;
   state.cpuRing[state.ringIdx % 300] = s.cpu.usage_percent;
   state.pressureRing[state.ringIdx % 300] = s.pressure.some_avg10;
   state.ringIdx++;
@@ -1077,7 +1078,7 @@ function chartFrame(container, title, value) {
 function drawChart(holder, build) {
   holder.innerHTML = "";
   var w = Math.max(240, holder.clientWidth || 300);
-  var h = 280;
+  var h = 240;
   var svg = svgEl("svg", { width: w, height: h, viewBox: "0 0 " + w + " " + h, class: "chart" });
   build(svg, w, h);
   holder.appendChild(svg);
@@ -1109,8 +1110,8 @@ function spanLabel(spanMs) {
 }
 
 function drawStacked(holder, opts) {
-  var w = Math.max(240, holder.clientWidth || 300), h = 280;
-  var padL = 40, padR = 10, padB = 24, padT = 12;
+  var w = Math.max(240, holder.clientWidth || 300), h = 240;
+  var padL = 56, padR = 8, padB = 20, padT = 10;
   var data = opts.data;
   if (data.length < 2) { holder.innerHTML = '<div class="chart-empty">Collecting data</div>'; return; }
   var t0 = data[0].t, t1 = data[data.length - 1].t;
@@ -1143,8 +1144,8 @@ function drawStacked(holder, opts) {
 }
 
 function drawLine(holder, pts, valueFn, color, yMax, fmtFn) {
-  var w = Math.max(240, holder.clientWidth || 300), h = 280;
-  var padL = 40, padR = 10, padB = 24, padT = 12;
+  var w = Math.max(240, holder.clientWidth || 300), h = 240;
+  var padL = 56, padR = 8, padB = 20, padT = 10;
   if (pts.length < 2) { holder.innerHTML = '<div class="chart-empty">Collecting data</div>'; return; }
   var t0 = pts[0].t, t1 = pts[pts.length - 1].t, span = Math.max(1, t1 - t0);
   var x = function (t) { return padL + ((t - t0) / span) * (w - padL - padR); };
@@ -1287,7 +1288,7 @@ function renderCharts(s, v) {
       var pad = Math.max(1, (hi - lo) * 0.1);
       if (lo > 0) lo = 0; else lo -= pad;
       hi += pad;
-      var w = Math.max(240, mCard.holder.clientWidth || 300), h = 280, padL = 40, padR = 10, padB = 24, padT = 12;
+      var w = Math.max(240, mCard.holder.clientWidth || 300), h = 240, padL = 56, padR = 8, padB = 20, padT = 10;
       var t0 = win.pts[0].t, t1 = win.pts[win.pts.length - 1].t, span = Math.max(1, t1 - t0);
       var svg = svgEl("svg", { width: w, height: h, viewBox: "0 0 " + w + " " + h, class: "chart" });
       series.forEach(function (sr) {
@@ -1305,7 +1306,7 @@ function renderCharts(s, v) {
   var linePts = win.pts;
   var linePeak = 0;
   linePts.forEach(function (p) { linePeak = Math.max(linePeak, p.used); });
-  drawLine(lineCard.holder, linePts, function (p) { return p.used / 1024; }, "#0f1011", Math.max(1, linePeak / 1024 * 1.1), function (x) { return x.toFixed(2) + " GiB"; });
+  drawLine(lineCard.holder, linePts, function (p) { return p.used / 1048576; }, "var(--chart-memory)", Math.max(1, linePeak / 1048576 * 1.1), function (x) { return x.toFixed(2) + " GiB"; });
 
   // cpu by app stacked
   var cCard = chartFrame(grid, "CPU by app", Math.round(s.cpu.usage_percent) + "%");
@@ -1335,7 +1336,7 @@ function renderCharts(s, v) {
   var pPeak = 0;
   win.pts.forEach(function (p) { pPeak = Math.max(pPeak, p.pressure); });
   var pMax = Math.max(25, niceMax(pPeak * 1.2));
-  var w = Math.max(240, pCard.holder.clientWidth || 300), h = 280, padL = 40, padR = 10, padB = 24, padT = 12;
+  var w = Math.max(240, pCard.holder.clientWidth || 300), h = 240, padL = 56, padR = 8, padB = 20, padT = 10;
   var svg = svgEl("svg", { width: w, height: h, viewBox: "0 0 " + w + " " + h, class: "chart" });
   [{ from: 0, to: 10, color: "#4cb782" }, { from: 10, to: 25, color: "#f2c94c" }, { from: 25, to: pMax, color: "#e5645a" }].forEach(function (b) {
     var y1 = padT + (1 - b.from / pMax) * (h - padT - padB);
@@ -1344,21 +1345,24 @@ function renderCharts(s, v) {
   });
   var t0 = win.pts[0].t, t1 = win.pts[win.pts.length - 1].t, span = Math.max(1, t1 - t0);
   var d = win.pts.map(function (p, i) { var x = padL + ((p.t - t0) / span) * (w - padL - padR); var y = padT + (1 - p.pressure / pMax) * (h - padT - padB); return (i ? " L" : "M") + x.toFixed(1) + " " + y.toFixed(1); }).join("");
-  svg.appendChild(svgEl("path", { d: d, fill: "none", stroke: "var(--text)", "stroke-width": 2 }));
+  svg.appendChild(svgEl("path", { d: d, fill: "none", stroke: "var(--chart-pressure)", "stroke-width": 2 }));
   axisLabels(svg, w, h, padL, padR, padB, "0", pMax.toFixed(0), spanLabel(span), "now");
   pCard.holder.innerHTML = ""; pCard.holder.appendChild(svg);
 
   // temperature package plus cores
   var tCard = chartFrame(grid, "Temperature", s.cpu.temp_c != null ? Math.round(s.cpu.temp_c) + " \u00b0C" : "Unavailable");
   grid.appendChild(tCard.card);
-  var coreSeries = [];
-  (s.core_labels || []).forEach(function (lab, i) { coreSeries.push({ name: lab, color: PALETTE[i % PALETTE.length], vals: win.pts.map(function (p) { return p.coreTemps[i]; }) }); });
+  // core temps as muted text under the readout (package sensor is the line)
+  var coreLine = el("div", null);
+  coreLine.style.color = "var(--muted)"; coreLine.style.fontSize = "13px"; coreLine.style.marginTop = "4px";
+  coreLine.textContent = (s.core_labels || []).map(function (lab, i) { return lab + ": " + Math.round(win.pts[win.pts.length-1].coreTemps[i] || 0); }).join(", ");
+  tCard.card.insertBefore(coreLine, tCard.holder);
   var allTemps = [];
-  win.pts.forEach(function (p) { if (p.temp != null) allTemps.push(p.temp); (p.coreTemps || []).forEach(function (t) { if (t != null) allTemps.push(t); }); });
+  win.pts.forEach(function (p) { if (p.temp != null) allTemps.push(p.temp); });
   if (allTemps.length) {
     var lo = Math.min.apply(null, allTemps) - 3, hi = Math.max.apply(null, allTemps) + 3;
     lo = Math.floor(lo / 5) * 5; hi = Math.ceil(hi / 5) * 5;
-    var w = Math.max(240, tCard.holder.clientWidth || 300), h = 280, padL = 40, padR = 10, padB = 24, padT = 12;
+    var w = Math.max(240, tCard.holder.clientWidth || 300), h = 240, padL = 56, padR = 8, padB = 20, padT = 10;
     var svg = svgEl("svg", { width: w, height: h, viewBox: "0 0 " + w + " " + h, class: "chart" });
     function plot(vals, color) {
       var parts = [];
@@ -1370,14 +1374,10 @@ function renderCharts(s, v) {
       });
       if (parts.length) svg.appendChild(svgEl("path", { d: parts.join(""), fill: "none", stroke: color, "stroke-width": 2 }));
     }
-    plot(win.pts.map(function (p) { return p.temp; }), "var(--text)");
-    coreSeries.forEach(function (sr) { plot(sr.vals, sr.color); });
+    plot(win.pts.map(function (p) { return p.temp; }), "var(--chart-temperature)");
     axisLabels(svg, w, h, padL, padR, padB, lo.toFixed(0) + "\u00b0C", hi.toFixed(0) + "\u00b0C", spanLabel(span), "now");
-    if (lo !== 0) { var note = svgEl("text", { x: w - padR, y: 14, "text-anchor": "end", class: "axis" }); note.textContent = "axis does not start at zero"; svg.appendChild(note); }
     tCard.holder.innerHTML = ""; tCard.holder.appendChild(svg);
-    var legend = el("div", "legend");
-    var pl = el("span"); var pi = el("i"); pi.style.background = "var(--text)"; pl.appendChild(pi); pl.appendChild(document.createTextNode("package")); legend.appendChild(pl);
-    coreSeries.slice(0, 5).forEach(function (sr) { var sp = el("span"); var i = el("i"); i.style.background = sr.color; sp.appendChild(i); sp.appendChild(document.createTextNode(sr.name)); legend.appendChild(sp); });
+
     tCard.card.appendChild(legend);
   } else {
     tCard.holder.innerHTML = '<div class="chart-empty">Collecting data</div>';
@@ -1422,7 +1422,7 @@ function renderCrash(c) {
   box.appendChild(el("div", "card-value", "Recording. " + state.history.length + " samples kept."));
   var pts = state.history.slice(-60);
   if (pts.length >= 2) {
-    var w = Math.max(240, document.getElementById("content").clientWidth - 70), h = 280, padL = 40, padR = 10, padB = 24, padT = 12;
+    var w = Math.max(240, document.getElementById("content").clientWidth - 70), h = 240, padL = 56, padR = 8, padB = 20, padT = 10;
     var svg = svgEl("svg", { width: w, height: h, viewBox: "0 0 " + w + " " + h, class: "chart" });
     var temps = pts.map(function (p) { return p.temp != null ? p.temp : 0; });
     var press = pts.map(function (p) { return p.pressure; });
@@ -1433,7 +1433,7 @@ function renderCrash(c) {
     var x = function (t) { return padL + ((t - t0) / span) * (w - padL - padR); };
     function path(vals, min, max) { return vals.map(function (v, i) { var y = padT + (1 - (v - min) / (max - min)) * (h - padT - padB); return (i ? " L" : "M") + x(pts[i].t).toFixed(1) + " " + y.toFixed(1); }).join(""); }
     svg.appendChild(svgEl("path", { d: path(temps, tMin, tMax), fill: "none", stroke: "var(--text)", "stroke-width": 2 }));
-    svg.appendChild(svgEl("path", { d: path(press, 0, pMax), fill: "none", stroke: "#e5815a", "stroke-width": 2 }));
+    svg.appendChild(svgEl("path", { d: path(press, 0, pMax), fill: "none", stroke: "var(--chart-pressure)", "stroke-width": 2 }));
     var tl = svgEl("text", { x: 2, y: 14, class: "axis" }); tl.textContent = Math.round(tMax) + "\u00b0C"; svg.appendChild(tl);
     var pl = svgEl("text", { x: w - padR + 6, y: 14, class: "axis" }); pl.textContent = Math.round(pMax) + "%"; svg.appendChild(pl);
     var l = svgEl("text", { x: padL, y: h - 2, class: "axis" }); l.textContent = spanLabel(span); svg.appendChild(l);
@@ -1469,7 +1469,6 @@ function renderAlerts(c) {
   c.appendChild(el("div", null, "Trim has not asked you anything yet."));
 }
 function renderHistory(c) {
-  c.appendChild(el("div", "group-header", "History (" + state.history.length + " pts)"));
   if (!state.sample || state.history.length < 10) { c.appendChild(el("div", "chart-empty", "Collecting data")); return; }
   var v = visibleGroups(state.sample);
   c.appendChild(renderCharts(state.sample, v));
