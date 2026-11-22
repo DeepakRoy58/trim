@@ -15,3 +15,6 @@ web/out/
 apps/trim-gui/dist/
 apps/trim-gui/web/.next/
 apps/trim-gui/web/out/
+Cargo.lock
+crates/trim-apply/Cargo.lock
+apps/trim-ui-spike/Cargo.lock
