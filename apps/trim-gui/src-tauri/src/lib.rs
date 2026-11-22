@@ -222,9 +222,14 @@ async fn get_alerts() -> Result<String, String> {
 }
 
 #[tauri::command]
-async fn focus_window(group_id: String) -> Result<String, String> {
-    let _ = group_id;
-    Ok("focused".to_string())
+async fn focus_window(pid: u32) -> Result<String, String> {
+    let status = std::process::Command::new("hyprctl")
+        .args(["dispatch", "focuswindow", &format!("pid:{}", pid)])
+        .status();
+    match status {
+        Ok(s) if s.success() => Ok("focused".to_string()),
+        _ => Err("hyprctl focus failed".to_string()),
+    }
 }
 
 #[tauri::command]
