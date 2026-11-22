@@ -682,8 +682,17 @@ function buildPanel(type, g) {
     var input = document.createElement("input");
     input.type = "number"; input.min = "0.1"; input.step = "0.1";
     input.placeholder = "custom GiB"; input.value = ui.customGiB;
-    input.addEventListener("input", function () { ui.customGiB = input.value; });
+    input.addEventListener("input", function () { ui.customGiB = input.value; updateEffect(); });
     panel.appendChild(input);
+    var effect = el("div", null, "");
+    function updateEffect() {
+      var v = parseFloat(ui.customGiB);
+      if (!isFinite(v) || v <= 0) { effect.textContent = ""; return; }
+      var free = (state.sample && state.sample.mem) ? fmt(state.sample.mem.available_kb) : "0 MiB";
+      effect.textContent = "Trim will move about " + fmt(Math.round(v * 1024 * 1024 * 0.4)) + " of " + g.name + "'s idle memory to compressed swap. Compressed swap has " + free + " free.";
+    }
+    updateEffect();
+    panel.appendChild(effect);
     var actions = el("div", "actions");
     var ok = el("button", null, "Limit " + g.name);
     ok.addEventListener("click", function () {
