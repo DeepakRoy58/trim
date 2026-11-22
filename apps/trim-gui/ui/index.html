@@ -531,24 +531,24 @@ function expandOther(row, rest) {
 function buildPill(g) {
   var pill = el("div", "pill");
   if (g.cap_bytes) {
-    var rl = el("button", null, "remove limit");
+    var rl = el("button", null, "Remove cap");
     rl.addEventListener("click", function (e) { e.stopPropagation(); undoLimit(g.group_id); });
     pill.appendChild(rl);
   } else {
-    var lim = el("button", null, "limit");
+    var lim = el("button", null, "Limit");
     lim.addEventListener("click", function (e) { e.stopPropagation(); beginPanel("limit", g.group_id); });
     pill.appendChild(lim);
   }
   if (g.frozen) {
-    var rf = el("button", null, "resume");
+    var rf = el("button", null, "Resume");
     rf.addEventListener("click", function (e) { e.stopPropagation(); resume(g.group_id); });
     pill.appendChild(rf);
   } else {
-    var fr = el("button", null, "freeze");
+    var fr = el("button", null, "Freeze");
     fr.addEventListener("click", function (e) { e.stopPropagation(); freeze(g.group_id); });
     pill.appendChild(fr);
   }
-  var more = el("button", null, "more");
+  var more = el("button", null, "More");
   more.addEventListener("click", function (e) { e.stopPropagation(); beginPanel("more", g.group_id); });
   pill.appendChild(more);
   return pill;
@@ -599,7 +599,7 @@ function buildPanel(type, g) {
     input.addEventListener("input", function () { ui.customGiB = input.value; });
     panel.appendChild(input);
     var actions = el("div", "actions");
-    var ok = el("button", null, "limit " + g.name);
+    var ok = el("button", null, "Limit " + g.name);
     ok.addEventListener("click", function () {
       var live = currentGroup(g.group_id);
       if (!live) return;
@@ -608,7 +608,7 @@ function buildPanel(type, g) {
       if (v >= live.pss_kb / 1048576) { input.value = ""; input.placeholder = "above current size"; return; }
       applyLimit(g.group_id, Math.round(v * 1073741824));
     });
-    var cancel = el("button", "ghost", "cancel");
+    var cancel = el("button", "ghost", "Cancel");
     cancel.addEventListener("click", function () { closePanels(); });
     actions.appendChild(ok); actions.appendChild(cancel);
     panel.appendChild(actions);
@@ -631,7 +631,7 @@ function buildPanel(type, g) {
     var qa = el("div", "actions");
     var qok = el("button", "danger", "quit " + g.name);
     qok.addEventListener("click", function () { quit(g.group_id); });
-    var qcancel = el("button", "ghost", "cancel");
+    var qcancel = el("button", "ghost", "Cancel");
     qcancel.addEventListener("click", function () { closePanels(); });
     qa.appendChild(qok); qa.appendChild(qcancel);
     panel.appendChild(qa);
