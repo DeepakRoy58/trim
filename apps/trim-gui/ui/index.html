@@ -950,18 +950,30 @@ function quit(groupId) {
     .catch(function (e) { feed("could not quit " + g.name + ": " + e); });
 }
 
+function renderMembers(box, g) {
+  box.innerHTML = "";
+  (g.members || []).slice(0, 12).forEach(function (m) {
+    var line = el("div", null, m.name + " pid " + m.pid + " " + fmt(m.pss_kb) + " " + m.cpu_percent.toFixed(1) + "%");
+    line.style.cursor = "pointer";
+    line.addEventListener("click", function () { if (navigator.clipboard) navigator.clipboard.writeText(m.name + " " + m.pid); });
+    box.appendChild(line);
+  });
+}
 function expandMembers(groupId) {
   var row = document.querySelector('.app-row[data-group="' + groupId + '"]');
   if (!row) return;
   var existing = row.nextElementSibling;
-  if (existing && existing.className === "members") { existing.remove(); return; }
+  if (existing && existing.className === "members") { existing.remove(); if (window._membersTimer) { clearInterval(window._membersTimer); window._membersTimer = null; } return; }
   var g = currentGroup(groupId);
   if (!g) return;
   var box = el("div", "members");
-  (g.members || []).slice(0, 12).forEach(function (m) {
-    box.appendChild(el("div", null, m.name + " pid " + m.pid + " " + fmt(m.pss_kb) + " " + m.cpu_percent.toFixed(1) + "%"));
-  });
+  renderMembers(box, g);
   row.parentNode.insertBefore(box, row.nextSibling);
+  window._membersTimer = setInterval(function () {
+    var live = currentGroup(groupId);
+    if (!live || !document.querySelector('.members')) { clearInterval(window._membersTimer); window._membersTimer = null; return; }
+    renderMembers(box, live);
+  }, 2000);
 }
 
 function feed(sentence) {
