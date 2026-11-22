@@ -699,16 +699,29 @@ function buildPanel(type, g) {
     panel.appendChild(actions);
   } else if (type === "freeze") {
     panel.appendChild(el("h4", null, "Freeze " + g.name));
-    panel.appendChild(el("div", null, g.name + " stops using CPU. It keeps " + fmt(g.pss_kb) + " of memory."));
+    // option 1: freeze and free memory (default when pressure high or app >8%)
+    var o1 = el("button", null, "Freeze and free memory");
+    o1.style.width = "100%"; o1.style.marginBottom = "6px";
+    var est = Math.round(g.pss_kb * 0.4);
+    o1.textContent = "Freeze and free memory (frees about " + fmt(est) + ")";
+    o1.addEventListener("click", function () {
+      if (invoke) invoke("freeze_reclaim_group", { group_id: g.group_id, name: g.name, pids: g.members.map(function (m) { return m.pid; }), target_bytes: est * 1024 }).catch(function (e) { reportError(String(e)); });
+      closePanels();
+    });
+    panel.appendChild(o1);
+    panel.appendChild(el("div", null, "Frees about " + fmt(est) + " of " + fmt(g.pss_kb) + ". The rest stays in memory, compressed."));
+    // option 2: freeze only
+    var o2 = el("button", "ghost", "Freeze only");
+    o2.style.width = "100%"; o2.style.marginBottom = "6px";
+    o2.addEventListener("click", function () { freeze(g.group_id); closePanels(); });
+    panel.appendChild(o2);
+    panel.appendChild(el("div", null, "Stops CPU use. " + g.name + " keeps its " + fmt(g.pss_kb) + " of memory."));
+    if (!g.swap_on) panel.appendChild(el("div", null, "Turn on compressed swap in Setup to free memory."));
     if (g.audio) panel.appendChild(el("div", null, g.name + " is playing audio. Freezing will stop it."));
     if (g.net_active) panel.appendChild(el("div", null, g.name + " is downloading or uploading right now."));
-    var actions = el("div", "actions");
-    var ok = el("button", null, "Freeze " + g.name);
-    ok.addEventListener("click", function () { freeze(g.group_id); closePanels(); });
     var cancel = el("button", "ghost", "Cancel");
     cancel.addEventListener("click", function () { closePanels(); });
-    actions.appendChild(ok); actions.appendChild(cancel);
-    panel.appendChild(actions);
+    panel.appendChild(cancel);
   } else if (type === "more") {
     panel.style.width = "220px";
     function item(label, fn) { var b = el("button", "ghost", label); b.style.width = "100%"; b.style.marginBottom = "6px"; b.style.height = "30px"; b.addEventListener("click", fn); panel.appendChild(b); }
