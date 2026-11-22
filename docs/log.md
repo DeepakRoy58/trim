@@ -55,3 +55,6 @@ added .gitignore entries and .gitattributes
 
 languages after: {"HTML":61487,"Rust":59323,"Shell":1074,"JavaScript":465,"TypeScript":181}
 html still 50.2% because the shipped ui is a single 61kb html file
+
+## v4.2 fc-list sf pro
+SF Pro Display and SF Pro Text families available. font stack updated.
