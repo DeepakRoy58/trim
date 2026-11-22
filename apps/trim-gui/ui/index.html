@@ -1357,6 +1357,13 @@ function renderAlerts(c) {
 function renderSetup(c) {
   var setup = state.setup;
   c.appendChild(el("div", "group-header", "Setup"));
+  var det = el("div", "card"); det.appendChild(el("div", "group-header", "This computer"));
+  if (state.sample) {
+    det.appendChild(el("div", null, "Memory: " + fmt(state.sample.mem.total_kb)));
+    det.appendChild(el("div", null, "Swap: " + fmt(state.sample.mem.swap_total_kb)));
+    det.appendChild(el("div", null, "CPU: " + Math.round(state.sample.cpu.usage_percent) + "%"));
+  }
+  c.appendChild(det);
   if (!setup) { c.appendChild(el("div", "loading", "Checking your system")); return; }
   function switchRow(title, desc, on, key) {
     var r = el("div", "setup-row"); r.style.display = "flex"; r.style.justifyContent = "space-between"; r.style.alignItems = "center"; r.style.padding = "12px 0";
