@@ -724,12 +724,17 @@ function buildPanel(type, g) {
       closePanels();
     });
   } else if (type === "quit") {
-    panel.style.width = "300px";
-    panel.appendChild(el("h4", null, "Quit " + g.name + "?"));
-    panel.appendChild(el("div", null, "Unsaved work can be lost and this cannot be undone."));
+    panel.style.width = "320px";
+    panel.appendChild(el("h4", null, "Close " + g.name + "?"));
+    panel.appendChild(el("div", null, "Unsaved work may be lost."));
+    var status = el("div", null, "");
+    panel.appendChild(status);
     var qa = el("div", "actions");
-    var qok = el("button", "danger", "quit " + g.name);
-    qok.addEventListener("click", function () { quit(g.group_id); });
+    var qok = el("button", "danger", "Close " + g.name);
+    qok.addEventListener("click", function () {
+      status.textContent = "Closing " + g.name + "...";
+      if (invoke) invoke("quit_group", { group: g.group_id }).then(function () { status.textContent = "Closed " + g.name + "."; }).catch(function (e) { status.textContent = g.name + " did not close."; });
+    });
     var qcancel = el("button", "ghost", "Cancel");
     qcancel.addEventListener("click", function () { closePanels(); });
     qa.appendChild(qok); qa.appendChild(qcancel);
