@@ -9,3 +9,9 @@ build/
 *.log
 .tauri/
 src-tauri/target/
+apps/trim-gui/src-tauri/gen/
+web/.next/
+web/out/
+apps/trim-gui/dist/
+apps/trim-gui/web/.next/
+apps/trim-gui/web/out/
