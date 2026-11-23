@@ -18,10 +18,21 @@ fn gib(kb: u64) -> String {
     let v = kb as f64 / 1_048_576.0;
     if v >= 10.0 { format!("{v:.1} GiB") } else if v >= 1.0 { format!("{v:.2} GiB") } else { format!("{:.0} MiB", v * 1024.0) }
 }
-struct App { sample: Option<serde_json::Value>, last: std::time::Instant }
+struct App { sample: Option<serde_json::Value>, last: std::time::Instant, nav: usize }
 impl eframe::App for App {
     fn ui(&mut self, ui: &mut egui::Ui, _f: &mut eframe::Frame) {
         if self.last.elapsed().as_secs() >= 1 { self.sample = fetch("sample"); self.last = std::time::Instant::now(); ui.ctx().request_repaint_after(std::time::Duration::from_secs(1)); }
+        egui::Panel::right("sidebar").show(ui, |ui| {
+            ui.add_space(16.0);
+            ui.label(egui::RichText::new("Trim").strong().size(15.0));
+            ui.add_space(14.0);
+            for (i, n) in ["Overview","Profiles","Crash reports","Setup","Alerts","History"].iter().enumerate() {
+                if ui.selectable_label(self.nav == i, *n).clicked() { self.nav = i; }
+            }
+            ui.add_space(16.0);
+            let trim_kb = self.sample.as_ref().and_then(|s| s["app_groups"].as_array()).map(|a| a.iter().filter(|g| g["name"].as_str().map(|n| n=="Trim").unwrap_or(false)).map(|g| g["pss_kb"].as_u64().unwrap_or(0)).sum()).unwrap_or(0);
+            ui.label(egui::RichText::new(gib(trim_kb)).size(13.0).color(egui::Color32::from_rgb(0x6b,0x6b,0x70)));
+        });
         let s = match &self.sample { Some(s) => s, None => { ui.label("Reading system..."); return; } };
         let total = s["mem"]["total_kb"].as_u64().unwrap_or(1);
         let avail = s["mem"]["available_kb"].as_u64().unwrap_or(total);
@@ -77,5 +88,5 @@ impl eframe::App for App {
     }
 }
 fn main() -> eframe::Result<()> {
-    eframe::run_native("trim-ui-spike", eframe::NativeOptions { renderer: eframe::Renderer::Glow, ..Default::default() }, Box::new(|_cc| Ok(Box::new(App { sample: None, last: std::time::Instant::now() }))))
+    eframe::run_native("trim-ui-spike", eframe::NativeOptions { renderer: eframe::Renderer::Glow, ..Default::default() }, Box::new(|_cc| Ok(Box::new(App { sample: None, last: std::time::Instant::now(), nav: 0 }))))
 }
