@@ -148,6 +148,7 @@
       <span class="spacer"></span>
       <span class="tag dry" id="dry-tag" style="display:none">dry run</span>
       <button class="tag warn" id="release-all" style="display:none">release all limits</button>
+      <span id="page-debug" style="color:var(--muted);font-size:12px;margin-left:8px"></span>
     </header>
     <div class="content" id="content"><div class="loading">Reading your system</div></div>
   </main>
@@ -340,7 +341,7 @@ function updateHeader() {
 
 function render() {
   var c = document.getElementById("content");
-  { var titles = { overview: "Overview", profiles: "Profiles", crash: "Crash reports", setup: "Setup", alerts: "Alerts", history: "History" }; document.getElementById("page-title").textContent = titles[state.page]; }
+  { var titles = { overview: "Overview", profiles: "Profiles", crash: "Crash reports", setup: "Setup", alerts: "Alerts", history: "History" }; document.getElementById("page-title").textContent = titles[state.page]; var d = document.getElementById("page-debug"); if (d) d.textContent = "state.page=" + state.page + " hash=" + (location.hash||"none"); }
   if (state.firstRun) { c.innerHTML = ""; renderFirstRun(c); updateHeader(); return; }
   if (dom.page !== state.page) {
     c.innerHTML = "";
