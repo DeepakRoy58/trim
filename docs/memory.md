@@ -67,3 +67,6 @@ Window-open target: 150 MiB. Not met. The WebKit window (trim-gui 128 + WebKit 1
 | **Total** | **393 MB** | |
 
 WebKitNetworkProcess is the largest single consumer (192 MB). The window and daemon are the other costs.
+
+## Current (window open on Overview)
+Total Trim memory: **0.45 GiB** (WebKitWebProcess 1625 + WebKitNetworkProcess 11 + trim-gui 110 + trimd 27). WebKit page renderer is the dominant cost.
