@@ -1705,6 +1705,9 @@ loadSetup();
 loadHistory();
 route();
 setTimeout(function loop() { if (!document.hidden) refresh(); setTimeout(loop, 1000); }, 1000);
+document.addEventListener("visibilitychange", function () {
+  if (document.hidden) { if (window._to) clearTimeout(window._to); }
+});
 </script>
 </body>
 </html>
