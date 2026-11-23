@@ -280,7 +280,7 @@ function route() {
   document.querySelectorAll(".nav").forEach(function (n) { n.classList.toggle("active", n.getAttribute("data-route") === h); });
   render();
 }
-function go(page) { location.hash = page; }
+function go(page) { location.hash = page; route(); }
 
 document.querySelectorAll(".nav").forEach(function (b) { b.addEventListener("click", function () { go(b.getAttribute("data-route")); }); });
 document.getElementById("search-btn").addEventListener("click", openCmd);
