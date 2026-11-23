@@ -44,3 +44,14 @@ Env vars: WEBKIT_DISABLE_DMABUF_RENDERER=1 WEBKIT_DISABLE_COMPOSITING_MODE=1
 | **Total Trim** | **290** | **232** |
 
 Charts and animations still render (verified visually earlier). Both DMABUF and compositing disabled.
+
+## Honest current (2026-11-23, window open on Overview, WEBKIT_DISABLE_DMABUF_RENDERER=1, WEBKIT_DISABLE_COMPOSITING_MODE=1)
+
+| process | PSS |
+|---|---|
+| trimd | 29 MB |
+| trim-gui (Trim window) | 128 MB |
+| WebKit helper (WebKitWebProcess etc) | 193 MB |
+| **Total Trim** | **351 MB** |
+
+Window-open target: 150 MiB. Not met. The WebKit window (trim-gui 128 + WebKit 193 = 321 MB) is the main cost, above the 150 target. trimd is 29 MB (over the 20 MiB target). The gap from the earlier 232 is because the window is now open on Overview with charts drawn and the WebKit process grew.
