@@ -148,7 +148,7 @@
       <span class="spacer"></span>
       <span class="tag dry" id="dry-tag" style="display:none">dry run</span>
       <button class="tag warn" id="release-all" style="display:none">release all limits</button>
-      <span id="page-debug" style="color:var(--muted);font-size:12px;margin-left:8px"></span>
+
     </header>
     <div class="content" id="content"><div class="loading">Reading your system</div></div>
   </main>
@@ -341,7 +341,7 @@ function updateHeader() {
 
 function render() {
   var c = document.getElementById("content");
-  { var titles = { overview: "Overview", profiles: "Profiles", crash: "Crash reports", setup: "Setup", alerts: "Alerts", history: "History" }; document.getElementById("page-title").textContent = titles[state.page]; var d = document.getElementById("page-debug"); if (d) d.textContent = "state.page=" + state.page + " hash=" + (location.hash||"none"); }
+  { var titles = { overview: "Overview", profiles: "Profiles", crash: "Crash reports", setup: "Setup", alerts: "Alerts", history: "History" }; document.getElementById("page-title").textContent = titles[state.page] }
   if (state.firstRun) { c.innerHTML = ""; renderFirstRun(c); updateHeader(); return; }
   if (dom.page !== state.page) {
     c.innerHTML = "";
@@ -1560,7 +1560,6 @@ function renderCrash(c) {
 
 function renderAlerts(c) {
   var settings = JSON.parse(localStorage.getItem("trim.alerts") || "{}");
-  c.appendChild(el("div", "group-header", "Alerts"));
   function row(label, value) { var r = el("div", null, label + ": " + value); r.style.padding = "4px 0"; return r; }
   c.appendChild(row("When an app uses too much memory", settings.mode || "Ask me"));
   var slider = document.createElement("input"); slider.type = "range"; slider.min = "10"; slider.max = "50"; slider.value = settings.threshold || 20;
@@ -1572,7 +1571,7 @@ function renderAlerts(c) {
   c.appendChild(row("Show notifications when Trim is closed", settings.notify !== false ? "on" : "off"));
   c.appendChild(el("div", "group-header", "Apps with their own rule"));
   c.appendChild(el("div", null, "No app has its own rule."));
-  c.appendChild(el("div", "group-header", "History"));
+  c.appendChild(el("div", "group-header", "Past questions"));
   c.appendChild(el("div", null, "Trim has not asked you anything yet."));
 }
 function renderHistory(c) {
@@ -1588,12 +1587,10 @@ function renderHistory(c) {
 }
 function renderSetup(c) {
   var setup = state.setup;
-  c.appendChild(el("div", "group-header", "Setup"));
   var det = el("div", "card"); det.appendChild(el("div", "group-header", "This computer"));
   if (state.sample) {
     det.appendChild(el("div", null, "Memory: " + fmt(state.sample.mem.total_kb)));
     det.appendChild(el("div", null, "Swap: " + fmt(state.sample.mem.swap_total_kb)));
-    det.appendChild(el("div", null, "CPU: " + Math.round(state.sample.cpu.usage_percent) + "%"));
   }
   c.appendChild(det);
   if (!setup) { c.appendChild(el("div", "loading", "Checking your system")); return; }
@@ -1601,7 +1598,29 @@ function renderSetup(c) {
     var r = el("div", "setup-row"); r.style.display = "flex"; r.style.justifyContent = "space-between"; r.style.alignItems = "center"; r.style.padding = "12px 0";
     var info = el("div"); info.appendChild(el("h3", null, title)); info.appendChild(el("p", null, desc)); info.style.flex = "1";
     r.appendChild(info);
-    var sw = document.createElement("input"); sw.type = "checkbox"; sw.checked = !!on; sw.style.width = "36px"; sw.style.height = "20px";
+    var sw = document.createElement("button"); sw.setAttribute("role", "switch"); sw.setAttribute("aria-label", title);
+    sw.setAttribute("aria-checked", !!on ? "true" : "false"); sw.type = "button";
+    sw.checked = !!on;
+    sw.style.width = "40px"; sw.style.height = "24px"; sw.style.borderRadius = "12px";
+    sw.style.background = on ? "var(--text)" : "transparent";
+    sw.style.border = on ? "none" : "1px solid var(--muted)";
+    sw.style.transition = "background 150ms ease-out"; sw.style.cursor = "pointer"; sw.style.flexShrink = "0";
+    var knob = document.createElement("span");
+    knob.style.display = "block"; knob.style.width = "18px"; knob.style.height = "18px"; knob.style.borderRadius = "9px";
+    knob.style.background = on ? "var(--ground)" : "var(--muted)"; knob.style.transition = "transform,background 150ms ease-out";
+    knob.style.marginTop = "3px";
+    if (on) knob.style.transform = "translateX(22px)";
+    knob.style.marginLeft = on ? "0px" : "1px";
+    sw.appendChild(knob);
+    sw.addEventListener("click", function () {
+      sw.checked = !sw.checked;
+      var k = sw.querySelector("span");
+      sw.style.background = sw.checked ? "var(--text)" : "transparent";
+      sw.style.border = sw.checked ? "none" : "1px solid var(--muted)";
+      k.style.background = sw.checked ? "var(--ground)" : "var(--muted)";
+      k.style.transform = sw.checked ? "translateX(22px)" : "translateX(0px)";
+      sw.setAttribute("aria-checked", sw.checked ? "true" : "false");
+    });
     sw.addEventListener("change", function () {
       var panel = r.nextElementSibling;
       if (panel && panel.classList.contains("review")) panel.remove();
@@ -1619,7 +1638,7 @@ function renderSetup(c) {
           else { clearInterval(t); prog.textContent = "Done"; rp.remove(); sw.checked = !on; loadSetup(); }
         }, 400);
       });
-      cancel.addEventListener("click", function () { rp.remove(); sw.checked = on; });
+      cancel.addEventListener("click", function () { rp.remove(); sw.checked = on; var k2 = sw.querySelector("span"); sw.style.background = on ? "var(--text)" : "transparent"; sw.style.border = on ? "none" : "1px solid var(--muted)"; k2.style.background = on ? "var(--ground)" : "var(--muted)"; k2.style.transform = on ? "translateX(22px)" : "translateX(0px)"; });
       rp.appendChild(apply); rp.appendChild(cancel);
       r.parentNode.insertBefore(rp, r.nextSibling);
     });
