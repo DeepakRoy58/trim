@@ -1333,7 +1333,7 @@ function TrimChart(holder, opts) {
     holder.parentNode.appendChild(legend);
   };
   draw();
-  if (window.ResizeObserver) new ResizeObserver(function () { requestAnimationFrame(draw); }).observe(holder);
+  if (window.ResizeObserver) new ResizeObserver(function () { if (holder.isConnected && state.page === "history") requestAnimationFrame(draw); }).observe(holder);
   return holder;
 }
 
@@ -1576,12 +1576,13 @@ function renderAlerts(c) {
   c.appendChild(el("div", null, "Trim has not asked you anything yet."));
 }
 function renderHistory(c) {
+  if (state.page !== "history") return;
   c.innerHTML = "";
   if (!state.sample || state.history.length < 10) { c.appendChild(el("div", "chart-empty", "Collecting data")); return; }
   var v = visibleGroups(state.sample);
   c.appendChild(renderCharts(state.sample, v));
   if (window.ResizeObserver) {
-    var ro = new ResizeObserver(function () { setTimeout(function () { renderHistory(c); }, 0); });
+    var ro = new ResizeObserver(function () { if (state.page === "history") setTimeout(function () { if (state.page === "history") renderHistory(c); }, 0); });
     ro.observe(c);
   }
 }
