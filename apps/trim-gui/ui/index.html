@@ -217,7 +217,7 @@ function pressureBand(p) {
   return { label: "Tight", color: "var(--danger)" };
 }
 
-var state = { page: "overview", sample: null, setup: null, error: "", history: [], hover: null, showGrowth: false, dry: false, firstRun: !localStorage.getItem("trim.onboarded"), firstRunStep: 0, selectedChanges: 0, readingDone: false, usedRing: new Float32Array(300), cpuRing: new Float32Array(300), pressureRing: new Float32Array(300), ringIdx: 0 };
+var state = { page: "overview", sample: null, setup: null, error: "", history: [], hover: null, showGrowth: false, dry: false, firstRun: (location.hash || "#overview").includes("firstrun"), firstRunStep: 0, selectedChanges: 0, readingDone: false, usedRing: new Float32Array(300), cpuRing: new Float32Array(300), pressureRing: new Float32Array(300), ringIdx: 0 };
 // UI state - never touched by data refresh
 
 function visibleGroups(sample) {
