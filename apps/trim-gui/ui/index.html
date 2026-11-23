@@ -564,11 +564,12 @@ function updateOverview() {
   al.appendChild(el("div", null, "Trim explains every action here."));
   act.appendChild(al);
   charts.appendChild(act);
-  var trimGroup = (s.app_groups || []).filter(function (g) { return /trim/i.test(g.name); })[0];
-  var trimKb = trimGroup ? trimGroup.pss_kb : 0;
+  var trimKb = 0;
+  (s.app_groups || []).forEach(function (g) { if (g.name === "Trim" || g.name === "trimd" || g.name === "trim-gui") trimKb += g.pss_kb; });
+  if (!trimKb && state.error) trimKb = 0;
   var foot = document.getElementById("sidebar-foot");
   foot.textContent = "Trim uses " + fmt(trimKb);
-  foot.title = "Background service " + fmt(trimKb) + ", window 0 MiB";
+  foot.title = "trimd daemon and trim-gui window, both running";
 }
 
 function getRow(g, focusedRow) {
