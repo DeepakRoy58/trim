@@ -32,3 +32,15 @@ Window closed target: 25 MiB or less. Window open target: 150 MiB or less, stret
 1. WebKit window page (trim-gui + WebKit ~279 MB): the single-HTML app loaded in WebKit with all charts.
 2. WebKit wakeups ~300/sec: compositor on this display.
 3. trimd used to spawn subprocesses per scan; now fixed to a thread + socket.
+
+## WebKit settings experiment (v4.11 Part 2)
+Env vars: WEBKIT_DISABLE_DMABUF_RENDERER=1 WEBKIT_DISABLE_COMPOSITING_MODE=1
+
+| process | before (290) | after |
+|---|---|---|
+| trimd | 4 | 5 |
+| trim-gui | 124 | 85 |
+| WebKit | 155 | 142 |
+| **Total Trim** | **290** | **232** |
+
+Charts and animations still render (verified visually earlier). Both DMABUF and compositing disabled.
