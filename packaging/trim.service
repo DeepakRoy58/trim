@@ -1,10 +1,10 @@
 [Unit]
-Description=Trim daemon
+Description=Trim
 
 [Service]
 Type=simple
 Environment=MALLOC_ARENA_MAX=2
-ExecStart=/usr/bin/trimd
+ExecStart=~/trim/apps/trim-gui/src-tauri/target/debug/trim-gui
 Restart=on-failure
 
 [Install]
