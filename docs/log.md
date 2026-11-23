@@ -58,3 +58,6 @@ html still 50.2% because the shipped ui is a single 61kb html file
 
 ## v4.2 fc-list sf pro
 SF Pro Display and SF Pro Text families available. font stack updated.
+
+## v4.7 cause (before)
+drawStacked/drawLine set svg width to `Math.max(320, holder.clientWidth || 320)`. At draw time holder.clientWidth is 0, so the SVG is 320px wide; the plot is 320-64=256px. But the crosshair in attachChartHover uses `svg.getBoundingClientRect().width` (the real container width ~800). Two coordinate systems: data at 256px, crosshair at real width. File: apps/trim-gui/ui/index.html, drawStacked line ~1289, drawLine line ~1308.

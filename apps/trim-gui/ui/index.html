@@ -1228,6 +1228,94 @@ function attachChartHover(holder, svg, data, names, opts) {
   holder.onmouseleave = function () { line.setAttribute("visibility", "hidden"); hideTip(); };
 }
 
+
+// TrimChart: one svg, one scale. draws data, gridlines, crosshair, dots, tooltip.
+function TrimChart(holder, opts) {
+  var names = opts.names || [];
+  var isLine = !!opts.valueFn;
+  var draw = function () {
+    holder.innerHTML = "";
+    var w = holder.clientWidth, h = 300;
+    var padL = 56, padR = 8, padT = 8, padB = 24;
+    var plotL = padL, plotR = w - padR, plotT = padT, plotB = h - padB;
+    var data = opts.data || [];
+    if (data.length < 2) { holder.innerHTML = '<div class="chart-empty">Collecting data</div>'; return; }
+    var t0 = data[0].t, t1 = data[data.length - 1].t;
+    var span = Math.max(1, t1 - t0);
+    var vals = [];
+    data.forEach(function (p) {
+      if (isLine) vals.push(opts.valueFn(p));
+      else names.forEach(function (n) { vals.push((p.values && p.values[n.id]) || 0); });
+    });
+    var yMax = opts.yMax != null ? opts.yMax : (Math.max.apply(null, vals) + 1);
+    var x = function (t) { return plotL + ((t - t0) / span) * (plotR - plotL); };
+    var y = function (v) { return plotB - (v / yMax) * (plotB - plotT); };
+    var svg = svgEl("svg", { width: w, height: h, viewBox: "0 0 " + w + " " + h, class: "chart" });
+    svg.setAttribute("data-chart", opts.ariaLabel);
+    svg.setAttribute("role", "img");
+    svg.setAttribute("aria-label", opts.ariaLabel);
+    [0, 0.25, 0.5, 0.75, 1].forEach(function (f) {
+      var gy = plotT + f * (plotB - plotT);
+      svg.appendChild(svgEl("line", { x1: plotL, y1: gy, x2: plotR, y2: gy, stroke: "var(--line)", "stroke-width": 1 }));
+    });
+    if (isLine) {
+      var d = data.map(function (p, i) { var xi = x(p.t), yi = y(opts.valueFn(p)); return (i ? " L" : "M") + xi.toFixed(1) + " " + yi.toFixed(1); }).join("");
+      svg.appendChild(svgEl("path", { d: d, fill: "none", stroke: opts.color, "stroke-width": 2, "stroke-linejoin": "round" }));
+    } else {
+      var cum = {}; names.forEach(function (n) { cum[n.id] = 0; });
+      names.forEach(function (n) {
+        var d = data.map(function (p, i) { var v = (p.values && p.values[n.id]) || 0; var xi = x(p.t); return (i ? " L" : "M") + xi.toFixed(1) + " " + y(cum[n.id]).toFixed(1); }).join("");
+        for (var j = data.length - 1; j >= 0; j--) d += " L" + x(data[j].t).toFixed(1) + " " + y(cum[n.id] + (data[j].values[n.id] || 0)).toFixed(1);
+        d += " Z";
+        svg.appendChild(svgEl("path", { d: d, fill: n.color, "fill-opacity": 0.9, "stroke": n.color, "stroke-width": 1 }));
+        data.forEach(function (p) { cum[n.id] += p.values[n.id] || 0; });
+      });
+    }
+    var lineEl = svgEl("line", { y1: plotT, y2: plotB, stroke: "var(--text)", "stroke-width": 1, "stroke-opacity": 0.6, visibility: "hidden" });
+    svg.appendChild(lineEl);
+    holder.appendChild(svg);
+    holder.style.position = "relative";
+    holder.onmousemove = function (e) {
+      var rect = holder.getBoundingClientRect();
+      var mx = e.clientX - rect.left;
+      if (mx < plotL || mx > plotR) { lineEl.setAttribute("visibility", "hidden"); hideTip(); return; }
+      var t = t0 + ((mx - plotL) / (plotR - plotL)) * span;
+      var idx = 0, best = Infinity;
+      data.forEach(function (p, i) { var dd = Math.abs(p.t - t); if (dd < best) { best = dd; idx = i; } });
+      var cx = x(data[idx].t);
+      lineEl.setAttribute("x1", cx); lineEl.setAttribute("x2", cx); lineEl.setAttribute("visibility", "visible");
+      [...svg.querySelectorAll(".cross-dot")].forEach(function (d) { d.remove(); });
+      var dots = [];
+      if (isLine) {
+        dots.push("<div class='tt-row'>" + new Date(data[idx].t).toLocaleTimeString() + "</div><div class='tt-row'><i style='background:" + opts.color + "'></i>" + opts.fmt(opts.valueFn(data[idx])) + "</div>");
+        var d2 = svgEl("circle", { cx: cx, cy: y(opts.valueFn(data[idx])), r: 4, fill: opts.color, "class": "cross-dot" });
+        svg.appendChild(d2);
+      } else {
+        dots.push("<div class='tt-row'>" + new Date(data[idx].t).toLocaleTimeString() + "</div>");
+        var cumY = 0;
+        names.forEach(function (n) {
+          var v = (data[idx].values[n.id]) || 0;
+          var d3 = svgEl("circle", { cx: cx, cy: y(cumY + v), r: 4, fill: n.color, "class": "cross-dot" });
+          svg.appendChild(d3); cumY += v;
+        });
+        var total = 0; names.forEach(function (n) { total += data[idx].values[n.id] || 0; });
+        dots.push("<div class='tt-row'>total " + opts.fmt(total) + "</div>");
+      }
+      var cardRect = holder.getBoundingClientRect();
+      var tx = e.clientX + 14; if (tx + 240 > cardRect.right) tx = e.clientX - 240;
+      var ty = e.clientY + 14; if (ty + 80 > cardRect.bottom) ty = e.clientY - 80;
+      tip.innerHTML = dots.join("");
+      tip.style.left = Math.max(cardRect.left + 4, tx) + "px";
+      tip.style.top = Math.max(cardRect.top + 4, ty) + "px";
+      tip.classList.add("show");
+    };
+    holder.onmouseleave = function () { lineEl.setAttribute("visibility", "hidden"); hideTip(); };
+  };
+  draw();
+  if (window.ResizeObserver) new ResizeObserver(function () { requestAnimationFrame(draw); }).observe(holder);
+  return holder;
+}
+
 function renderCharts(s, v) {
   var block = el("div", "chart-block");
   var head = el("div", "chart-head");
@@ -1259,7 +1347,7 @@ function renderCharts(s, v) {
       values.other = restKb;
       return { t: p.t, values: values };
     });
-    drawStacked(mCard.holder, { data: data, names: names, yMax: yMax, minLabel: "0", maxLabel: fmt(yMax), fmt: function (x) { return fmt(x); } });
+    TrimChart(mCard.holder, { data: data, names: names, yMax: yMax, fmt: function (x) { return fmt(x); }, ariaLabel: "memory by app" });
     var legend = el("div", "legend");
     names.slice(0, 6).forEach(function (n) {
       var sp = el("span"); sp.setAttribute("data-id", n.id);
@@ -1326,7 +1414,7 @@ function renderCharts(s, v) {
     values.system = Math.max(0, p.cpuTotal - appsSum);
     return { t: p.t, values: values };
   });
-  drawStacked(cCard.holder, { data: cpuData, names: cpuNames, yMax: cMax, minLabel: "0", maxLabel: Math.round(cMax) + "%", fmt: function (x) { return x.toFixed(1) + "%"; } });
+  TrimChart(cCard.holder, { data: cpuData, names: cpuNames, yMax: cMax, fmt: function (x) { return x.toFixed(1) + "%"; }, ariaLabel: "cpu by app" });
 
   // pressure
   var pCard = chartFrame(grid, "Memory pressure", pressureBand(s.pressure.some_avg10).label + ", " + s.pressure.some_avg10.toFixed(1) + "%");
