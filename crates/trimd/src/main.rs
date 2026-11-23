@@ -4,6 +4,8 @@ use std::sync::{Arc, Mutex};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::net::UnixListener;
 
+static PREV: std::sync::Mutex<Option<f64>> = std::sync::Mutex::new(None);
+
 #[tokio::main]
 async fn main() -> Result<()> {
     tracing_subscriber::fmt::init();
@@ -27,9 +29,12 @@ async fn main() -> Result<()> {
     tokio::spawn(async move {
         let mut state = trim_core::auto::AutoState::new();
         loop {
-            tokio::time::sleep(tokio::time::Duration::from_secs(5)).await;
+            let calm = PREV.lock().unwrap().map(|p| p < 10.0).unwrap_or(true);
+            let interval = if *paused_clone.lock().unwrap() { 5 } else if calm { 5 } else { 2 };
+            tokio::time::sleep(tokio::time::Duration::from_secs(interval)).await;
             if *paused_clone.lock().unwrap() { continue; }
             let s = trim_core::sampler::sample();
+            PREV.lock().unwrap().replace(s.pressure.some_avg10);
             if let Ok(j) = serde_json::to_string(&s) {
                 let mut h = history_clone.lock().unwrap();
                 h.push(j);
