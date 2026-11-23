@@ -481,10 +481,8 @@ function updateOverview() {
   var props = el("div", "props");
   function prop(label, value, color) { var sp = el("span", null, label + " "); var v = el("span", "val", value); if (color) v.style.color = color; sp.appendChild(v); props.appendChild(sp); }
   prop("Available", fmt(available));
-  prop("Memory pressure", band.label + ", " + pressure.toFixed(1) + "%", band.color);
   prop("Swap", fmt(swapUsed) + " of " + fmt(s.mem.swap_total_kb));
   prop("CPU", Math.round(s.cpu.usage_percent) + "%");
-  prop("Temp", tempOk ? Math.round(temp) + " \u00b0C" : "Unavailable", tempColor);
   stats.appendChild(props);
 
   var v = visibleGroups(s);
@@ -1437,59 +1435,6 @@ function renderCharts(s, v) {
     return { t: p.t, values: values };
   });
   TrimChart(cCard.holder, { data: cpuData, names: cpuNames, yMax: cMax, fmt: function (x) { return x.toFixed(1) + "%"; }, ariaLabel: "cpu by app" });
-
-  // pressure
-  var pCard = chartFrame(grid, "Memory pressure", pressureBand(s.pressure.some_avg10).label + ", " + s.pressure.some_avg10.toFixed(1) + "%");
-  grid.appendChild(pCard.card);
-  var pPeak = 0;
-  win.pts.forEach(function (p) { pPeak = Math.max(pPeak, p.pressure); });
-  var pMax = Math.max(25, niceMax(pPeak * 1.2));
-  var w = Math.max(320, pCard.holder.clientWidth || 320), h = 300, padL = 56, padR = 8, padB = 20, padT = 10;
-  var svg = svgEl("svg", { width: w, height: h, viewBox: "0 0 " + w + " " + h, class: "chart" });
-  [{ from: 0, to: 10, color: "#4cb782" }, { from: 10, to: 25, color: "#f2c94c" }, { from: 25, to: pMax, color: "#e5645a" }].forEach(function (b) {
-    var y1 = padT + (1 - b.from / pMax) * (h - padT - padB);
-    var y2 = padT + (1 - b.to / pMax) * (h - padT - padB);
-    svg.appendChild(svgEl("rect", { x: padL, y: y2, width: w - padL - padR, height: Math.max(0, y1 - y2), fill: b.color, "fill-opacity": 0.1 }));
-  });
-  var t0 = win.pts[0].t, t1 = win.pts[win.pts.length - 1].t, span = Math.max(1, t1 - t0);
-  var d = win.pts.map(function (p, i) { var x = padL + ((p.t - t0) / span) * (w - padL - padR); var y = padT + (1 - p.pressure / pMax) * (h - padT - padB); return (i ? " L" : "M") + x.toFixed(1) + " " + y.toFixed(1); }).join("");
-  svg.appendChild(svgEl("path", { d: d, fill: "none", stroke: "var(--chart-pressure)", "stroke-width": 2 }));
-  axisLabels(svg, w, h, padL, padR, padB, "0", pMax.toFixed(0), spanLabel(span), "now");
-  pCard.holder.innerHTML = ""; pCard.holder.appendChild(svg);
-
-  // temperature package plus cores
-  var tCard = chartFrame(grid, "Temperature", s.cpu.temp_c != null ? Math.round(s.cpu.temp_c) + " \u00b0C" : "Unavailable");
-  grid.appendChild(tCard.card);
-  // core temps as muted text under the readout (package sensor is the line)
-  var coreLine = el("div", null);
-  coreLine.style.color = "var(--muted)"; coreLine.style.fontSize = "13px"; coreLine.style.marginTop = "4px";
-  coreLine.textContent = (s.core_labels || []).map(function (lab, i) { return lab + ": " + Math.round(win.pts[win.pts.length-1].coreTemps[i] || 0); }).join(", ");
-  tCard.card.insertBefore(coreLine, tCard.holder);
-  var allTemps = [];
-  win.pts.forEach(function (p) { if (p.temp != null) allTemps.push(p.temp); });
-  if (allTemps.length) {
-    var lo = Math.min.apply(null, allTemps) - 3, hi = Math.max.apply(null, allTemps) + 3;
-    lo = Math.floor(lo / 5) * 5; hi = Math.ceil(hi / 5) * 5;
-    var w = Math.max(320, tCard.holder.clientWidth || 320), h = 300, padL = 56, padR = 8, padB = 20, padT = 10;
-    var svg = svgEl("svg", { width: w, height: h, viewBox: "0 0 " + w + " " + h, class: "chart" });
-    function plot(vals, color) {
-      var parts = [];
-      vals.forEach(function (val, i) {
-        if (val == null) return;
-        var x = padL + ((win.pts[i].t - t0) / span) * (w - padL - padR);
-        var y = padT + (1 - (val - lo) / (hi - lo)) * (h - padT - padB);
-        parts.push((parts.length ? " L" : "M") + x.toFixed(1) + " " + y.toFixed(1));
-      });
-      if (parts.length) svg.appendChild(svgEl("path", { d: parts.join(""), fill: "none", stroke: color, "stroke-width": 2 }));
-    }
-    plot(win.pts.map(function (p) { return p.temp; }), "var(--chart-temperature)");
-    axisLabels(svg, w, h, padL, padR, padB, lo.toFixed(0) + "\u00b0C", hi.toFixed(0) + "\u00b0C", spanLabel(span), "now");
-    tCard.holder.innerHTML = ""; tCard.holder.appendChild(svg);
-
-    tCard.card.appendChild(legend);
-  } else {
-    tCard.holder.innerHTML = '<div class="chart-empty">Collecting data</div>';
-  }
 
   block.appendChild(grid);
   return block;
