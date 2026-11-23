@@ -1234,8 +1234,10 @@ function TrimChart(holder, opts) {
   var names = opts.names || [];
   var isLine = !!opts.valueFn;
   var draw = function () {
-    holder.innerHTML = "";
     var w = holder.clientWidth, h = 300;
+    if (w <= 0) { if (!holder.dataset.retrying) { holder.dataset.retrying = "1"; requestAnimationFrame(draw); } return; }
+    holder.dataset.retrying = "";
+    holder.innerHTML = "";
     var padL = 56, padR = 8, padT = 8, padB = 24;
     var plotL = padL, plotR = w - padR, plotT = padT, plotB = h - padB;
     var data = opts.data || [];
