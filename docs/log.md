@@ -61,3 +61,6 @@ SF Pro Display and SF Pro Text families available. font stack updated.
 
 ## v4.7 cause (before)
 drawStacked/drawLine set svg width to `Math.max(320, holder.clientWidth || 320)`. At draw time holder.clientWidth is 0, so the SVG is 320px wide; the plot is 320-64=256px. But the crosshair in attachChartHover uses `svg.getBoundingClientRect().width` (the real container width ~800). Two coordinate systems: data at 256px, crosshair at real width. File: apps/trim-gui/ui/index.html, drawStacked line ~1289, drawLine line ~1308.
+
+## v4.7 cause (stack charts missing)
+TrimChart draws into one SVG with `var w = holder.clientWidth`. When the holder is not laid out yet (clientWidth 0), it drew nothing and the ResizeObserver on the holder never fires (0 width), so Memory by app and CPU by app (stacked) were missing. Fix: if w <= 0, set holder.dataset.retrying and requestAnimationFrame(draw) until measured. File: apps/trim-gui/ui/index.html, TrimChart draw().
