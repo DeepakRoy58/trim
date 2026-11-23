@@ -70,3 +70,17 @@ WebKitNetworkProcess is the largest single consumer (192 MB). The window and dae
 
 ## Current (window open on Overview)
 Total Trim memory: **0.45 GiB** (WebKitWebProcess 1625 + WebKitNetworkProcess 11 + trim-gui 110 + trimd 27). WebKit page renderer is the dominant cost.
+
+## Egui spike (v4.2 Part 2, approved 2026-11-23)
+- spike PSS: 34 MiB (trim-ui-spike, 0 min)
+- under the 80 MiB threshold
+- spike is minimal (Overview bar + app list, no graphs yet)
+
+## Migration plan (approved)
+Replace trim-gui WebKit window with the egui spike. Deliverables:
+1. trim-gui runs the spike instead of the WebKit HTML window.
+2. Spike gets the full Overview: sidebar (Overview, Profiles, Crash reports, Setup, Alerts, History), memory bar with palette, app list with actions (limit/freeze/more), activity feed, history charts.
+3. One history chart (memory in use, 120s) with the crosshair rules.
+4. Socket protocol: listen on trimd socket, subscribe to live samples.
+5. Theme tokens, font, sentence case from v3.
+6. Measure and report (docs/benchmarks.md, memory.md table).
