@@ -55,3 +55,15 @@ Charts and animations still render (verified visually earlier). Both DMABUF and 
 | **Total Trim** | **351 MB** |
 
 Window-open target: 150 MiB. Not met. The WebKit window (trim-gui 128 + WebKit 193 = 321 MB) is the main cost, above the 150 target. trimd is 29 MB (over the 20 MiB target). The gap from the earlier 232 is because the window is now open on Overview with charts drawn and the WebKit process grew.
+
+## Breakdown (2026-11-23, window open)
+
+| process | PSS | role |
+|---|---|---|
+| WebKitNetworkProcess | 192 MB | WebKit network/storage process (main) |
+| trim-gui (window) | 127 MB | the Trim window |
+| trimd | 39 MB | the daemon |
+| WebKitWebProcess | 34 MB | the page renderer |
+| **Total** | **393 MB** | |
+
+WebKitNetworkProcess is the largest single consumer (192 MB). The window and daemon are the other costs.
