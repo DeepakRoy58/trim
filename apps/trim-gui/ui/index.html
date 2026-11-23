@@ -1312,6 +1312,22 @@ function TrimChart(holder, opts) {
       tip.classList.add("show");
     };
     holder.onmouseleave = function () { lineEl.setAttribute("visibility", "hidden"); hideTip(); };
+    // legend row below the chart, real DOM text
+    var legend = el("div", "legend");
+    legend.style.marginTop = "8px";
+    var visibleNames = [];
+    if (isLine) visibleNames.push({ id: opts.color, name: opts.ariaLabel, color: opts.color, v: data.length ? opts.valueFn(data[data.length - 1]) : 0 });
+    else names.forEach(function (n) { visibleNames.push({ id: n.id, name: n.name, color: n.color, v: data.length ? (data[data.length - 1].values[n.id] || 0) : 0 }); });
+    visibleNames.slice(0, 8).forEach(function (n) {
+      var item = el("span"); item.style.display = "inline-flex"; item.style.alignItems = "center"; item.style.gap = "6px"; item.style.cursor = "pointer";
+      var sw = el("i"); sw.style.width = "10px"; sw.style.height = "10px"; sw.style.borderRadius = "2px"; sw.style.background = n.color; sw.style.flexShrink = "0";
+      item.appendChild(sw);
+      var nm = el("span", null, n.name + " " + opts.fmt(n.v)); nm.style.color = "var(--text)"; nm.style.fontSize = "13px"; nm.style.whiteSpace = "nowrap";
+      item.appendChild(nm);
+      item.title = n.name + " " + opts.fmt(n.v);
+      legend.appendChild(item);
+    });
+    holder.parentNode.appendChild(legend);
   };
   draw();
   if (window.ResizeObserver) new ResizeObserver(function () { requestAnimationFrame(draw); }).observe(holder);
