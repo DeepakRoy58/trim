@@ -272,15 +272,16 @@ function refresh() {
 }
 
 function route() {
+  if (state.fromGo) { state.fromGo = false; }
   var h = (location.hash || "#overview").replace("#", "");
   if (["overview", "profiles", "crash", "setup", "alerts", "history"].indexOf(h) < 0) h = "overview";
-  state.page = h;
+  if (!state.fromGo) state.page = h;
   var titles = { overview: "Overview", profiles: "Profiles", crash: "Crash reports", setup: "Setup", alerts: "Alerts", history: "History" };
-  document.getElementById("page-title").textContent = titles[h];
-  document.querySelectorAll(".nav").forEach(function (n) { n.classList.toggle("active", n.getAttribute("data-route") === h); });
+  document.getElementById("page-title").textContent = titles[state.page];
+  document.querySelectorAll(".nav").forEach(function (n) { n.classList.toggle("active", n.getAttribute("data-route") === state.page); });
   render();
 }
-function go(page) { state.page = page; render(); }
+function go(page) { state.page = page; state.fromGo = true; location.hash = page; render(); }
 
 document.querySelectorAll(".nav").forEach(function (b) { b.addEventListener("click", function () { go(b.getAttribute("data-route")); }); });
 document.getElementById("search-btn").addEventListener("click", openCmd);
@@ -339,6 +340,7 @@ function updateHeader() {
 
 function render() {
   var c = document.getElementById("content");
+  { var titles = { overview: "Overview", profiles: "Profiles", crash: "Crash reports", setup: "Setup", alerts: "Alerts", history: "History" }; document.getElementById("page-title").textContent = titles[state.page]; }
   if (state.firstRun) { c.innerHTML = ""; renderFirstRun(c); updateHeader(); return; }
   if (dom.page !== state.page) {
     c.innerHTML = "";
