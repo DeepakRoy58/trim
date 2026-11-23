@@ -1077,7 +1077,7 @@ function chartFrame(container, title, value) {
 
 function drawChart(holder, build) {
   holder.innerHTML = "";
-  var w = Math.max(240, holder.clientWidth || 300);
+  var w = Math.max(320, holder.clientWidth || 320);
   var h = 300;
   var svg = svgEl("svg", { width: w, height: h, viewBox: "0 0 " + w + " " + h, class: "chart" });
   build(svg, w, h);
@@ -1110,7 +1110,7 @@ function spanLabel(spanMs) {
 }
 
 function drawStacked(holder, opts) {
-  var w = Math.max(240, holder.clientWidth || 300), h = 300;
+  var w = Math.max(320, holder.clientWidth || 320), h = 300;
   var padL = 56, padR = 8, padB = 20, padT = 10;
   var data = opts.data;
   if (data.length < 2) { holder.innerHTML = '<div class="chart-empty">Collecting data</div>'; return; }
@@ -1144,7 +1144,7 @@ function drawStacked(holder, opts) {
 }
 
 function drawLine(holder, pts, valueFn, color, yMax, fmtFn) {
-  var w = Math.max(240, holder.clientWidth || 300), h = 300;
+  var w = Math.max(320, holder.clientWidth || 320), h = 300;
   var padL = 56, padR = 8, padB = 20, padT = 10;
   if (pts.length < 2) { holder.innerHTML = '<div class="chart-empty">Collecting data</div>'; return; }
   var t0 = pts[0].t, t1 = pts[pts.length - 1].t, span = Math.max(1, t1 - t0);
@@ -1246,9 +1246,7 @@ function renderCharts(s, v) {
   mCard.card.insertBefore(mg, mCard.holder);
   grid.appendChild(mCard.card);
   if (!state.showGrowth) {
-    var peak = 0;
-    win.pts.forEach(function (p) { peak = Math.max(peak, p.used); });
-    var yMax = niceMax(peak * 1.1);
+    var yMax = (state.sample && state.sample.mem && state.sample.mem.total_kb) ? state.sample.mem.total_kb : niceMax((win.pts[0] && win.pts[0].used) * 1.1);
     var names = [{ id: "system", name: "System", color: SYSTEM_COLOR }];
     var sortedShown = v.shown.slice().sort(function (a, b) { return a.group_id < b.group_id ? -1 : 1; });
     sortedShown.forEach(function (g) { names.push({ id: g.group_id, name: g.name, color: colorFor(g) }); });
@@ -1288,7 +1286,7 @@ function renderCharts(s, v) {
       var pad = Math.max(1, (hi - lo) * 0.1);
       if (lo > 0) lo = 0; else lo -= pad;
       hi += pad;
-      var w = Math.max(240, mCard.holder.clientWidth || 300), h = 300, padL = 56, padR = 8, padB = 20, padT = 10;
+      var w = Math.max(320, mCard.holder.clientWidth || 320), h = 300, padL = 56, padR = 8, padB = 20, padT = 10;
       var t0 = win.pts[0].t, t1 = win.pts[win.pts.length - 1].t, span = Math.max(1, t1 - t0);
       var svg = svgEl("svg", { width: w, height: h, viewBox: "0 0 " + w + " " + h, class: "chart" });
       series.forEach(function (sr) {
@@ -1336,7 +1334,7 @@ function renderCharts(s, v) {
   var pPeak = 0;
   win.pts.forEach(function (p) { pPeak = Math.max(pPeak, p.pressure); });
   var pMax = Math.max(25, niceMax(pPeak * 1.2));
-  var w = Math.max(240, pCard.holder.clientWidth || 300), h = 300, padL = 56, padR = 8, padB = 20, padT = 10;
+  var w = Math.max(320, pCard.holder.clientWidth || 320), h = 300, padL = 56, padR = 8, padB = 20, padT = 10;
   var svg = svgEl("svg", { width: w, height: h, viewBox: "0 0 " + w + " " + h, class: "chart" });
   [{ from: 0, to: 10, color: "#4cb782" }, { from: 10, to: 25, color: "#f2c94c" }, { from: 25, to: pMax, color: "#e5645a" }].forEach(function (b) {
     var y1 = padT + (1 - b.from / pMax) * (h - padT - padB);
@@ -1362,7 +1360,7 @@ function renderCharts(s, v) {
   if (allTemps.length) {
     var lo = Math.min.apply(null, allTemps) - 3, hi = Math.max.apply(null, allTemps) + 3;
     lo = Math.floor(lo / 5) * 5; hi = Math.ceil(hi / 5) * 5;
-    var w = Math.max(240, tCard.holder.clientWidth || 300), h = 300, padL = 56, padR = 8, padB = 20, padT = 10;
+    var w = Math.max(320, tCard.holder.clientWidth || 320), h = 300, padL = 56, padR = 8, padB = 20, padT = 10;
     var svg = svgEl("svg", { width: w, height: h, viewBox: "0 0 " + w + " " + h, class: "chart" });
     function plot(vals, color) {
       var parts = [];
@@ -1471,7 +1469,12 @@ function renderAlerts(c) {
 function renderHistory(c) {
   if (!state.sample || state.history.length < 10) { c.appendChild(el("div", "chart-empty", "Collecting data")); return; }
   var v = visibleGroups(state.sample);
-  c.appendChild(renderCharts(state.sample, v));
+  var grid = renderCharts(state.sample, v);
+  c.appendChild(grid);
+  if (window.ResizeObserver) {
+    var ro = new ResizeObserver(function () { setTimeout(function () { renderHistory(c); }, 0); });
+    ro.observe(grid);
+  }
 }
 function renderSetup(c) {
   var setup = state.setup;
@@ -1531,9 +1534,13 @@ function loadHistory() {
       state.history = arr.map(function (j) {
         var s = typeof j === "string" ? JSON.parse(j) : j;
         if (!s) return null;
+        var appSum = 0;
+        (s.app_groups || []).forEach(function (g) { appSum += g.pss_kb || 0; });
+        var used = (s.mem && s.mem.total_kb || 0) - (s.mem && s.mem.available_kb || 0);
         return {
           t: s.ts_ms,
-          used: (s.mem && s.mem.total_kb || 0) - (s.mem && s.mem.available_kb || 0),
+          used: used,
+          systemKb: Math.max(0, used - appSum),
           cpuTotal: (s.cpu && s.cpu.usage_percent) || 0,
           temp: (s.cpu && s.cpu.temp_c) || null,
           pressure: (s.pressure && s.pressure.some_avg10) || 0,
