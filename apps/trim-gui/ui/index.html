@@ -1555,13 +1555,13 @@ function renderAlerts(c) {
   c.appendChild(el("div", null, "Trim has not asked you anything yet."));
 }
 function renderHistory(c) {
+  c.innerHTML = "";
   if (!state.sample || state.history.length < 10) { c.appendChild(el("div", "chart-empty", "Collecting data")); return; }
   var v = visibleGroups(state.sample);
-  var grid = renderCharts(state.sample, v);
-  c.appendChild(grid);
+  c.appendChild(renderCharts(state.sample, v));
   if (window.ResizeObserver) {
     var ro = new ResizeObserver(function () { setTimeout(function () { renderHistory(c); }, 0); });
-    ro.observe(grid);
+    ro.observe(c);
   }
 }
 function renderSetup(c) {
