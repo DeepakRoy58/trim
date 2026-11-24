@@ -1,0 +1,17 @@
+# Maintainer: see README
+pkgname=trim-bin
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="Low-memory Linux laptop manager (daemon and tools)"
+arch=('x86_64')
+url="https://github.com/DeepakRoy58/trim"
+depends=('bash' 'util-linux' 'systemd' 'inotify-tools' 'hyprctl')
+source=("trim-v0.1.0.tar.zst::https://github.com/DeepakRoy58/trim/releases/download/v0.1.0/trim-v0.1.0.tar.zst")
+sha256sums=('SKIP')
+
+package() {
+  install -Dm755 "$srcdir/v0.1.0/trim" "$pkgdir/usr/bin/trim"
+  install -Dm755 "$srcdir/v0.1.0/trimd" "$pkgdir/usr/bin/trimd"
+  install -Dm755 "$srcdir/v0.1.0/trim-apply" "$pkgdir/usr/lib/trim/trim-apply"
+  install -Dm644 "$srcdir/../packaging/dev.trim.apply.policy" "$pkgdir/usr/share/polkit-1/actions/dev.trim.apply.policy"
+}
