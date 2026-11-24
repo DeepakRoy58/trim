@@ -53,6 +53,8 @@ pub fn save(state: &ActionState) {
 }
 
 fn user_service() -> Option<PathBuf> {
+    let uid = std::process::Command::new("id").arg("-u").output().ok()
+        .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string()).unwrap_or_default();
     let root = Path::new("/sys/fs/cgroup/user.slice");
     let entries = fs::read_dir(root).ok()?;
     for e in entries.flatten() {
@@ -63,7 +65,9 @@ fn user_service() -> Option<PathBuf> {
         let inner = fs::read_dir(e.path()).ok()?;
         for e2 in inner.flatten() {
             let n2 = e2.file_name().to_string_lossy().to_string();
-            if n2.starts_with("user-") && n2.ends_with(".service") {
+            if n2.ends_with(".service")
+                && (n2.starts_with("user-") || (uid != "" && n2 == format!("user@{uid}.service")))
+            {
                 return Some(e2.path());
             }
         }
