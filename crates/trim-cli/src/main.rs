@@ -14,6 +14,23 @@ fn fetch(cmd: &str) -> Option<serde_json::Value> {
 
 fn gib(kb: u64) -> String { format!("{:.2}", kb as f64 / 1_048_576.0) }
 
+fn fmt_size(bytes: u64) -> String {
+    const GIB: u64 = 1024 * 1024 * 1024;
+    const MIB: u64 = 1024 * 1024;
+    if bytes >= GIB && bytes % GIB == 0 { format!("{}GiB", bytes / GIB) }
+    else if bytes >= MIB { format!("{}MiB", bytes / MIB) }
+    else { format!("{}KiB", bytes / 1024) }
+}
+
+fn fmt_after(d: Option<trim_policy::rules::Duration>) -> String {
+    match d {
+        None => String::new(),
+        Some(d) if d.seconds % 3600 == 0 => format!(" after {}h idle", d.seconds / 3600),
+        Some(d) if d.seconds % 60 == 0 => format!(" after {}m idle", d.seconds / 60),
+        Some(d) => format!(" after {}s idle", d.seconds),
+    }
+}
+
 fn main() -> Result<()> {
     let args: Vec<String> = std::env::args().collect();
     let cmd = args.get(1).map(|s| s.as_str()).unwrap_or("status");
@@ -27,6 +44,35 @@ fn main() -> Result<()> {
             println!("classification: {:?}", trim_core::blackbox::classify());
             let pts = trim_core::blackbox::last(10);
             if let Some(l) = pts.last() { println!("last: {}MiB temp={:.1}", l.used_mb, l.temp_c); }
+        }
+        "rules" => {
+            match trim_policy::rules::load() {
+                Ok(rules) if rules.is_empty() => {
+                    println!("no rules");
+                    if let Some(p) = trim_policy::rules::config_path() {
+                        println!("add them in {}", p.display());
+                    }
+                }
+                Ok(rules) => {
+                    for r in &rules {
+                        println!("when focus = \"{}\"", r.focus);
+                        for a in &r.actions {
+                            match a {
+                                trim_policy::rules::Action::Limit { app, bytes } => {
+                                    println!("  limit \"{}\" to {}", app, fmt_size(*bytes));
+                                }
+                                trim_policy::rules::Action::Freeze { app, after } => {
+                                    println!("  freeze \"{}\"{}", app, fmt_after(*after));
+                                }
+                            }
+                        }
+                    }
+                }
+                Err(e) => {
+                    eprintln!("rules error: {e}");
+                    std::process::exit(1);
+                }
+            }
         }
         "status" => {
             if let Some(s) = fetch("sample") {
