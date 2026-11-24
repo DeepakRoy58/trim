@@ -51,6 +51,34 @@ async fn main() -> Result<()> {
             stall_s: trim_core::psi::stall_seconds(),
             oom: false,
         });
+        apply_rules(&s);
+    }
+}
+
+/// read the rules file and act on it. every action is journaled.
+fn apply_rules(sample: &trim_core::model::Sample) {
+    let rules = match trim_policy::rules::load() {
+        Ok(rules) => rules,
+        Err(e) => {
+            tracing::warn!("rules file has an error: {e}");
+            return;
+        }
+    };
+    if rules.is_empty() {
+        // no rules left, but earlier rule actions still need to be released.
+        for sentence in trim_control::rules_apply::release_stale(&rules, sample) {
+            tracing::info!("{sentence}");
+        }
+        return;
+    }
+    for group in &sample.app_groups {
+        trim_control::idle::note(&group.name, group.focused);
+    }
+    for sentence in trim_control::rules_apply::release_stale(&rules, sample) {
+        tracing::info!("{sentence}");
+    }
+    for sentence in trim_control::rules_apply::apply(&rules, sample) {
+        tracing::info!("{sentence}");
     }
 }
 
