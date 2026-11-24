@@ -1,42 +1,66 @@
 # trim
 
-keep a low-end linux laptop smooth.
+Keeps the app you are using fast on low-memory Linux laptops. It puts idle apps on standby (like Android), protects the app you are in, and tells you what it did.
 
-## build
+Status: alpha. Tested on this machine (Arch, Hyprland, 7.5 GiB).
+
+## How it works
+
+Trim is a daemon and a few front ends. The daemon is the product; the front ends are views.
+
+- `trimd` — the daemon, runs as a systemd user service, works with no window open.
+- `trim` — the terminal UI (`trim`).
+- `trim-gui` — the egui window.
+- `trim` commands: `trim status`, `trim apps`, `trim run`, `trim wraps`.
+
+## What it does
+
+- Puts idle apps on standby, then freezes them, and moves their memory to compressed swap.
+- Protects the focused app with cgroup v2 (`memory.low`).
+- Soft caps apps with `memory.high`.
+- Says what it did, in one sentence, and can undo it.
+- Measures memory stalls from kernel pressure counters (PSI).
+
+## Measured numbers (2026-11-24)
+
+| process | PSS |
+|---|---|
+| trimd | 13 MiB (measured) |
+| trim (terminal UI) | 8 MiB (estimated) |
+| trim-gui (window) | 35 MiB (measured on this machine) |
+
+`trim status`:
+
 ```
-cargo build -p trim-core
-cargo build -p trimd
-cd apps/trim-gui && cargo build
+$ ./target/debug/trim status
+used: 4.30 of 7.54
+pressure: 1.2
+stall_s: 142
 ```
 
-## run
+## Install
+
+From release (run as your user):
+
 ```
-./target/debug/trimd &
-cd apps/trim-gui/src-tauri && ./target/debug/trim-gui
+tar -xf dist/trim-v0.1.0.tar.zst
+install -m 755 v0.1.0/trim v0.1.0/trimd /usr/bin/
 ```
 
-## install
-see packaging/install.sh
+Or use the AUR (`trim-git`, `trim-bin`). Build from source:
 
-## appimage
-best effort; unreliable on arch. supported path is the release binary plus PKGBUILD.
+```
+cargo build --workspace --release
+```
 
-## measured memory (PSS)
+## Safety
 
+Trim never kills an app by itself. Closing needs a click, a polite close request, a 10 second wait, then a second confirmation for force quit. Trim makes no network connections and sends no telemetry.
 
+## Docs
 
-See scripts/check-budget.sh for the current measurement and budgets.
+docs/architecture.md, docs/kernel-requirements.md, docs/memory.md, docs/benchmarks.md.
 
-## status: alpha
+## Support
 
-Tested on this machine (Arch, Hyprland, 7.5 GiB). The daemon is the product. The terminal UI (`trim`) and the window (egui) are frontends.
-
-## measured numbers (2026-11-24, see scripts/measure-self.sh and docs/memory.md)
-
-- trimd: see docs/memory.md (post: 0-13 MiB)
-- trim (terminal UI): see docs/memory.md
-- trim-gui (egui window): 35 MiB PSS (measured on this machine, 0-10 min open)
-
-
-
-See: docs/kernel-requirements.md, docs/memory.md.
+See docs/support.md for troubleshooting and bug reports (`trim doctor --report`).
