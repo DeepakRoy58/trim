@@ -5,6 +5,7 @@ use std::io::Write;
 use std::path::PathBuf;
 
 const MAX: usize = 3600; // 1/s for 1 hour
+const MAX_FILE_BYTES: u64 = 4 * 1024 * 1024;
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct Sample {
@@ -25,17 +26,23 @@ pub fn path() -> Option<PathBuf> {
 pub fn push(s: Sample) {
     let Some(p) = path() else { return };
     if let Some(parent) = p.parent() { let _ = fs::create_dir_all(parent); }
-    // append to jsonl ring, fsync, keep file under MAX
-    use std::io::Seek;
     let mut f = match OpenOptions::new().create(true).append(true).open(&p) { Ok(f) => f, Err(_) => return };
-    if let Ok(m) = f.metadata() {
-        if m.len() > 1024 * 1024 * 1024 {
-            // simple: truncate by rewriting recent entries is out of scope for v1, cap lines
-            let _ = f.seek(std::io::SeekFrom::Start(0));
-        }
-    }
     let _ = writeln!(f, "{}", serde_json::to_string(&s).unwrap_or_default());
-    let _ = f.sync_all();
+    let _ = f.sync_data();
+    if f.metadata().map(|m| m.len() > MAX_FILE_BYTES).unwrap_or(false) {
+        trim_file(&p);
+    }
+}
+
+// keep the file small by dropping the oldest lines.
+fn trim_file(path: &PathBuf) {
+    let Ok(text) = fs::read_to_string(path) else { return };
+    let lines: Vec<&str> = text.lines().collect();
+    if lines.len() <= MAX {
+        return;
+    }
+    let keep = &lines[lines.len() - MAX..];
+    let _ = fs::write(path, keep.join("\n") + "\n");
 }
 
 pub fn last(n: usize) -> Vec<Sample> {
@@ -46,27 +53,31 @@ pub fn last(n: usize) -> Vec<Sample> {
     v.into_iter().rev().take(n).collect::<Vec<_>>().into_iter().rev().collect()
 }
 
-/// time-to-OOM: fit a least-squares trend line on used_mb over the last samples and estimate when used reaches total.
+/// time to run out of memory, in seconds, from the real sample timestamps.
+/// returns None when memory is not growing or the history is too short.
 pub fn time_to_oom(total_mb: u64) -> Option<u64> {
     let pts = last(20);
     if pts.len() < 2 { return None; }
-    let n = pts.len() as f64;
-    let x: Vec<f64> = pts.iter().enumerate().map(|(i, _)| i as f64).collect();
+    let t0 = pts[0].ts;
+    let x: Vec<f64> = pts
+        .iter()
+        .map(|p| (p.ts - t0) as f64 / 1000.0)
+        .collect();
     let y: Vec<f64> = pts.iter().map(|p| p.used_mb as f64).collect();
+    let n = pts.len() as f64;
     let mean_x = x.iter().sum::<f64>() / n;
     let mean_y = y.iter().sum::<f64>() / n;
-    let mut slope = 0.0;
-    let mut denom = 0.0;
+    let mut num = 0.0;
+    let mut den = 0.0;
     for i in 0..x.len() {
-        slope += (x[i] - mean_x) * (y[i] - mean_y);
-        denom += (x[i] - mean_x) * (x[i] - mean_x);
+        num += (x[i] - mean_x) * (y[i] - mean_y);
+        den += (x[i] - mean_x) * (x[i] - mean_x);
     }
-    if denom == 0.0 { return None; }
-    slope /= denom;
-    let intercept = mean_y - slope * mean_x;
-    let cur = pts.last().unwrap().used_mb as f64;
-    if slope <= 0.0 { return None; } // not growing, no OOM soon
-    let secs = ((total_mb as f64 - cur) / slope) * 60.0; // samples are 60s apart
+    if den == 0.0 { return None; }
+    let slope = num / den; // MiB per second
+    if slope <= 0.0 { return None; }
+    let cur = pts[pts.len() - 1].used_mb as f64;
+    let secs = (total_mb as f64 - cur) / slope;
     if secs > 0.0 && secs < 3600.0 { Some(secs.ceil() as u64) } else { None }
 }
 
