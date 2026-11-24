@@ -3,6 +3,7 @@ resolver = "2"
 members = [
     "crates/trim-core",
     "crates/trimd",
+    "crates/trim-proto",
 ]
 
 [workspace.package]
