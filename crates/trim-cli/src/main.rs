@@ -74,6 +74,30 @@ fn main() -> Result<()> {
                 }
             }
         }
+        "undo" => {
+            match trim_control::undo_last() {
+                Ok(Some(sentence)) => println!("{sentence}"),
+                Ok(None) => println!("nothing to undo"),
+                Err(e) => {
+                    eprintln!("cannot undo: {e}");
+                    std::process::exit(1);
+                }
+            }
+        }
+        "release" => {
+            match trim_control::release_all() {
+                Ok(()) => println!("Released every limit and freeze Trim applied."),
+                Err(e) => {
+                    eprintln!("cannot release: {e}");
+                    std::process::exit(1);
+                }
+            }
+        }
+        "journal" => {
+            for entry in trim_core::journal::last(args.get(2).and_then(|n| n.parse().ok()).unwrap_or(20)) {
+                println!("{} {} {}", entry.ts, entry.kind, entry.sentence);
+            }
+        }
         "status" => {
             if let Some(s) = fetch("sample") {
                 let used = s["mem"]["total_kb"].as_u64().unwrap_or(0) - s["mem"]["available_kb"].as_u64().unwrap_or(0);
