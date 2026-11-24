@@ -172,6 +172,7 @@ pub fn sample() -> Sample {
     let mut app_groups: Vec<crate::model::AppGroup> = groups.iter().map(|g| crate::model::AppGroup {
         name: g.name.clone(),
         group_id: g.group_id.clone(),
+        pids: g.pids.clone(),
         pss_kb: g.pss_kb,
         approx: g.approx,
         focused: g.focused,
