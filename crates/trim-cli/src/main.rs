@@ -31,7 +31,15 @@ fn fmt_after(d: Option<trim_policy::rules::Duration>) -> String {
     }
 }
 
+// rust ignores SIGPIPE, so piping to head would panic. restore the default.
+fn restore_sigpipe() {
+    unsafe {
+        libc::signal(libc::SIGPIPE, libc::SIG_DFL);
+    }
+}
+
 fn main() -> Result<()> {
+    restore_sigpipe();
     let args: Vec<String> = std::env::args().collect();
     let cmd = args.get(1).map(|s| s.as_str()).unwrap_or("status");
     match cmd {
