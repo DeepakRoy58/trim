@@ -203,12 +203,49 @@ impl Parser {
     }
 }
 
-/// parse one rule from source text.
+/// parse one rule from source text. rejects trailing input.
 pub fn parse(src: &str) -> Result<Rule, ParseError> {
     let mut p = Parser { toks: lex(src)?, i: 0 };
     if p.toks.is_empty() {
         return err("empty rule", 0);
     }
+    let rule = parse_rule(&mut p)?;
+    if let Some((pos, t)) = p.peek() {
+        return err(&format!("unexpected trailing input after rule: {t:?}"), *pos);
+    }
+    Ok(rule)
+}
+
+/// parse every rule in a file body. blank input yields no rules.
+pub fn parse_many(src: &str) -> Result<Vec<Rule>, ParseError> {
+    let mut p = Parser { toks: lex(src)?, i: 0 };
+    let mut rules = Vec::new();
+    while p.peek().is_some() {
+        rules.push(parse_rule(&mut p)?);
+    }
+    Ok(rules)
+}
+
+/// default config path for rules: $XDG_CONFIG_HOME/trim/rules.conf.
+pub fn config_path() -> Option<std::path::PathBuf> {
+    let base = std::env::var("XDG_CONFIG_HOME")
+        .ok()
+        .map(std::path::PathBuf::from)
+        .or_else(|| std::env::var("HOME").ok().map(|h| std::path::PathBuf::from(h).join(".config")))?;
+    Some(base.join("trim").join("rules.conf"))
+}
+
+/// load rules from the default config path. missing file is not an error.
+pub fn load() -> Result<Vec<Rule>, ParseError> {
+    let Some(path) = config_path() else { return Ok(Vec::new()) };
+    match std::fs::read_to_string(&path) {
+        Ok(src) => parse_many(&src),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Vec::new()),
+        Err(e) => err(&format!("cannot read {}: {e}", path.display()), 0),
+    }
+}
+
+fn parse_rule(p: &mut Parser) -> Result<Rule, ParseError> {
     p.expect_word("when")?;
     p.expect_word("focus")?;
     p.expect_token(Tok::Eq)?;
@@ -252,9 +289,6 @@ pub fn parse(src: &str) -> Result<Rule, ParseError> {
         }
     }
 
-    if let Some((pos, t)) = p.peek() {
-        return err(&format!("unexpected trailing input after rule: {t:?}"), *pos);
-    }
     if actions.is_empty() {
         return err("rule has no actions", 0);
     }
@@ -338,5 +372,31 @@ mod tests {
     fn rejects_empty_rule() {
         let e = parse(r#"when focus = "a" { }"#).unwrap_err();
         assert!(e.msg.contains("no actions"), "got: {}", e.msg);
+    }
+
+    #[test]
+    fn parse_rejects_trailing_rule() {
+        let e = parse(r#"when focus = "a" { freeze "b" } when focus = "c" { freeze "d" }"#).unwrap_err();
+        assert!(e.msg.contains("trailing"), "got: {}", e.msg);
+    }
+
+    #[test]
+    fn parse_many_reads_every_rule() {
+        let src = r#"
+            when focus = "idea" { limit "browser" to 2GiB }
+            when focus = "code" { freeze "docker" after 10m idle }
+        "#;
+        let rules = parse_many(src).unwrap();
+        assert_eq!(rules.len(), 2);
+        assert_eq!(rules[1].focus, "code");
+        assert_eq!(
+            rules[1].actions,
+            vec![Action::Freeze { app: "docker".into(), after: Some(Duration { seconds: 600 }) }]
+        );
+    }
+
+    #[test]
+    fn parse_many_accepts_empty() {
+        assert!(parse_many("  # just a comment\n").unwrap().is_empty());
     }
 }
