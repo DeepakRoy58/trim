@@ -27,6 +27,15 @@ async fn main() -> Result<()> {
         }
         let s = trim_core::sampler::sample();
         PREV.lock().unwrap().replace(s.pressure.some_avg10);
+        trim_core::blackbox::push(trim_core::blackbox::Sample {
+            ts: s.ts_ms,
+            used_mb: s.mem.total_kb / 1024 - s.mem.available_kb / 1024,
+            pressure_high: s.pressure.some_avg10 > 10.0,
+            temp_c: s.cpu.temp_c.unwrap_or(0.0),
+            top_names: s.app_groups.iter().take(5).map(|g| g.name.clone()).collect(),
+            stall_s: 0,
+            oom: false,
+        });
     }
 }
 
