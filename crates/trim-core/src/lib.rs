@@ -16,3 +16,4 @@ pub mod process;
 pub mod psi;
 pub mod doctor;
 pub mod hooks;
+pub mod events;
