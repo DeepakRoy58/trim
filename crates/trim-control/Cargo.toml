@@ -1,0 +1,9 @@
+[package]
+name = "trim-control"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+trim-proto = { path = "../trim-proto" }
+trim-core = { path = "../trim-core" }
+serde_json = "1"
