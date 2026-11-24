@@ -61,6 +61,13 @@ fn main() -> Result<()> {
             let _ = std::fs::remove_file(&dst);
             println!("unwrapped");
         }
+        "stalls" => {
+            if let Some(s) = fetch("sample") {
+                let v = s["stall_s"].as_u64().unwrap_or(0);
+                let p = s["pressure"]["some_avg10"].as_f64().unwrap_or(0.0);
+                println!("stalls last hour: {}s (pressure some {:.1}%)", v, p);
+            } else { println!("trimd not running"); }
+        }
         "run" => {
             let s = fetch("sample").unwrap_or_default();
             let used = s["mem"]["total_kb"].as_u64().unwrap_or(0) - s["mem"]["available_kb"].as_u64().unwrap_or(0);
