@@ -37,6 +37,30 @@ fn main() -> Result<()> {
                 }
             } else { println!("trimd not running"); }
         }
+        "wrap" => {
+            let desktop = args.get(2).map(|s| s.as_str()).unwrap_or("");
+            if desktop.is_empty() { println!("usage: trim wrap {desktop}"); return Ok(()); }
+            let src = std::fs::read_to_string(desktop).map_err(|e| anyhow::anyhow!(e.to_string()))?;
+            let name = std::path::Path::new(desktop).file_name().unwrap().to_string_lossy().to_string();
+            let dst = format!("/home/deepakroy/.local/share/applications/trim-{name}");
+            if let Some(pos) = src.find("Exec=") {
+                let after = src[pos+5..].to_string();
+                let e = after.find("\n").unwrap_or(after.len());
+                let orig = after[..e].trim().to_string();
+                let new = format!("Exec=trim run -- {}", orig);
+                let _ = std::fs::create_dir_all("/home/deepakroy/.local/share/applications");
+                let _ = std::fs::write(&dst, src.replace(&format!("Exec={orig}"), &new));
+                println!("wrapped to {}", dst);
+            } else {
+                println!("no Exec line found");
+            }
+        }
+        "unwrap" => {
+            let name = args.get(2).map(|s| s.as_str()).unwrap_or("");
+            let dst = format!("/home/deepakroy/.local/share/applications/trim-{name}");
+            let _ = std::fs::remove_file(&dst);
+            println!("unwrapped");
+        }
         "run" => {
             let s = fetch("sample").unwrap_or_default();
             let used = s["mem"]["total_kb"].as_u64().unwrap_or(0) - s["mem"]["available_kb"].as_u64().unwrap_or(0);
