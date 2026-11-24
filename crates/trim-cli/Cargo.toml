@@ -6,6 +6,7 @@ edition = "2021"
 [dependencies]
 trim-proto = { path = "../trim-proto" }
 trim-core = { path = "../trim-core" }
+trim-policy = { path = "../trim-policy" }
 anyhow = "1"
 serde_json = "1"
 
