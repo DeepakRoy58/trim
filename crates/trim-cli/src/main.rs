@@ -1,0 +1,52 @@
+// trim cli: status, apps, run, stalls.
+use anyhow::Result;
+use std::io::{Read, Write};
+use std::os::unix::net::UnixStream;
+
+fn fetch(cmd: &str) -> Option<serde_json::Value> {
+    let runtime = std::env::var("XDG_RUNTIME_DIR").unwrap_or_else(|_| "/tmp".into());
+    let mut s = UnixStream::connect(format!("{runtime}/trim.sock")).ok()?;
+    s.write_all(format!("{{\"cmd\":\"{cmd}\"}}\n").as_bytes()).ok()?;
+    let mut buf = String::new();
+    s.read_to_string(&mut buf).ok()?;
+    serde_json::from_str(buf.trim()).ok()
+}
+
+fn gib(kb: u64) -> String { format!("{:.2}", kb as f64 / 1_048_576.0) }
+
+fn main() -> Result<()> {
+    let args: Vec<String> = std::env::args().collect();
+    let cmd = args.get(1).map(|s| s.as_str()).unwrap_or("status");
+    match cmd {
+        "status" => {
+            if let Some(s) = fetch("sample") {
+                let used = s["mem"]["total_kb"].as_u64().unwrap_or(0) - s["mem"]["available_kb"].as_u64().unwrap_or(0);
+                let total = s["mem"]["total_kb"].as_u64().unwrap_or(0);
+                println!("used: {} of {}", gib(used), gib(total));
+                let pressure = s["pressure"]["some_avg10"].as_f64().unwrap_or(0.0);
+                println!("pressure: {:.1}", pressure);
+                println!("stall_s: {}", s["stall_s"].as_u64().unwrap_or(0));
+            } else {
+                println!("trimd not running");
+            }
+        }
+        "apps" => {
+            if let Some(s) = fetch("sample") {
+                for g in s["app_groups"].as_array().unwrap_or(&vec![]).iter() {
+                    println!("{}: {} {}", g["name"].as_str().unwrap_or(""), gib(g["pss_kb"].as_u64().unwrap_or(0)), if g["focused"].as_bool().unwrap_or(false) { "(focused)" } else { "" });
+                }
+            } else { println!("trimd not running"); }
+        }
+        "run" => {
+            let s = fetch("sample").unwrap_or_default();
+            let used = s["mem"]["total_kb"].as_u64().unwrap_or(0) - s["mem"]["available_kb"].as_u64().unwrap_or(0);
+            let mut cmd_args: Vec<String> = args.iter().skip(2).cloned().collect();
+            if let Some(i) = cmd_args.iter().position(|x| x == "--") { cmd_args = cmd_args[i+1..].to_vec(); }
+            if cmd_args.is_empty() { println!("usage: trim run -- cmd"); return Ok(()); }
+            println!("starting {} (used: {})...", cmd_args[0], gib(used));
+            let _ = std::process::Command::new(&cmd_args[0]).args(&cmd_args[1..]).status();
+        }
+        _ => println!("unknown command: {cmd}"),
+    }
+    Ok(())
+}
