@@ -15,3 +15,4 @@ pub mod crash;
 pub mod process;
 pub mod psi;
 pub mod doctor;
+pub mod hooks;
