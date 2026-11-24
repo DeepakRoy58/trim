@@ -28,3 +28,19 @@ pub fn memory_pressure() -> Option<(f64, f64)> {
     let text = std::fs::read_to_string(path.join("memory.pressure")).ok()?;
     Some(parse_pressure(&text))
 }
+
+/// total memory stall time in seconds, read from the kernel pressure file.
+pub fn stall_seconds() -> u64 {
+    let text = std::fs::read_to_string("/proc/pressure/memory").unwrap_or_default();
+    for line in text.lines() {
+        if let Some(rest) = line.strip_prefix("total ") {
+            let micros = rest
+                .split_whitespace()
+                .next()
+                .and_then(|v| v.parse::<u64>().ok())
+                .unwrap_or(0);
+            return micros / 1_000_000;
+        }
+    }
+    0
+}
