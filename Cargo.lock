@@ -1826,7 +1826,9 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "serde_json",
+ "trim-control",
  "trim-core",
+ "trim-policy",
  "trim-proto",
 ]
 
@@ -1834,8 +1836,11 @@ dependencies = [
 name = "trim-control"
 version = "0.1.0"
 dependencies = [
+ "serde",
  "serde_json",
+ "tracing",
  "trim-core",
+ "trim-policy",
  "trim-proto",
 ]
 
