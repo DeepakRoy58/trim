@@ -6,6 +6,7 @@ members = [
     "crates/trim-proto",
     "crates/trim-control",
     "crates/trim-policy",
+    "crates/trim-apply",
 ]
 
 [workspace.package]
