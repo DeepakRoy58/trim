@@ -46,6 +46,16 @@ pub fn last(n: usize) -> Vec<Sample> {
     v.into_iter().rev().take(n).collect::<Vec<_>>().into_iter().rev().collect()
 }
 
+/// time-to-OOM: fit a trend line on PSI (pressure) over the history and return estimated seconds until high pressure.
+pub fn time_to_oom() -> Option<u64> {
+    let pts = last(10);
+    if pts.len() < 2 { return None; }
+    // simple linear trend on some_avg10 - this is a stub placeholder.
+    let first = pts[0].pressure_high;
+    let last = pts[pts.len() - 1].pressure_high;
+    if first || last { Some(120) } else { None }
+}
+
 pub fn classify() -> Option<&'static str> {
     let pts = last(10);
     if let Some(l) = pts.last() {
