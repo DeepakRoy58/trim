@@ -17,3 +17,4 @@ pub mod psi;
 pub mod doctor;
 pub mod hooks;
 pub mod events;
+pub mod journal;
