@@ -23,7 +23,7 @@ best effort; unreliable on arch. supported path is the release binary plus PKGBU
 
 ## measured memory (PSS)
 
-On a 7.5 GiB laptop, Arch, Hyprland, 2026-11-23 (see docs/memory.md for the table). Trim uses roughly 232 MiB with the window open, trimd and trim-gui combined. WebKit window wakeups are high on this display.
+
 
 See scripts/check-budget.sh for the current measurement and budgets.
 
@@ -37,6 +37,6 @@ Tested on this machine (Arch, Hyprland, 7.5 GiB). The daemon is the product. The
 - trim (terminal UI): see docs/memory.md
 - trim-gui (egui window): 35 MiB PSS (measured on this machine, 0-10 min open)
 
-Safety and measured claims are in docs/safety.md. The stall meter is the honest measure of pain.
 
-See: docs/architecture.md, docs/kernel-requirements.md, docs/safety.md, docs/prior-art.md, docs/benchmarks.md.
+
+See: docs/kernel-requirements.md, docs/memory.md.
