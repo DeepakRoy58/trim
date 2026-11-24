@@ -88,5 +88,5 @@ impl eframe::App for App {
     }
 }
 fn main() -> eframe::Result<()> {
-    eframe::run_native("trim-ui-spike", eframe::NativeOptions { renderer: eframe::Renderer::Glow, ..Default::default() }, Box::new(|_cc| Ok(Box::new(App { sample: None, last: std::time::Instant::now(), nav: 0 }))))
+    eframe::run_native("trim-ui-spike", eframe::NativeOptions { renderer: eframe::Renderer::Wgpu, ..Default::default() }, Box::new(|_cc| Ok(Box::new(App { sample: None, last: std::time::Instant::now(), nav: 0 }))))
 }
