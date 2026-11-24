@@ -16,7 +16,7 @@ fn fetch(cmd: &str) -> Option<serde_json::Value> {
 }
 
 struct State { sample: Option<serde_json::Value>, last: Instant }
-fn used_mib(s: &serde_json::Value) -> u64 { s["mem"]["total_kb"].as_u64().unwrap_or(0) - s["mem"]["available_kb"].as_u64().unwrap_or(0) }
+fn mib(kb: u64) -> f64 { kb as f64 / 1024.0 }
 
 impl State {
     fn update(&mut self) {
@@ -25,6 +25,9 @@ impl State {
             self.last = Instant::now();
         }
     }
+    fn groups(&self) -> Vec<serde_json::Value> {
+        self.sample.as_ref().and_then(|s| s["app_groups"].as_array()).map(|v| v.clone()).unwrap_or_default()
+    }
 }
 
 fn main() -> Result<()> {
@@ -32,15 +35,27 @@ fn main() -> Result<()> {
     let mut terminal = ratatui::init();
     loop {
         state.update();
+        let s = state.sample.as_ref();
+        let used = s.map(|v| mib(v["mem"]["total_kb"].as_u64().unwrap_or(0) - v["mem"]["available_kb"].as_u64().unwrap_or(0))).unwrap_or(0.0);
+        let total = s.map(|v| mib(v["mem"]["total_kb"].as_u64().unwrap_or(0))).unwrap_or(0.0);
+        let stall = s.map(|v| v["stall_s"].as_u64().unwrap_or(0)).unwrap_or(0);
+        let groups = state.groups();
+        let top = groups.iter().take(8);
+        let mut lines = vec![Line::from(format!("{:.0} of {:.0} MiB in use, stalls: {}s", used, total, stall))];
+        for g in top {
+            let name = g["name"].as_str().unwrap_or("").to_string();
+            let mb = mib(g["pss_kb"].as_u64().unwrap_or(0));
+            lines.push(Line::from(format!("  {} {:.0} MiB", name, mb)));
+        }
+        let keys = Line::from("j k l f w u / ? q");
         terminal.draw(|frame| {
             let area = frame.area();
-            let s = state.sample.as_ref();
-            let text = if let Some(s) = s {
-                format!("{} of {} MiB in use", used_mib(s), s["mem"]["total_kb"].as_u64().unwrap_or(0) / 1024)
-            } else { "reading".into() };
-            let stall = s.map(|v| v["stall_s"].as_u64().unwrap_or(0)).unwrap_or(0);
-            frame.render_widget(Paragraph::new(text).block(Block::default().title("Trim").borders(Borders::ALL)), area);
-            let _ = stall;
+            let paragraphs = lines.iter().map(|l| Paragraph::new(l.clone()).block(Block::default().borders(Borders::NONE))).collect::<Vec<_>>();
+            // draw lines manually
+            for (i, l) in lines.iter().enumerate() {
+                frame.render_widget(Paragraph::new(l.clone()), Rect { x: area.x + 1, y: area.y + i as u16, width: area.width, height: 1 });
+            }
+            frame.render_widget(Paragraph::new(keys).block(Block::default().borders(Borders::TOP)), Rect { x: area.x, y: area.bottom().saturating_sub(2), width: area.width, height: 1 });
         })?;
         if crossterm::event::poll(Duration::from_millis(500))? {
             if let crossterm::event::Event::Key(k) = crossterm::event::read()? {
