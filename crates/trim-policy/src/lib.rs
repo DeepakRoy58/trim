@@ -13,6 +13,8 @@ pub struct Decision {
     pub do_freeze: bool,
 }
 
+pub mod rules;
+
 pub fn decide(apps: &[AppInfo], pressure_high: bool) -> Vec<Decision> {
     let mut out = vec![];
     for app in apps {
