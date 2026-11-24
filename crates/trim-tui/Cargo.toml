@@ -1,0 +1,12 @@
+[package]
+name = "trim-tui"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+ratatui = "0.29"
+crossterm = "0.28"
+serde_json = "1"
+trim-core = { path = "../trim-core" }
+trim-proto = { path = "../trim-proto" }
+anyhow = "1"
