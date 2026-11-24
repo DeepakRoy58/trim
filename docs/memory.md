@@ -84,3 +84,11 @@ Replace trim-gui WebKit window with the egui spike. Deliverables:
 4. Socket protocol: listen on trimd socket, subscribe to live samples.
 5. Theme tokens, font, sentence case from v3.
 6. Measure and report (docs/benchmarks.md, memory.md table).
+
+## Phase 0 baseline (2026-11-24, WebKit app)
+| process | PSS |
+|---|---|
+| trimd | 0 MiB |
+| trim-gui | 68 MiB |
+| WebKit (window+processes) | 140 MiB |
+| **Total** | **209 MiB** |
