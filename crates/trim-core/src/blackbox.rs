@@ -46,14 +46,28 @@ pub fn last(n: usize) -> Vec<Sample> {
     v.into_iter().rev().take(n).collect::<Vec<_>>().into_iter().rev().collect()
 }
 
-/// time-to-OOM: fit a trend line on PSI (pressure) over the history and return estimated seconds until high pressure.
-pub fn time_to_oom() -> Option<u64> {
-    let pts = last(10);
+/// time-to-OOM: fit a least-squares trend line on used_mb over the last samples and estimate when used reaches total.
+pub fn time_to_oom(total_mb: u64) -> Option<u64> {
+    let pts = last(20);
     if pts.len() < 2 { return None; }
-    // simple linear trend on some_avg10 - this is a stub placeholder.
-    let first = pts[0].pressure_high;
-    let last = pts[pts.len() - 1].pressure_high;
-    if first || last { Some(120) } else { None }
+    let n = pts.len() as f64;
+    let x: Vec<f64> = pts.iter().enumerate().map(|(i, _)| i as f64).collect();
+    let y: Vec<f64> = pts.iter().map(|p| p.used_mb as f64).collect();
+    let mean_x = x.iter().sum::<f64>() / n;
+    let mean_y = y.iter().sum::<f64>() / n;
+    let mut slope = 0.0;
+    let mut denom = 0.0;
+    for i in 0..x.len() {
+        slope += (x[i] - mean_x) * (y[i] - mean_y);
+        denom += (x[i] - mean_x) * (x[i] - mean_x);
+    }
+    if denom == 0.0 { return None; }
+    slope /= denom;
+    let intercept = mean_y - slope * mean_x;
+    let cur = pts.last().unwrap().used_mb as f64;
+    if slope <= 0.0 { return None; } // not growing, no OOM soon
+    let secs = ((total_mb as f64 - cur) / slope) * 60.0; // samples are 60s apart
+    if secs > 0.0 && secs < 3600.0 { Some(secs.ceil() as u64) } else { None }
 }
 
 pub fn classify() -> Option<&'static str> {
