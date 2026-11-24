@@ -1,6 +1,5 @@
 // trim-policy: pure function state -> decisions. no io.
 use trim_proto::AppInfo;
-use trim_core::psi::memory_pressure;
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Behavior { Automatic, Protected, NeverTouch, StandbyOk, CustomLimit }
