@@ -50,7 +50,6 @@ fn main() -> Result<()> {
         let keys = Line::from("j k l f w u / ? q");
         terminal.draw(|frame| {
             let area = frame.area();
-            let paragraphs = lines.iter().map(|l| Paragraph::new(l.clone()).block(Block::default().borders(Borders::NONE))).collect::<Vec<_>>();
             // draw lines manually
             for (i, l) in lines.iter().enumerate() {
                 frame.render_widget(Paragraph::new(l.clone()), Rect { x: area.x + 1, y: area.y + i as u16, width: area.width, height: 1 });
