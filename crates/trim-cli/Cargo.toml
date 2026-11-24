@@ -10,6 +10,7 @@ trim-policy = { path = "../trim-policy" }
 trim-control = { path = "../trim-control" }
 anyhow = "1"
 serde_json = "1"
+libc = "0.2"
 
 [[bin]]
 name = "trim"
