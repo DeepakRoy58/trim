@@ -17,6 +17,6 @@ pub fn run_hook(event: &str, app: &str, env: &[(String, String)]) -> Option<Stri
     for (k, v) in env { cmd.env(k, v); }
     cmd.env("TRIM_EVENT", event).env("TRIM_APP", app);
     let out = cmd.stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::null()).spawn()
-        .and_then(|mut c| c.wait_with_output()).ok()?;
+        .and_then(|c| c.wait_with_output()).ok()?;
     Some(String::from_utf8_lossy(&out.stdout).trim().to_string())
 }
