@@ -1,0 +1,20 @@
+pkgname=trim-git
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="Low-memory Linux laptop manager (git build)"
+arch=('x86_64')
+url="https://github.com/DeepakRoy58/trim"
+depends=('bash' 'util-linux' 'systemd' 'inotify-tools' 'hyprctl')
+source=('trim::git+https://github.com/DeepakRoy58/trim.git'
+        'PKGBUILD-trim-git.fix::git+https://github.com/DeepakRoy58/trim.git')
+md5sums=('SKIP' 'SKIP')
+
+pkgver() { cd "$srcdir/trim" && git describe --tags --long | sed 's/\([^-]*\)-\([0-9]*\)/\1+\2/' ; }
+
+build() { cd "$srcdir/trim" && cargo build --release; }
+package() {
+  install -Dm755 "$srcdir/trim/target/release/trim" "$pkgdir/usr/bin/trim"
+  install -Dm755 "$srcdir/trim/target/release/trimd" "$pkgdir/usr/bin/trimd"
+  install -Dm755 "$srcdir/trim/target/release/trim-apply" "$pkgdir/usr/lib/trim/trim-apply"
+  install -Dm644 "$srcdir/trim/packaging/dev.trim.apply.policy" "$pkgdir/usr/share/polkit-1/actions/dev.trim.apply.policy"
+}
