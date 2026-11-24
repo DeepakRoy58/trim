@@ -18,6 +18,16 @@ fn main() -> Result<()> {
     let args: Vec<String> = std::env::args().collect();
     let cmd = args.get(1).map(|s| s.as_str()).unwrap_or("status");
     match cmd {
+        "history" => {
+            let pts = trim_core::blackbox::last(30);
+            for p in &pts { println!("{} {}MiB temp={:.1} pressure_high={}", p.ts, p.used_mb, p.temp_c, p.pressure_high); }
+            println!("samples: {}", pts.len());
+        }
+        "report" => {
+            println!("classification: {:?}", trim_core::blackbox::classify());
+            let pts = trim_core::blackbox::last(10);
+            if let Some(l) = pts.last() { println!("last: {}MiB temp={:.1}", l.used_mb, l.temp_c); }
+        }
         "status" => {
             if let Some(s) = fetch("sample") {
                 let used = s["mem"]["total_kb"].as_u64().unwrap_or(0) - s["mem"]["available_kb"].as_u64().unwrap_or(0);
