@@ -8,9 +8,9 @@ Status: alpha. Tested on this machine (Arch, Hyprland, 7.5 GiB).
 
 Trim is a daemon and a few front ends. The daemon is the product; the front ends are views.
 
-- `trimd` — the daemon, runs as a systemd user service, works with no window open.
-- `trim` — the terminal UI (`trim`).
-- `trim-gui` — the egui window.
+- `trimd`: the daemon, runs as a systemd user service, works with no window open.
+- `trim`: the terminal UI (`trim`).
+- `trim-gui`: the egui window.
 - `trim` commands: `trim status`, `trim apps`, `trim run`, `trim wraps`.
 
 ## What it does
