@@ -14,3 +14,4 @@ pub mod setup;
 pub mod crash;
 pub mod process;
 pub mod psi;
+pub mod doctor;
