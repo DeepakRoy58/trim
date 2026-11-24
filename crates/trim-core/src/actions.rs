@@ -122,14 +122,32 @@ fn move_into(scope: &Path, pids: &[u32]) -> Vec<(u32, String)> {
     originals
 }
 
-fn move_back(originals: &[(u32, String)]) {
+fn move_back(originals: &[(u32, String)], fallback: Option<&Path>) {
     for (pid, cg) in originals {
         if !Path::new(&format!("/proc/{pid}")).exists() {
             continue;
         }
-        let target = Path::new("/sys/fs/cgroup").join(cg).join("cgroup.procs");
+        let original_dir = Path::new("/sys/fs/cgroup").join(cg);
+        let target = if original_dir.exists() {
+            original_dir.join("cgroup.procs")
+        } else if fs::create_dir_all(&original_dir).is_ok() {
+            // systemd removed the old scope when it emptied, so put it back.
+            original_dir.join("cgroup.procs")
+        } else {
+            match fallback {
+                Some(parent) => home_scope(parent).join("cgroup.procs"),
+                None => continue,
+            }
+        };
         let _ = write_file(&target, &pid.to_string());
     }
+}
+
+// a leaf scope that can hold processes when the original scope cannot be recreated.
+fn home_scope(parent: &Path) -> PathBuf {
+    let scope = parent.join("app-trim-home.scope");
+    let _ = fs::create_dir_all(&scope);
+    scope
 }
 
 fn read_memory_high(scope: &Path) -> Option<u64> {
@@ -190,7 +208,8 @@ pub fn remove_limit(group_id: &str) -> Result<(), String> {
     let limit = state.limits.remove(i);
     let scope = PathBuf::from(&limit.scope);
     let _ = write_file(&scope.join("memory.high"), "max");
-    move_back(&limit.originals);
+    let fallback = scope.parent().map(|p| p.to_path_buf());
+    move_back(&limit.originals, fallback.as_deref());
     let _ = fs::remove_dir(&scope);
     save(&state);
     Ok(())
@@ -231,7 +250,8 @@ pub fn resume(group_id: &str) -> Result<(), String> {
     let scope = PathBuf::from(&f.scope);
     let _ = write_file(&scope.join("cgroup.freeze"), "0");
     if f.owned_scope {
-        move_back(&f.originals);
+        let fallback = scope.parent().map(|p| p.to_path_buf());
+        move_back(&f.originals, fallback.as_deref());
         let _ = fs::remove_dir(&scope);
     }
     save(&state);
