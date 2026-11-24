@@ -43,6 +43,7 @@ pub struct MemberInfo {
 pub struct AppGroup {
     pub name: String,
     pub group_id: String,
+    pub pids: Vec<u32>,
     pub pss_kb: u64,
     pub approx: bool,
     pub focused: bool,
