@@ -178,7 +178,7 @@ pub fn release_stale(rules: &[Rule], sample: &Sample) -> Vec<String> {
         };
         match outcome {
             Ok(()) => {
-                let sentence = format!("Released {} because the focus changed.", applied.app);
+                let sentence = format!("Released {} because the rule no longer applies.", applied.app);
                 journal::record("release", &applied.app, &applied.group_id, &sentence, None);
                 sentences.push(sentence);
             }
