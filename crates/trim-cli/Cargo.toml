@@ -8,3 +8,7 @@ trim-proto = { path = "../trim-proto" }
 trim-core = { path = "../trim-core" }
 anyhow = "1"
 serde_json = "1"
+
+[[bin]]
+name = "trim"
+path = "src/main.rs"
