@@ -21,3 +21,4 @@ apps/trim-ui-spike/Cargo.lock
 SF*.otf
 SF*.ttf
 SF*.woff2
+install-hooks.sh
