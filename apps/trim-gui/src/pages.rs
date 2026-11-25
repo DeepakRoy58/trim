@@ -435,12 +435,25 @@ fn app_row_with_actions(ui: &mut Ui, group: &Value, is_focused_group: bool) {
     }
 }
 
-fn draw_hover_actions(ui: &mut Ui, row_rect: Rect, actions_x: f32, group: &Value, group_id: String, focused: bool, frozen: bool, has_cap: bool, protected: bool) {
+fn draw_hover_actions(ui: &mut Ui, row_rect: Rect, actions_x: f32, _group: &Value, group_id: String, focused: bool, frozen: bool, has_cap: bool, protected: bool) {
     let btn_height = 28.0;
     let btn_padding = 12.0;
     let gap = 8.0;
     let mut x = actions_x;
     let y = row_rect.center().y - btn_height / 2.0;
+    
+    // Clone group_id for each closure that needs it
+    let gid1 = group_id.clone();
+    let gid2 = group_id.clone();
+    let gid3 = group_id.clone();
+    let gid4 = group_id.clone();
+    let gid5 = group_id.clone();
+    let gid6 = group_id.clone();
+    let gid7 = group_id.clone();
+    let gid8 = group_id.clone();
+    let gid9 = group_id.clone();
+    let gid10 = group_id.clone();
+    let gid11 = group_id.clone();
     
     // Build action buttons based on state
     let mut actions: Vec<(&str, bool, Box<dyn FnOnce()>)> = Vec::new();
@@ -448,45 +461,35 @@ fn draw_hover_actions(ui: &mut Ui, row_rect: Rect, actions_x: f32, group: &Value
     if focused {
         actions.push(("More", false, Box::new(|| {})));
     } else if protected {
-        actions.push(("Allow Trim to touch", false, Box::new(|| {
-            // TODO: remove from protected list
-        })));
+        actions.push(("Allow Trim to touch", false, Box::new(|| {})));
     } else if frozen {
         actions.push(("Wake", true, Box::new(move || {
-            let gid = group_id.clone();
-            let _ = std::process::Command::new("trim").args(["wake", &gid]).status();
+            let _ = std::process::Command::new("trim").args(["wake", &gid1]).status();
         })));
         actions.push(("Close", false, Box::new(move || {
-            let gid = group_id.clone();
-            let _ = std::process::Command::new("trim").args(["close", &gid]).status();
+            let _ = std::process::Command::new("trim").args(["close", &gid2]).status();
         })));
         actions.push(("More", false, Box::new(|| {})));
     } else if has_cap {
         actions.push(("Remove cap", true, Box::new(move || {
-            let gid = group_id.clone();
-            let _ = std::process::Command::new("trim").args(["unwrap", &gid]).status();
+            let _ = std::process::Command::new("trim").args(["unwrap", &gid3]).status();
         })));
         actions.push(("Freeze", false, Box::new(move || {
-            let gid = group_id.clone();
-            let _ = std::process::Command::new("trim").args(["freeze", &gid]).status();
+            let _ = std::process::Command::new("trim").args(["freeze", &gid4]).status();
         })));
         actions.push(("Close", false, Box::new(move || {
-            let gid = group_id.clone();
-            let _ = std::process::Command::new("trim").args(["close", &gid]).status();
+            let _ = std::process::Command::new("trim").args(["close", &gid5]).status();
         })));
         actions.push(("More", false, Box::new(|| {})));
     } else {
         actions.push(("Limit", true, Box::new(move || {
-            let gid = group_id.clone();
-            let _ = std::process::Command::new("trim").args(["limit", &gid, "2GiB"]).status();
+            let _ = std::process::Command::new("trim").args(["limit", &gid6, "2GiB"]).status();
         })));
         actions.push(("Freeze", false, Box::new(move || {
-            let gid = group_id.clone();
-            let _ = std::process::Command::new("trim").args(["freeze", &gid]).status();
+            let _ = std::process::Command::new("trim").args(["freeze", &gid7]).status();
         })));
         actions.push(("Close", false, Box::new(move || {
-            let gid = group_id.clone();
-            let _ = std::process::Command::new("trim").args(["close", &gid]).status();
+            let _ = std::process::Command::new("trim").args(["close", &gid8]).status();
         })));
         actions.push(("More", false, Box::new(|| {})));
     }
