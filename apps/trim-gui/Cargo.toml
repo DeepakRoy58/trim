@@ -11,3 +11,4 @@ serde_json = "1"
 trim-core = { path = "../../crates/trim-core" }
 trim-control = { path = "../../crates/trim-control" }
 trim-policy = { path = "../../crates/trim-policy" }
+chrono = "0.4"
