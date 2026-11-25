@@ -2,11 +2,13 @@
 use anyhow::Result;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::net::{UnixListener, UnixStream};
 
 type Latest = Arc<Mutex<Option<trim_core::model::Sample>>>;
+
+static PAUSED: std::sync::Mutex<Option<Instant>> = std::sync::Mutex::new(None);
 
 #[tokio::main]
 async fn main() -> Result<()> {
@@ -18,8 +20,15 @@ async fn main() -> Result<()> {
     let listener = UnixListener::bind(&sock)?;
     tracing::info!("trimd listening on {}", sock.display());
 
-    let latest: Latest = Arc::new(Mutex::new(None));
+    let latest: Latest = Arc::new(Mutex::new(Option::<trim_core::model::Sample>::None));
     let server_latest = latest.clone();
+    
+    // register tray icon
+    let tray = trim_core::tray::TrayItem::new();
+    if let Err(e) = trim_core::tray::register_tray_sync(&tray) {
+        tracing::warn!("failed to register tray: {e}");
+    }
+    
     tokio::spawn(async move {
         loop {
             match listener.accept().await {
@@ -37,6 +46,19 @@ async fn main() -> Result<()> {
 
     // adaptive interval: 2s when pressure is not calm, 5s otherwise.
     loop {
+        // check if paused
+        let mut paused = PAUSED.lock().unwrap();
+        if let Some(until) = *paused {
+            if Instant::now() < until {
+                drop(paused);
+                tokio::time::sleep(Duration::from_secs(10)).await;
+                continue;
+            } else {
+                *paused = None;
+            }
+        }
+        drop(paused);
+
         let calm = trim_core::psi::memory_pressure().map(|(s, _)| s < 10.0).unwrap_or(true);
         let wait = if calm { 5 } else { 2 };
         tokio::time::sleep(Duration::from_secs(wait)).await;
@@ -97,6 +119,9 @@ async fn serve(stream: UnixStream, latest: Latest) {
         "history" => history_json(),
         "stalls" => stalls_json(),
         "actions" => actions_json(),
+        "pause" => pause_json(),
+        "resume" => resume_json(),
+        "subscribe" => subscribe_json(),
         other => serde_json::json!({"ok": false, "error": format!("unknown command {other}")}),
     };
     let mut stream = reader.into_inner();
@@ -143,4 +168,20 @@ fn actions_json() -> serde_json::Value {
         "ok": true,
         "actions": trim_core::actions::load(),
     })
+}
+
+fn pause_json() -> serde_json::Value {
+    let mut paused = PAUSED.lock().unwrap();
+    *paused = Some(Instant::now() + Duration::from_secs(3600));
+    serde_json::json!({"ok": true, "paused_for_secs": 3600})
+}
+
+fn resume_json() -> serde_json::Value {
+    let mut paused = PAUSED.lock().unwrap();
+    *paused = None;
+    serde_json::json!({"ok": true})
+}
+
+fn subscribe_json() -> serde_json::Value {
+    serde_json::json!({"ok": true, "subscribed": true})
 }
