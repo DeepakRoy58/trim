@@ -9,6 +9,7 @@ members = [
     "crates/trim-apply",
     "crates/trim-tui",
     "crates/trim-cli",
+    "apps/trim-gui",
 ]
 
 [workspace.package]
