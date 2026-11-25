@@ -1,0 +1,37 @@
+name: config help
+description: get help with trim configuration
+title: "[config]: "
+labels: ["config", "help"]
+body:
+  - type: textarea
+    id: config
+    attributes:
+      label: your config
+      description: paste your ~/.config/trim/config.toml and apps.toml
+      placeholder: |
+        # ~/.config/trim/config.toml
+        [daemon]
+        scan_interval_calm = 5
+        scan_interval_busy = 2
+
+        [policy]
+        idle_minutes = 2
+        standby_minutes = 10
+      render: toml
+    validations:
+      required: true
+
+  - type: textarea
+    id: question
+    attributes:
+      label: what do you want to achieve
+      placeholder: |
+        i want to...
+
+  - type: checkboxes
+    id: checklist
+    attributes:
+      label: checklist
+      options:
+        - label: i checked docs/ and README for answers
+          required: true

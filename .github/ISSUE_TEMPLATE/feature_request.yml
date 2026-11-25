@@ -1,0 +1,39 @@
+name: feature request
+description: suggest an idea for trim
+title: "[feat]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: what problem does this solve
+      description: what use case or pain point does this address
+      placeholder: |
+        when memory pressure is high, i want trim to...
+    validations:
+      required: true
+
+  - type: textarea
+    id: solution
+    attributes:
+      label: proposed solution
+      description: how should trim solve this
+      placeholder: |
+        add a new rule action: throttle cpu...
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: alternatives considered
+      placeholder: |
+        considered using systemd-oomd instead, but...
+
+  - type: checkboxes
+    id: checklist
+    attributes:
+      label: checklist
+      options:
+        - label: i searched existing issues and found no duplicate
+          required: true
+        - label: this is not a duplicate of an existing feature request
+          required: true
