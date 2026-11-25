@@ -223,3 +223,26 @@ echo "starting benchmark..."
 echo "configuration: 3 hogs (500MB seq + 300MB rand + 200MB idle), probe 100ms/50MB for 300s"
 echo ""
 
+results=()
+results+=($(run_config "run1" "off"))
+results+=($(run_config "run2" "earlyoom"))
+results+=($(run_config "run3" "trim"))
+
+echo ""
+echo "## benchmark results"
+echo ""
+echo "Machine: $(cat /proc/cpuinfo | grep 'model name' | head -1 | cut -d: -f2 | xargs)"
+echo "Kernel: $(uname -r)"
+echo "RAM: $(free -h | awk '/Mem:/ {print $2}')"
+echo "Date: $(date -Iseconds)"
+echo "Commit: $(git rev-parse --short HEAD 2>/dev/null || echo 'unknown')"
+echo ""
+echo "| Config | PSI Stall (s) | Probe p50 (µs) | Probe p95 (µs) | Probe p99 (µs) | Probe max (µs) | Stalls >200µs | Probe count |"
+echo "|--------|---------------|----------------|----------------|----------------|----------------|---------------|-------------|"
+for r in "${results[@]}"; do
+    IFS='|' read -r name mode stall p50 p95 p99 max stalls count <<< "$r"
+    echo "| $mode | $stall | $p50 | $p95 | $p99 | $max | $stalls | $count |"
+done
+
+echo ""
+echo "Run 5 times for median/range (not implemented yet - run script 5x manually)"
