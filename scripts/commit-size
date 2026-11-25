@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# counts changed lines (added plus deleted). lockfiles, media and recorded traces are ignored.
+#   commit-size            all uncommitted work (tracked changes and new files)
+#   commit-size --staged   what the next commit would contain
+#   commit-size --commit SHA
+# exit status: 0 small, 2 getting big (50 or more), 1 too big (over 80)
+# a commit that only deletes lines may be up to 500 lines.
+set -euo pipefail
+
+warn=50
+limit=80
+delete_limit=500
+skip=(':(exclude)*.lock' ':(exclude)package-lock.json' ':(exclude)*.png' ':(exclude)*.jpg'
+      ':(exclude)*.gif' ':(exclude)*.svg' ':(exclude)tests/traces/*' ':(exclude)docs/media/*')
+
+empty_tree=4b825dc642cb6eb9a060e54bf8d69288fbee4904
+base=$(git rev-parse -q --verify HEAD || echo "$empty_tree")
+
+case "${1:-}" in
+  --staged) stats=$(git diff --cached --numstat --no-renames "$base" -- . "${skip[@]}") ;;
+  --commit) stats=$(git show --numstat --no-renames --format= "${2:?commit id missing}" -- . "${skip[@]}") ;;
+  *)        stats=$(git diff "$base" --numstat --no-renames -- . "${skip[@]}") ;;
+esac
+
+added=$(printf '%s\n' "$stats" | awk '$1 ~ /^[0-9]+$/ { a += $1 } END { print a + 0 }')
+deleted=$(printf '%s\n' "$stats" | awk '$2 ~ /^[0-9]+$/ { d += $2 } END { print d + 0 }')
+
+if [ -z "${1:-}" ]; then
+  new=$(git ls-files -o --exclude-standard -z -- . "${skip[@]}" | xargs -0 -r grep -Ich '' 2>/dev/null \
+        | awk '{ s += $1 } END { print s + 0 }')
+  added=$((added + new))
+fi
+
+total=$((added + deleted))
+max=$limit
+if [ "$added" -eq 0 ]; then max=$delete_limit; fi
+
+echo "$total lines changed ($added added, $deleted deleted), limit $max"
+if [ "$total" -gt "$max" ]; then exit 1; fi
+if [ "$total" -ge "$warn" ] && [ "$added" -gt 0 ]; then exit 2; fi
+exit 0
