@@ -19,3 +19,5 @@ pub mod hooks;
 pub mod events;
 pub mod journal;
 pub mod fmt;
+pub mod notifications;
+pub mod tray;
