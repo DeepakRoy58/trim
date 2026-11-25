@@ -1,0 +1,13 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Trim
+GenericName=Memory Manager
+Comment=Keeps the app you are using fast on low-memory Linux laptops
+Exec=trim-gui
+Icon=trim
+Terminal=false
+Type=Application
+Categories=System;Utility;
+StartupNotify=true
+Keywords=memory;manager;trim;low-memory;
