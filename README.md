@@ -2,6 +2,12 @@
 
 # Trim
  
+<p align="center">
+  <img src="apps/trim-gui/icons/icon.png" alt="trim logo" width="128" height="128">
+</p>
+ 
+# trim
+ 
 trim shows which apps are eating your memory, never touches the one you are using, and lets you cap or freeze the rest, so a linux laptop with little memory stays smooth. automatic standby for idle apps is the next big piece.
  
 [why i built this](#why-i-built-this) | [what works today](#what-works-today) | [how trim decides](#how-trim-decides) | [the engineering inside](#the-engineering-inside) | [keeping trim small](#keeping-trim-small) | [is trim safe](#is-trim-safe) | [build it](#build-and-run) | [contributing](#contributing)
