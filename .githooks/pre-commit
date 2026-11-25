@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# refuses commits that are too big
+root=$(git rev-parse --show-toplevel)
+out=$("$root/scripts/commit-size" --staged); rc=$?
+echo "$out"
+if [ "$rc" -eq 1 ]; then
+  echo "too big. one commit is one change and at most 80 lines."
+  echo "split it: git reset, then stage a part with: git add -p"
+  exit 1
+fi
+exit 0

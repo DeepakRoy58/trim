@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# pushes every commit right away. a failed push never undoes the commit.
+git_dir=$(git rev-parse --git-dir)
+if [ -d "$git_dir/rebase-merge" ] || [ -d "$git_dir/rebase-apply" ]; then exit 0; fi
+git symbolic-ref -q HEAD >/dev/null || exit 0
+if ! git remote get-url origin >/dev/null 2>&1; then echo "no origin remote, nothing pushed"; exit 0; fi
+if git push --quiet -u origin HEAD 2>/dev/null; then
+  echo "pushed $(git rev-parse --short HEAD)"
+else
+  echo "push failed. run: git push origin HEAD"
+fi
+exit 0

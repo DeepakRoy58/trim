@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# last check before commits leave this machine: every new commit must be small
+root=$(git rev-parse --show-toplevel)
+zero=0000000000000000000000000000000000000000
+bad=0
+while read -r _ local_sha _ _; do
+  [ "$local_sha" = "$zero" ] && continue
+  for c in $(git rev-list --no-merges "$local_sha" --not --remotes); do
+    "$root/scripts/commit-size" --commit "$c" >/dev/null
+    if [ $? -eq 1 ]; then
+      echo "too big to push: $(git log -1 --format='%h %s' "$c")"
+      bad=1
+    fi
+  done
+done
+if [ "$bad" -eq 1 ]; then
+  echo "split those commits before pushing (git rebase -i, or git reset and commit in pieces)."
+  exit 1
+fi
+exit 0
