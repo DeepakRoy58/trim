@@ -68,3 +68,60 @@ measure_loop() {
     echo "PID NAME PSS_KB USS_KB RSS_KB CPU% WAKEUPS"
     
     local i=0
+    while [[ $i -lt $iterations ]]; do
+        local pids=($(get_trim_pids))
+        for pid in "${pids[@]}"; do
+            local stats=$(get_pid_stats "$pid")
+            if [[ -n "$stats" ]]; then
+                echo "$stats"
+            fi
+        done
+        echo "---"
+        sleep $interval
+        ((i++))
+    done
+}
+
+case "${1:-daemon}" in
+    daemon)
+        echo "starting trimd..."
+        ./target/debug/trimd >/tmp/trimd.log 2>&1 &
+        sleep 2
+        measure_loop 300
+        ;;
+    tui)
+        echo "starting trimd + trim tui..."
+        ./target/debug/trimd >/tmp/trimd.log 2>&1 &
+        sleep 2
+        ./target/debug/trim tui &
+        sleep 2
+        measure_loop 300
+        ;;
+    gui)
+        echo "starting trimd + trim-gui (overview)..."
+        ./target/debug/trimd >/tmp/trimd.log 2>&1 &
+        sleep 2
+        ./target/debug/trim-gui >/tmp/trim-gui.log 2>&1 &
+        sleep 5
+        measure_loop 300
+        ;;
+    gui-minimized)
+        echo "starting trimd + trim-gui (minimized)..."
+        ./target/debug/trimd >/tmp/trimd.log 2>&1 &
+        sleep 2
+        ./target/debug/trim-gui >/tmp/trim-gui.log 2>&1 &
+        sleep 5
+        hyprctl dispatch windowminimize class:trim-gui 2>/dev/null || true
+        measure_loop 300
+        ;;
+    leak)
+        echo "30-minute leak check (daemon only)..."
+        ./target/debug/trimd >/tmp/trimd.log 2>&1 &
+        sleep 2
+        measure_loop 1800
+        ;;
+    *)
+        echo "usage: $0 {daemon|tui|gui|gui-minimized|leak} [duration] [output]"
+        exit 1
+        ;;
+esac
