@@ -66,3 +66,8 @@ pub fn undo_last() -> Result<Option<String>, String> {
 pub fn release_all() -> Result<(), String> {
     actions::release_all()
 }
+
+/// close an app gracefully, then force kill if needed.
+pub fn quit(group_id: &str, root_pid: u32, pids: &[u32]) -> Result<(), String> {
+    actions::quit(group_id, root_pid, pids)
+}
