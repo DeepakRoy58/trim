@@ -18,6 +18,7 @@ struct App {
     rules: Result<Vec<trim_policy::rules::Rule>, String>,
     checks: Vec<trim_core::doctor::Check>,
     message: Option<String>,
+    settings_open: bool,
     last_sample: Instant,
     last_history: Instant,
     last_journal: Instant,
@@ -34,6 +35,7 @@ impl App {
             rules: Ok(Vec::new()),
             checks: Vec::new(),
             message: None,
+            settings_open: false,
             last_sample: now - Duration::from_secs(5),
             last_history: now - Duration::from_secs(5),
             last_journal: now - Duration::from_secs(5),
@@ -68,6 +70,12 @@ impl eframe::App for App {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         theme::apply(ui.ctx());
         self.refresh(ui.ctx());
+
+        // Settings button in sidebar footer area
+        let settings_button_clicked = {
+            // We'll draw it in the sidebar
+            false
+        };
 
         // Sidebar: 240px, padding 16 left/right, 16 top
         let sidebar_frame = egui::Frame::default()
@@ -104,6 +112,12 @@ impl eframe::App for App {
                 
                 ui.add_space(24.0);
                 ui.separator();
+                ui.add_space(8.0);
+                
+                // Settings button
+                if ui.add_sized([ui.available_width(), 36.0], egui::Button::new(RichText::new("Settings").size(14.0))).clicked() {
+                    self.settings_open = true;
+                }
                 ui.add_space(8.0);
                 
                 // Footer pinned to bottom: "Trim uses" in 13px muted above value in 15px
@@ -168,11 +182,16 @@ impl eframe::App for App {
                         ui.label(RichText::new("Waiting for trimd to answer.").size(14.0).color(theme::MUTED));
                     }
                 },
-                1 => pages::actions(ui, &self.journal, &mut self.message),
-                2 => pages::history(ui, &self.history), // Timeline for now
-                3 => pages::history(ui, &self.history), // Crash reports for now
+                1 => pages::apps_page(ui, self.sample.as_ref().unwrap_or(&serde_json::Value::Null)),
+                2 => pages::timeline(ui, &self.history, &self.journal),
+                3 => pages::crash_reports(ui),
                 _ => pages::health(ui, &self.checks),
             });
+        
+        // Settings dialog (outside the closure to avoid move)
+        if self.settings_open {
+            pages::settings_dialog(ui, &mut self.settings_open);
+        }
     }
 }
 
