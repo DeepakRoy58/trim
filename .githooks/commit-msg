@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# checks the commit message. the first line is short, lowercase, present tense, no period.
+msg_file=$1
+first=$(head -n 1 "$msg_file")
+fail() { echo "commit message refused: $1"; echo "your message: $first"; exit 1; }
+
+case "$first" in "Merge "*|"Revert "*|"fixup! "*) exit 0 ;; esac
+
+[ -n "$first" ] || fail "the first line is empty"
+[ "${#first}" -le 60 ] || fail "the first line is ${#first} characters, the limit is 60"
+printf '%s' "$first" | grep -q '^[a-z0-9]' || fail "start with a lowercase letter"
+case "$first" in *.) fail "no period at the end" ;; esac
+printf '%s' "$first" | LC_ALL=C grep -q '[^ -~]' && fail "plain ASCII only (no em dashes, no emojis)"
+printf '%s' "$first" | grep -Eiq '(^|[^a-z])(comprehensive|robust|enhance[a-z]*|leverag[a-z]*|seamless[a-z]*|streamlin[a-z]*|utiliz[a-z]*|various|improvements)([^a-z]|$)' \
+  && fail "avoid filler words (comprehensive, robust, enhance, leverage, seamless, streamline, utilize, various, improvements)"
+printf '%s' "$first" | grep -Eiq '^(wip|update|updates|changes|misc|fix|fixes|stuff|more)$' && fail "say what changed"
+printf '%s' "$first" | grep -Eiq 'phase [0-9]' && fail "describe the change, not a phase"
+grep -Eiq '^(co-authored-by|generated with)' "$msg_file" && fail "no co-author or generated-with lines"
+exit 0
