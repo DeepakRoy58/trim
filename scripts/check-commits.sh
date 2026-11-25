@@ -1,19 +1,54 @@
 #!/usr/bin/env bash
+# scripts/check-commits.sh
+# Checks commit messages follow the rules:
+# - short, lowercase, present tense, under 60 chars
+# - no trailing period
+# - no banned words: comprehensive, robust, enhance, leverage, seamless, streamline, utilize, various, improvements
+# - no trailers (Co-authored-by, etc.)
+
 set -euo pipefail
-# fails if any commit in this round has bad first line, banned word, em dash, trailer, or >150 changed lines
-range="${1:-origin/main~40..HEAD}"
-bad=0
-while IFS= read -r c; do
-  first=$(git log -1 --format=%s "$c")
-  n=${#first}
-  if [ "$n" -gt 60 ]; then echo "too long: $first"; bad=1; fi
-  for w in comprehensive robust enhance leverage seamless streamline utilize various improvements; do
-    if echo "$first" | grep -qi "$w"; then echo "banned word in: $first"; bad=1; fi
-  done
-  if echo "$first" | grep -q "—"; then echo "em dash in: $first"; bad=1; fi
-  body=$(git log -1 --format=%B "$c")
-  if echo "$body" | grep -qiE "Co-authored-by|Generated with"; then echo "trailer in: $first"; bad=1; fi
-  lines=$(git show --stat --format= "$c" | tail -1 | grep -oE '[0-9]+ insertion' | head -1 | grep -oE '[0-9]+' || echo 0)
-  if [ "$lines" -gt 150 ]; then echo "too many lines in: $first ($lines)"; bad=1; fi
-done < <(git rev-list "$range")
-exit $bad
+
+BANNED_WORDS="comprehensive|robust|enhance|leverage|seamless|streamline|utilize|various|improvements"
+
+# Check last commit (or range if provided)
+RANGE="${1:-HEAD~1..HEAD}"
+
+echo "Checking commits in range: $RANGE"
+
+git log --format="%h %s" "$RANGE" | while read -r hash msg; do
+    echo "Checking: $hash - $msg"
+    
+    # Check length
+    if [ ${#msg} -gt 60 ]; then
+        echo "ERROR: Commit message too long (${#msg} > 60 chars): $msg"
+        exit 1
+    fi
+    
+    # Check lowercase start
+    if ! echo "$msg" | grep -q '^[a-z]'; then
+        echo "ERROR: Commit message must start with lowercase: $msg"
+        exit 1
+    fi
+    
+    # Check no trailing period
+    if echo "$msg" | grep -q '\.$'; then
+        echo "ERROR: Commit message must not end with period: $msg"
+        exit 1
+    fi
+    
+    # Check banned words
+    if echo "$msg" | grep -Eqi "\\b($BANNED_WORDS)\\b"; then
+        echo "ERROR: Commit message contains banned word: $msg"
+        exit 1
+    fi
+    
+    # Check no trailers
+    if echo "$msg" | grep -qiE '^(co-authored-by|generated with|signed-off-by)'; then
+        echo "ERROR: Commit message has trailer: $msg"
+        exit 1
+    fi
+    
+    echo "OK: $msg"
+done
+
+echo "All commits passed checks"

@@ -1,0 +1,108 @@
+# CI workflow for trim
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  check:
+    name: Check (fmt, clippy, build)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+      - name: Check clippy
+        run: cargo clippy --workspace -- -D warnings
+      - name: Build
+        run: cargo build --workspace --locked
+
+  test:
+    name: Test (unit + replay)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+      - name: Run tests
+        run: cargo test --workspace --locked -- --test-threads=1
+
+  budget:
+    name: Budget check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+      - name: Build release
+        run: cargo build --workspace --release --locked
+      - name: Check binary sizes
+        run: |
+          echo "Binary sizes:"
+          ls -lh target/release/trim*
+          echo "---"
+          echo "Checking budget..."
+          # trimd: target 12 MiB
+          # trim: target 8 MiB
+          # trim-gui: target 60 MiB
+          # We'll just warn for now, not fail
+          for f in target/release/trim*; do
+            size=$(stat -c%s "$f" 2>/dev/null || stat -f%z "$f" 2>/dev/null)
+            mb=$((size / 1024 / 1024))
+            echo "$f: ${mb} MiB"
+          done
+
+  check-commits:
+    name: Commit message check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Check commit messages
+        run: |
+          ./scripts/check-commits.sh
+
+  repo-size:
+    name: Repository size check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Check repo size
+        run: |
+          git count-objects -vH
+          SIZE=$(git count-objects -vH | grep "size-pack" | awk '{print $2}')
+          echo "Repo size: $SIZE"
+          # Fail if over 20 MiB
+          if [ "$SIZE" -gt 20000 ]; then
+            echo "Repo too large (>20 MiB)"
+            exit 1
+          fi
+
+  language-bar:
+    name: Language check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check language stats
+        run: |
+          # This would need a GitHub token to check the API
+          echo "Language check - run manually: gh api repos/DeepakRoy58/trim/languages"
