@@ -62,7 +62,7 @@ jobs:
           name: trim-release
           path: artifacts
       - name: Create Release
-        uses: softprops/action-gh-release@v1
+        uses: softprops/action-gh-release@v3
         with:
           files: |
             artifacts/trim-v${{ github.ref_name }}.tar.zst
