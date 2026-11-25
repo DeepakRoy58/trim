@@ -3,10 +3,11 @@ mod daemon;
 mod pages;
 mod theme;
 
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use eframe::egui;
-use eframe::egui::{RichText, Stroke, Margin};
+use eframe::egui::{RichText, Stroke, Margin, Image, ColorImage, TextureHandle};
 
 const PAGES: [&str; 5] = ["Overview", "Apps", "Timeline", "Crash reports", "Health"];
 
@@ -22,11 +23,16 @@ struct App {
     last_sample: Instant,
     last_history: Instant,
     last_journal: Instant,
+    logo_texture: Option<TextureHandle>,
 }
 
 impl App {
-    fn new() -> Self {
+    fn new(cc: &eframe::CreationContext<'_>) -> Self {
         let now = Instant::now();
+        
+        // Load the logo image
+        let logo_texture = Self::load_logo(&cc.egui_ctx);
+        
         Self {
             page: 0,
             sample: None,
@@ -36,9 +42,26 @@ impl App {
             checks: Vec::new(),
             message: None,
             settings_open: false,
-            last_sample: now - Duration::from_secs(5),
-            last_history: now - Duration::from_secs(5),
-            last_journal: now - Duration::from_secs(5),
+            last_sample: Instant::now() - Duration::from_secs(5),
+            last_history: Instant::now() - Duration::from_secs(5),
+            last_journal: Instant::now() - Duration::from_secs(5),
+            logo_texture,
+        }
+    }
+    
+    fn load_logo(ctx: &egui::Context) -> Option<TextureHandle> {
+        let icon_path = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("icons/icon.png");
+        if let Ok(bytes) = std::fs::read(&icon_path) {
+            if let Ok(image) = image::load_from_memory(&bytes) {
+                let rgba = image.to_rgba8();
+                let (width, height) = rgba.dimensions();
+                let color_image = ColorImage::from_rgba_unmultiplied([width as usize, height as usize], rgba.as_raw());
+                Some(ctx.load_texture("trim-logo", color_image, egui::TextureOptions::default()))
+            } else {
+                None
+            }
+        } else {
+            None
         }
     }
 
@@ -86,12 +109,13 @@ impl eframe::App for App {
             .resizable(false)
             .frame(sidebar_frame)
             .show(ui, |ui| {
-                // Centered icon (24px) + "trim" (15px weight 500) centered
+                // Centered icon + "trim" centered
                 ui.vertical_centered(|ui| {
                     ui.add_space(8.0);
-                    // App icon placeholder - 24x24
-                    ui.add_space(24.0);
-                    ui.add_space(8.0);
+                    if let Some(logo) = &self.logo_texture {
+                        ui.add(Image::new(logo).fit_to_exact_size(egui::Vec2::new(48.0, 48.0)));
+                        ui.add_space(8.0);
+                    }
                     ui.label(RichText::new("trim").strong().size(15.0).color(theme::EMBER));
                 });
                 ui.add_space(20.0);
@@ -210,7 +234,7 @@ fn main() -> eframe::Result<()> {
         options,
         Box::new(|cc| {
             theme::install_fonts(&cc.egui_ctx);
-            Ok(Box::new(App::new()))
+            Ok(Box::new(App::new(cc)))
         }),
     )
 }
