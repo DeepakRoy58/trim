@@ -301,12 +301,13 @@ fn render_group(ui: &mut Ui, title: &str, groups: &[Value], is_focused_group: bo
     ui.label(RichText::new(title).size(14.0).strong().color(theme::MUTED));
     ui.add_space(4.0);
     
+    let total_kb = groups.iter().map(|g| g["pss_kb"].as_u64().unwrap_or(0)).sum::<u64>().max(1);
     for group in groups {
-        app_row_with_actions(ui, group, is_focused_group);
+        app_row_with_actions(ui, group, is_focused_group, total_kb);
     }
 }
 
-fn app_row_with_actions(ui: &mut Ui, group: &Value, is_focused_group: bool) {
+fn app_row_with_actions(ui: &mut Ui, group: &Value, is_focused_group: bool, total_kb: u64) {
     let name = group["name"].as_str().unwrap_or("");
     let kb = group["pss_kb"].as_u64().unwrap_or(0);
     let focused = group["focused"].as_bool().unwrap_or(false);
@@ -322,18 +323,18 @@ fn app_row_with_actions(ui: &mut Ui, group: &Value, is_focused_group: bool) {
     let state = state_text(group);
     
     let row_height = 48.0;
-    let (rect, response) = ui.allocate_exact_size(Vec2::new(ui.available_width(), row_height), Sense::hover());
+    let (rect, response) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 48.0), Sense::hover());
     
     if response.hovered() || response.has_focus() {
         ui.painter().rect_filled(rect, 0.0, theme::HOVER);
     }
     
     let swatch_x = rect.min.x;
-    let app_x = swatch_x + 10.0 + 12.0;
-    let state_x = app_x + 200.0;
-    let memory_x = state_x + 220.0;
-    let cpu_x = memory_x + 96.0;
-    let actions_x = cpu_x + 72.0;
+    let app_x = rect.min.x + 22.0;
+    let state_x = 222.0;
+    let memory_x = 442.0;
+    let cpu_x = 538.0;
+    let actions_x = 610.0;
     
     let swatch_rect = Rect::from_min_size(
         egui::pos2(swatch_x, rect.center().y - 5.0),
@@ -366,9 +367,11 @@ fn app_row_with_actions(ui: &mut Ui, group: &Value, is_focused_group: bool) {
         theme::TEXT,
     );
     
-    let cpu_text = format!("{:.0}%", cpu);
+    // Show memory percentage (kb / total_kb * 100)
+    let mem_pct = if total_kb > 0 { (kb as f64 / total_kb as f64 * 100.0).round() as u64 } else { 0 };
+    let cpu_text = format!("{}% ({:.0}%)", cpu.round() as u64, kb as f64 / total_kb as f64 * 100.0);
     ui.painter().text(
-        egui::pos2(cpu_x + 72.0, rect.center().y),
+        egui::pos2(538.0 + 72.0, rect.center().y),
         Align2::RIGHT_CENTER,
         cpu_text,
         FontId::monospace(13.0),
@@ -376,12 +379,12 @@ fn app_row_with_actions(ui: &mut Ui, group: &Value, is_focused_group: bool) {
     );
     
     if response.hovered() && !is_other && !is_sys {
-        draw_hover_actions(ui, rect, actions_x, group, group_id, focused, frozen, cap.is_some(), protected);
+        draw_hover_actions(ui, rect, 610.0, group_id, focused, frozen, cap.is_some(), protected, &response);
     }
     
     if is_other {
         ui.painter().text(
-            egui::pos2(actions_x + 220.0, rect.center().y),
+            egui::pos2(830.0, rect.center().y),
             Align2::RIGHT_CENTER,
             "▶",
             FontId::proportional(13.0),
@@ -390,7 +393,7 @@ fn app_row_with_actions(ui: &mut Ui, group: &Value, is_focused_group: bool) {
     }
 }
 
-fn draw_hover_actions(ui: &mut Ui, row_rect: Rect, actions_x: f32, _group: &Value, group_id: String, focused: bool, frozen: bool, has_cap: bool, protected: bool) {
+fn draw_hover_actions(ui: &mut Ui, row_rect: Rect, actions_x: f32, group_id: String, focused: bool, frozen: bool, has_cap: bool, protected: bool, response: &egui::Response) {
     let btn_height = 28.0;
     let btn_padding = 12.0;
     let gap = 8.0;
@@ -451,17 +454,18 @@ fn draw_hover_actions(ui: &mut Ui, row_rect: Rect, actions_x: f32, _group: &Valu
         let btn_width = ui.painter().layout_no_wrap(label.to_string(), FontId::proportional(13.0), theme::TEXT).size().x + 2.0 * btn_padding;
         let btn_rect = Rect::from_min_size(egui::pos2(x, y), Vec2::new(btn_width, btn_height));
         
-        let clicked = ui.rect_contains_pointer(btn_rect) && ui.input(|i| i.pointer.button_clicked(egui::PointerButton::Primary));
+        // Use the row response for click detection instead of ui.input()
+        let clicked = response.clicked() && ui.rect_contains_pointer(btn_rect);
+        let hovered = ui.rect_contains_pointer(btn_rect);
         
         let fill = if primary { theme::EMBER } else { theme::HOVER };
         let text_color = theme::TEXT;
-        let hovered = ui.rect_contains_pointer(btn_rect);
         let final_fill = if hovered { 
             Color32::from_rgba_premultiplied(fill.r(), fill.g(), fill.b(), 200) 
         } else { fill };
         
         ui.painter().rect_filled(btn_rect, 4.0, final_fill);
-        ui.painter().text(btn_rect.center(), Align2::CENTER_CENTER, label, FontId::proportional(13.0), text_color);
+        ui.painter().text(btn_rect.center(), Align2::CENTER_CENTER, label, FontId::proportional(13.0), theme::TEXT);
         
         if clicked {
             on_click();
@@ -622,9 +626,9 @@ pub fn health(ui: &mut Ui, checks: &[trim_core::doctor::Check]) {
             ui.horizontal(|ui| {
                 let color = if check.ok { theme::GOOD } else { theme::WARN };
                 ui.add_sized(Vec2::new(10.0, 22.0), egui::Label::new(RichText::new("").background_color(color)));
-                ui.label(RichText::new(check.name.clone()).strong().size(14.0));
+                ui.label(RichText::new(check.name.clone()).strong().size(14.0).color(theme::TEXT));
             });
-            ui.label(RichText::new(check.status.clone()).size(13.0).color(theme::MUTED));
+            ui.label(RichText::new(check.status.clone()).size(13.0).color(theme::TEXT));
             ui.label(RichText::new(check.fix.clone()).size(13.0).color(theme::MUTED));
             ui.end_row();
         }
@@ -1034,7 +1038,7 @@ fn app_row_full(ui: &mut Ui, group: &Value) {
         let frozen = group["frozen"].as_bool().unwrap_or(false);
         let cap = group["cap_bytes"].as_u64().is_some();
         let protected = group["protected"].as_bool().unwrap_or(false);
-        draw_hover_actions(ui, rect, actions_x, group, group_id, focused, frozen, cap, protected);
+        draw_hover_actions(ui, rect, actions_x, group_id, focused, frozen, cap, protected, &response);
     }
 }
 
