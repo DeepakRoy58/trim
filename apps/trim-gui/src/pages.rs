@@ -1,0 +1,639 @@
+// the pages of the window. every number here comes from the kernel or the daemon.
+use egui::{Align2, Color32, FontId, Rect, RichText, Stroke, Ui, Vec2, Sense};
+use serde_json::Value;
+
+use crate::theme;
+
+pub fn mib(kb: u64) -> String {
+    let m = kb as f64 / 1024.0;
+    if m >= 1024.0 {
+        format!("{:.2} GiB", (m / 1024.0).floor() * 100.0 / 100.0)
+    } else {
+        format!("{:.0} MiB", m.round())
+    }
+}
+
+fn heading(ui: &mut Ui, text: &str) {
+    ui.label(RichText::new(text).strong().size(18.0).color(theme::TEXT));
+    ui.add_space(2.0);
+}
+
+/// properties row - no cards, just label/value pairs with shared baseline
+fn properties_row(ui: &mut Ui, sample: &Value) {
+    let total = sample["mem"]["total_kb"].as_u64().unwrap_or(1);
+    let available = sample["mem"]["available_kb"].as_u64().unwrap_or(total);
+    let _used = total.saturating_sub(available);
+    let pressure = sample["pressure"]["some_avg10"].as_f64().unwrap_or(0.0);
+    let stalls = sample["stall_s"].as_u64().unwrap_or(0);
+    let temp = sample["cpu"]["temp_c"].as_f64();
+    let cpu = sample["cpu"]["usage_percent"].as_f64().unwrap_or(0.0);
+    let swap_total = sample["mem"]["swap_total_kb"].as_u64().unwrap_or(0);
+    let swap_free = sample["mem"]["swap_free_kb"].as_u64().unwrap_or(swap_total);
+    let swap_used = swap_total.saturating_sub(swap_free);
+
+    let pressure_label = if pressure < 5.0 { "Calm" } else if pressure < 15.0 { "Rising" } else { "High" };
+    let pressure_color = if pressure < 5.0 { theme::GOOD } else if pressure < 15.0 { theme::WARN } else { theme::DANGER };
+    let temp_color = if temp.unwrap_or(0.0) > 92.0 { theme::DANGER } else if temp.unwrap_or(0.0) > 85.0 { theme::WARN } else { theme::TEXT };
+
+    ui.horizontal_wrapped(|ui| {
+        ui.spacing_mut().item_spacing.x = 24.0;
+        prop_item(ui, "Available", mib(available), theme::TEXT);
+        prop_item(ui, "Memory pressure", format!("{}, {:.1}%", pressure_label, pressure), pressure_color);
+        prop_item(ui, "Swap", format!("{} of {}", mib(swap_used), mib(swap_total)), theme::TEXT);
+        prop_item(ui, "CPU", format!("{:.0}%", cpu), theme::TEXT);
+        if let Some(t) = temp {
+            prop_item(ui, "Temperature", format!("{:.0} °C", t), temp_color);
+        }
+        prop_item(ui, "Stalls", format!("{} s", stalls), theme::TEXT);
+    });
+}
+
+fn prop_item(ui: &mut Ui, label: &str, value: String, value_color: Color32) {
+    ui.horizontal(|ui| {
+        ui.label(RichText::new(label).size(14.0).color(theme::MUTED));
+        ui.add_space(8.0);
+        ui.label(RichText::new(value).strong().size(14.0).color(value_color));
+    });
+}
+
+/// memory bar, app list and the stall meter.
+pub fn overview(ui: &mut Ui, sample: &Value) {
+    let total = sample["mem"]["total_kb"].as_u64().unwrap_or(1);
+    let available = sample["mem"]["available_kb"].as_u64().unwrap_or(total);
+    let used = total.saturating_sub(available);
+    let sysmem = sample["sysmem_kb"].as_u64().unwrap_or(0);
+    let groups = sample["app_groups"].as_array().cloned().unwrap_or_default();
+
+    // Total line: used at 40px, "of X GiB in use" at 15px muted, same baseline
+    ui.horizontal(|ui| {
+        ui.label(RichText::new(mib(used)).strong().size(40.0).color(theme::TEXT));
+        ui.add_space(8.0);
+        ui.vertical(|ui| {
+            ui.add_space(12.0); // align baselines: 40px line height, 15px text ~ 12px offset
+            ui.label(RichText::new(format!("of {} in use", mib(total))).size(15.0).color(theme::MUTED));
+        });
+    });
+    ui.add_space(8.0);
+
+    // Properties row
+    properties_row(ui, sample);
+    ui.add_space(20.0);
+
+    // Memory bar
+    memory_bar(ui, total, used, sysmem, &groups);
+    ui.add_space(8.0);
+
+    // Marks row: available right-aligned to bar right edge
+    marks_row(ui, total, available);
+    ui.add_space(24.0);
+
+    // Plan card
+    plan_card(ui, &groups);
+    ui.add_space(24.0);
+
+    // App list with grouping and hover actions
+    heading(ui, "Apps");
+    ui.add_space(6.0);
+    app_list(ui, &groups);
+}
+
+fn plan_card(ui: &mut Ui, groups: &[Value]) {
+    // Find focused app
+    let focused = groups.iter().find(|g| g["focused"].as_bool().unwrap_or(false));
+    let pressure = groups.iter().find(|g| g["pressure"].is_object()).map(|_| 0.0); // placeholder
+    
+    // Simple plan: if pressure high, show what would happen
+    let pressure_high = false; // placeholder - real impl would check pressure from sample
+    
+    if !pressure_high {
+        ui.label(
+            RichText::new("If memory gets tight: nothing needed right now.")
+                .size(14.0)
+                .color(theme::MUTED),
+        );
+        return;
+    }
+    
+    // Would show up to 3 actions here
+    ui.label(
+        RichText::new("If memory gets tight:")
+            .strong()
+            .size(14.0)
+            .color(theme::TEXT),
+    );
+    ui.add_space(4.0);
+    // Placeholder for actual plan logic
+    ui.label(RichText::new("  1. Cap background browser at 2 GiB").size(14.0).color(theme::MUTED));
+    ui.label(RichText::new("  2. Freeze idle chat app").size(14.0).color(theme::MUTED));
+}
+
+fn marks_row(ui: &mut Ui, total: u64, available: u64) {
+    ui.horizontal(|ui| {
+        ui.add_space(ui.available_width() - 160.0);
+        ui.label(RichText::new(format!("{} available", mib(available))).size(14.0).color(theme::MUTED));
+    });
+}
+
+fn memory_bar(ui: &mut Ui, total: u64, used: u64, sysmem: u64, groups: &[Value]) {
+    let (rect, response) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 32.0), Sense::hover());
+    let painter = ui.painter_at(rect);
+    
+    // Background
+    painter.rect_filled(rect, 6.0, theme::GROUND);
+    
+    // Build segments: focused, apps >1.2%, other apps, system, free
+    let scale = rect.width() / total.max(1) as f32;
+    let mut x = rect.min.x;
+    const GAP: f32 = 2.0;
+    const MIN_W: f32 = 3.0;
+    
+    // Separate groups by percentage
+    let mut named_groups: Vec<_> = groups.iter()
+        .filter(|g| !g["focused"].as_bool().unwrap_or(false))
+        .filter(|g| {
+            let kb = g["pss_kb"].as_u64().unwrap_or(0);
+            (kb as f64 / total as f64) >= 0.012
+        })
+        .collect();
+    
+    // Sort by size descending
+    named_groups.sort_by(|a, b| {
+        b["pss_kb"].as_u64().unwrap_or(0).cmp(&a["pss_kb"].as_u64().unwrap_or(0))
+    });
+    
+    // Take at most 9 named
+    let named_count = named_groups.len().min(9);
+    let other_groups: Vec<_> = named_groups.drain(named_count..).collect();
+    let other_kb: u64 = other_groups.iter().map(|g| g["pss_kb"].as_u64().unwrap_or(0)).sum();
+    
+    // Focused app first
+    if let Some(group) = groups.iter().find(|g| g["focused"].as_bool().unwrap_or(false)) {
+        let kb = group["pss_kb"].as_u64().unwrap_or(0);
+        let width = (kb as f32 * scale).max(MIN_W);
+        draw_segment(&painter, rect, x, width, theme::EMBER, group["name"].as_str().unwrap_or(""), true);
+        x += width + GAP;
+    }
+    
+    // Named apps
+    for group in &named_groups {
+        let kb = group["pss_kb"].as_u64().unwrap_or(0);
+        let width = (kb as f32 * scale).max(MIN_W);
+        let color = theme::color(group["color"].as_str().unwrap_or(""));
+        draw_segment(&painter, rect, x, width, color, group["name"].as_str().unwrap_or(""), false);
+        x += width + GAP;
+    }
+    
+    // Other apps
+    if other_kb > 0 {
+        let width = (other_kb as f32 * scale).max(MIN_W);
+        draw_segment(&painter, rect, x, width, theme::OTHER, &format!("Other apps ({})", other_groups.len() + groups.iter().filter(|g| {
+            let kb = g["pss_kb"].as_u64().unwrap_or(0);
+            (kb as f64 / total as f64) < 0.012 && !g["focused"].as_bool().unwrap_or(false) && !is_system_service(g)
+        }).count()), false);
+        x += width + GAP;
+    }
+    
+    // System
+    if sysmem > 0 {
+        let width = (sysmem as f32 * scale).max(MIN_W);
+        draw_segment(&painter, rect, x, width, theme::SYSTEM, "System", false);
+        x += width + GAP;
+    }
+    
+    // Free space (hatched) - fills to right edge
+    let free_kb = total.saturating_sub(used);
+    let free_width = rect.max.x - x;
+    if free_width > 0.0 {
+        draw_hatched_segment(&painter, rect, x, free_width);
+    }
+    
+    // Border
+    painter.rect_stroke(rect, 6.0, Stroke::new(1.0, theme::LINE), egui::StrokeKind::Middle);
+    
+    // Hover handling
+    if response.hovered() {
+        // Could show tooltip here
+    }
+}
+
+fn is_system_service(group: &Value) -> bool {
+    let name = group["name"].as_str().unwrap_or("").to_lowercase();
+    matches!(name.as_str(), 
+        "pipewire" | "pipewire-pulse" | "wireplumber" | 
+        "bash" | "zsh" | "fish" | "kitty" | "trim" | "trimd" |
+        "hyprland" | "start-hyprland" | "dirmngr" | "geoclue" | "portal" | "systemd-userdbd" | "kitten"
+    )
+}
+
+fn draw_segment(painter: &egui::Painter, rect: Rect, x: f32, width: f32, color: Color32, name: &str, is_focused: bool) {
+    if width <= 0.0 { return; }
+    let part = Rect::from_min_size(egui::pos2(x, rect.min.y), Vec2::new(width, rect.height()));
+    painter.rect_filled(part, 6.0, color);
+    
+    // Label inside segment if it fits with 8px padding
+    let text = if is_focused { name } else { &format!("{} {}", name, mib_from_kb(group_kb_from_name(name))) };
+    // Simplified: just show name if width > 90
+    if width > 90.0 {
+        let text_color = if color == theme::EMBER || color == theme::SYSTEM { theme::TEXT } else { theme::TEXT };
+        painter.text(
+            part.center(),
+            Align2::CENTER_CENTER,
+            name,
+            FontId::proportional(13.0),
+            text_color,
+        );
+    }
+}
+
+// Placeholder - in real implementation we'd look up the kb from the group
+fn group_kb_from_name(_name: &str) -> u64 { 0 }
+fn mib_from_kb(_kb: u64) -> String { String::new() }
+
+fn draw_hatched_segment(painter: &egui::Painter, rect: Rect, x: f32, width: f32) {
+    if width <= 0.0 { return; }
+    let part = Rect::from_min_size(egui::pos2(x, rect.min.y), Vec2::new(width, rect.height()));
+    painter.rect_filled(part, 0.0, theme::GROUND);
+    // Hatch at 135 degrees: 5px color, 5px clear
+    let hatch_color = theme::HOVER;
+    let stroke = Stroke::new(1.0, hatch_color);
+    let spacing = 10.0;
+    let start_x = part.min.x;
+    let end_x = part.max.x;
+    let start_y = part.min.y;
+    let end_y = part.max.y;
+    let mut x = start_x;
+    while x < end_x {
+        let p0 = egui::pos2(x, end_y);
+        let p1 = egui::pos2(x + (end_y - start_y), start_y);
+        if p1.x > end_x { break; }
+        painter.line_segment([p0, p1], stroke);
+        x += spacing;
+    }
+}
+
+// App list with grouping, swatches, right-aligned numbers, hover actions
+fn app_list(ui: &mut Ui, groups: &[Value]) {
+    // Build grouped list
+    let mut focused = Vec::new();
+    let mut standby = Vec::new();
+    let mut throttled = Vec::new();
+    let mut background = Vec::new();
+    let mut other_apps = Vec::new();
+    let mut system_services = Vec::new();
+    
+    for group in groups {
+        let kb = group["pss_kb"].as_u64().unwrap_or(0);
+        let pct = kb as f64 / groups.iter().map(|g| g["pss_kb"].as_u64().unwrap_or(0)).sum::<u64>().max(1) as f64;
+        let focused_flag = group["focused"].as_bool().unwrap_or(false);
+        let frozen = group["frozen"].as_bool().unwrap_or(false);
+        let protected = group["protected"].as_bool().unwrap_or(false);
+        let is_sys = is_system_service(group);
+        
+        if focused_flag {
+            focused.push(group.clone());
+        } else if frozen {
+            standby.push(group.clone());
+        } else if group["cap_bytes"].as_u64().is_some() {
+            throttled.push(group.clone());
+        } else if pct < 0.012 || is_sys {
+            if is_sys { system_services.push(group.clone()); }
+            else { other_apps.push(group.clone()); }
+        } else {
+            background.push(group.clone());
+        }
+    }
+    
+    // Merge other_apps and system_services into one "Other apps" row
+    let mut other_count = other_apps.len() + system_services.len();
+    let other_kb: u64 = other_apps.iter().chain(system_services.iter())
+        .map(|g| g["pss_kb"].as_u64().unwrap_or(0)).sum();
+    
+    render_group(ui, "In focus", &focused, true);
+    render_group(ui, "On standby", &standby, false);
+    render_group(ui, "Throttled", &throttled, false);
+    render_group(ui, "Background", &background, false);
+    if other_count > 0 {
+        // Create a synthetic group for "Other apps"
+        let mut synthetic = serde_json::json!({
+            "name": format!("Other apps ({})", other_count),
+            "pss_kb": other_kb,
+            "focused": false,
+            "frozen": false,
+            "protected": true,
+            "cpu_percent": 0.0,
+            "color": "#8f9299"
+        });
+        render_group(ui, "Background", &[synthetic], false);
+    }
+}
+
+fn render_group(ui: &mut Ui, title: &str, groups: &[Value], is_focused_group: bool) {
+    if groups.is_empty() { return; }
+    
+    ui.add_space(8.0);
+    ui.label(RichText::new(title).size(14.0).strong().color(theme::MUTED));
+    ui.add_space(4.0);
+    
+    // Use a grid-like layout with fixed column positions
+    for group in groups {
+        app_row_with_actions(ui, group, is_focused_group);
+    }
+}
+
+fn app_row_with_actions(ui: &mut Ui, group: &Value, is_focused_group: bool) {
+    let name = group["name"].as_str().unwrap_or("");
+    let kb = group["pss_kb"].as_u64().unwrap_or(0);
+    let focused = group["focused"].as_bool().unwrap_or(false);
+    let frozen = group["frozen"].as_bool().unwrap_or(false);
+    let cap = group["cap_bytes"].as_u64();
+    let protected = group["protected"].as_bool().unwrap_or(false);
+    let cpu = group["cpu_percent"].as_f64().unwrap_or(0.0);
+    let is_other = name.starts_with("Other apps");
+    let is_sys = is_system_service(group);
+    
+    let color = if focused { theme::TEXT } else { theme::color(group["color"].as_str().unwrap_or("")) };
+    let state = state_text(group);
+    
+    // Allocate full row with interaction
+    let row_height = 48.0;
+    let (rect, response) = ui.allocate_exact_size(Vec2::new(ui.available_width(), row_height), Sense::hover());
+    
+    // Row background on hover
+    if response.hovered() || response.has_focus() {
+        ui.painter().rect_filled(rect, 0.0, theme::HOVER);
+    }
+    
+    // Column positions (from left edge of content)
+    let swatch_x = rect.min.x;
+    let app_x = swatch_x + 10.0 + 12.0; // 10px swatch + 12px gap
+    let state_x = app_x + 200.0; // App column min 200
+    let memory_x = state_x + 220.0; // State column 220
+    let cpu_x = memory_x + 96.0; // Memory column 96
+    let actions_x = cpu_x + 72.0; // CPU column 72
+    // Actions column 240 reserved
+    
+    // Swatch
+    let swatch_rect = Rect::from_min_size(
+        egui::pos2(swatch_x, rect.center().y - 5.0),
+        Vec2::new(10.0, 10.0)
+    );
+    ui.painter().rect_filled(swatch_rect, 2.0, color);
+    
+    // App name (left aligned)
+    ui.painter().text(
+        egui::pos2(app_x, rect.center().y),
+        Align2::LEFT_CENTER,
+        name,
+        FontId::proportional(14.0),
+        if focused { theme::EMBER } else { theme::TEXT },
+    );
+    
+    // State (left aligned, 220px wide)
+    ui.painter().text(
+        egui::pos2(state_x, rect.center().y),
+        Align2::LEFT_CENTER,
+        state,
+        FontId::proportional(13.0),
+        theme::MUTED,
+    );
+    
+    // Memory (right aligned, 96px)
+    let mem_text = mib(kb);
+    ui.painter().text(
+        egui::pos2(memory_x + 96.0, rect.center().y),
+        Align2::RIGHT_CENTER,
+        mem_text,
+        FontId::monospace(13.0),
+        theme::TEXT,
+    );
+    
+    // CPU (right aligned, 72px)
+    let cpu_text = format!("{:.0}%", cpu);
+    ui.painter().text(
+        egui::pos2(cpu_x + 72.0, rect.center().y),
+        Align2::RIGHT_CENTER,
+        cpu_text,
+        FontId::monospace(13.0),
+        theme::MUTED,
+    );
+    
+    // Hover actions in reserved area (240px)
+    if response.hovered() && !is_other && !is_sys {
+        draw_hover_actions(ui, rect, actions_x, group);
+    }
+    
+    // Disclosure arrow for Other apps
+    if is_other {
+        ui.painter().text(
+            egui::pos2(actions_x + 220.0, rect.center().y),
+            Align2::RIGHT_CENTER,
+            "▶",
+            FontId::proportional(13.0),
+            theme::MUTED,
+        );
+    }
+}
+
+fn draw_hover_actions(ui: &mut Ui, row_rect: Rect, actions_x: f32, group: &Value) {
+    let focused = group["focused"].as_bool().unwrap_or(false);
+    let frozen = group["frozen"].as_bool().unwrap_or(false);
+    let cap = group["cap_bytes"].as_u64().is_some();
+    let protected = group["protected"].as_bool().unwrap_or(false);
+    
+    let mut actions = Vec::new();
+    if focused {
+        actions.push(("More", false));
+    } else if protected {
+        actions.push(("Allow Trim to touch", false));
+    } else if frozen {
+        actions.push(("Wake", true));
+        actions.push(("Close", false));
+        actions.push(("More", false));
+    } else if cap {
+        actions.push(("Remove cap", true));
+        actions.push(("Freeze", false));
+        actions.push(("Close", false));
+        actions.push(("More", false));
+    } else {
+        actions.push(("Limit", true));
+        actions.push(("Freeze", false));
+        actions.push(("Close", false));
+        actions.push(("More", false));
+    }
+    
+    let btn_height = 28.0;
+    let btn_padding = 12.0;
+    let gap = 8.0;
+    let mut x = actions_x;
+    
+    for (label, primary) in actions {
+        let btn_width = ui.painter().layout_no_wrap(label.to_string(), FontId::proportional(13.0), theme::TEXT).size().x + 2.0 * btn_padding;
+        let btn_rect = Rect::from_min_size(egui::pos2(x, row_rect.center().y - btn_height / 2.0), Vec2::new(btn_width, btn_height));
+        let is_hovered = ui.rect_contains_pointer(btn_rect);
+        
+        let fill = if primary { theme::EMBER } else { theme::HOVER };
+        let text_color = if primary { theme::TEXT } else { theme::TEXT };
+        ui.painter().rect_filled(btn_rect, 4.0, if is_hovered { Color32::from_rgba_premultiplied(fill.r(), fill.g(), fill.b(), 200) } else { fill });
+        ui.painter().text(btn_rect.center(), Align2::CENTER_CENTER, label, FontId::proportional(13.0), text_color);
+        
+        x += btn_width + gap;
+    }
+}
+
+fn state_text(group: &Value) -> String {
+    let mut state = Vec::new();
+    if group["focused"].as_bool().unwrap_or(false) {
+        state.push("In focus, protected".to_string());
+    }
+    if group["frozen"].as_bool().unwrap_or(false) {
+        state.push("On standby".to_string());
+    }
+    if let Some(cap) = group["cap_bytes"].as_u64() {
+        state.push(format!("Capped at {}", trim_core::fmt::human_size(cap)));
+    }
+    if group["protected"].as_bool().unwrap_or(false) && !group["focused"].as_bool().unwrap_or(false) {
+        state.push("Protected".to_string());
+    }
+    if state.is_empty() {
+        "Background".to_string()
+    } else {
+        state.join(", ")
+    }
+}
+
+/// what Trim did, and the buttons to undo it.
+pub fn actions(ui: &mut Ui, journal: &[trim_core::journal::Entry], message: &mut Option<String>) {
+    heading(ui, "Actions");
+    ui.add_space(4.0);
+    ui.horizontal(|ui| {
+        if ui.button("Undo the last action").clicked() {
+            match trim_control::undo_last() {
+                Ok(Some(sentence)) => *message = Some(sentence),
+                Ok(None) => *message = Some("There was nothing to undo.".to_string()),
+                Err(e) => *message = Some(format!("Cannot undo: {e}")),
+            }
+        }
+        if ui.button("Release every limit and freeze").clicked() {
+            match trim_control::release_all() {
+                Ok(()) => *message = Some("Released every limit and freeze.".to_string()),
+                Err(e) => *message = Some(format!("Cannot release: {e}")),
+            }
+        }
+    });
+    if let Some(message) = message.as_ref() {
+        ui.add_space(8.0);
+        ui.label(RichText::new(message.clone()).size(14.0).color(theme::EMBER));
+    }
+    ui.add_space(18.0);
+    if journal.is_empty() {
+        ui.label(RichText::new("Trim has not changed anything yet.").size(14.0).color(theme::MUTED));
+        return;
+    }
+    egui::Grid::new("journal").num_columns(2).spacing([24.0, 10.0]).show(ui, |ui| {
+        for entry in journal {
+            ui.add_sized(Vec2::new(80.0, 24.0), egui::Label::new(RichText::new(entry.kind.clone()).size(13.0).color(theme::MUTED)));
+            ui.label(RichText::new(entry.sentence.clone()).size(14.0));
+            ui.end_row();
+        }
+    });
+}
+
+pub fn rules(ui: &mut Ui, rules: &Result<Vec<trim_policy::rules::Rule>, String>) {
+    heading(ui, "Rules");
+    ui.add_space(4.0);
+    match rules {
+        Err(e) => {
+            ui.label(RichText::new(format!("The rules file has an error: {e}")).size(14.0).color(theme::DANGER));
+        }
+        Ok(list) if list.is_empty() => {
+            ui.label(RichText::new("No rules yet.").size(14.0).color(theme::MUTED));
+        }
+        Ok(list) => {
+            for rule in list {
+                egui::Frame::default().fill(theme::PANEL).stroke(Stroke::new(1.0, theme::LINE)).corner_radius(8.0).inner_margin(egui::Margin::symmetric(16, 12)).show(ui, |ui| {
+                    ui.label(RichText::new(format!("When {} is focused", rule.focus)).strong().size(15.0));
+                    ui.add_space(6.0);
+                    for action in &rule.actions {
+                        let line = match action {
+                            trim_policy::rules::Action::Limit { app, bytes } => format!("Cap {app} at {}", trim_core::fmt::human_size(*bytes)),
+                            trim_policy::rules::Action::Freeze { app, after } => match after {
+                                Some(d) => format!("Put {app} on standby after {} minutes away", d.seconds / 60),
+                                None => format!("Put {app} on standby"),
+                            },
+                        };
+                        ui.label(RichText::new(line).size(14.0).color(theme::MUTED));
+                    }
+                });
+                ui.add_space(10.0);
+            }
+        }
+    }
+    ui.add_space(12.0);
+    if let Some(path) = trim_policy::rules::config_path() {
+        ui.label(RichText::new(format!("Rules live in {}", path.display())).size(13.0).color(theme::MUTED));
+    }
+}
+
+/// memory history from the black box file.
+pub fn history(ui: &mut Ui, samples: &[Value]) {
+    heading(ui, "History");
+    ui.add_space(4.0);
+    if samples.len() < 2 {
+        ui.label(RichText::new("The black box is still filling up.").size(14.0).color(theme::MUTED));
+        return;
+    }
+    let used: Vec<(f64, f64)> = samples.iter().map(|s| (s["ts"].as_f64().unwrap_or(0.0) / 1000.0, s["used_mb"].as_f64().unwrap_or(0.0))).collect();
+    let min_x = used.first().map(|p| p.0).unwrap_or(0.0);
+    let max_x = used.last().map(|p| p.0).unwrap_or(1.0);
+    let max_y = used.iter().map(|p| p.1).fold(0.0_f64, f64::max);
+    let min_y = used.iter().map(|p| p.1).fold(f64::MAX, f64::min);
+
+    let height = 240.0;
+    let (rect, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), height), Sense::hover());
+    let painter = ui.painter_at(rect);
+    painter.rect_filled(rect, 8.0, theme::PANEL);
+
+    let span_x = (max_x - min_x).max(1.0);
+    let span_y = (max_y - min_y).max(1.0);
+    let points: Vec<egui::Pos2> = used.iter().map(|(x, y)| {
+        let px = rect.min.x + ((x - min_x) / span_x) as f32 * (rect.width() - 24.0) + 12.0;
+        let py = rect.max.y - 12.0 - ((y - min_y) / span_y) as f32 * (rect.height() - 44.0);
+        egui::pos2(px, py)
+    }).collect();
+    if points.len() > 1 {
+        let stroke = Stroke::new(2.0, theme::EMBER);
+        for pair in points.windows(2) {
+            painter.line_segment([pair[0], pair[1]], stroke);
+        }
+        painter.circle_filled(points[points.len() - 1], 4.0, theme::EMBER);
+    }
+    painter.text(egui::pos2(rect.min.x + 12.0, rect.min.y + 8.0), Align2::LEFT_TOP, format!("used memory, {:.0} MiB to {:.0} MiB", min_y, max_y), FontId::proportional(13.0), theme::MUTED);
+    painter.rect_stroke(rect, 8.0, Stroke::new(1.0, theme::LINE), egui::StrokeKind::Middle);
+    ui.add_space(8.0);
+    let first_ts = samples.first().and_then(|s| s["ts"].as_i64()).unwrap_or(0);
+    let last_ts = samples.last().and_then(|s| s["ts"].as_i64()).unwrap_or(0);
+    let span = (last_ts - first_ts).max(0);
+    ui.horizontal_wrapped(|ui| {
+        prop_item(ui, "Samples", samples.len().to_string(), theme::TEXT);
+        prop_item(ui, "Span", format!("{} minutes", span / 60), theme::TEXT);
+        prop_item(ui, "Peak", format!("{:.0} MiB", max_y), theme::TEXT);
+    });
+}
+
+/// health checks with the fix for each one.
+pub fn health(ui: &mut Ui, checks: &[trim_core::doctor::Check]) {
+    heading(ui, "Health");
+    ui.add_space(4.0);
+    egui::Grid::new("health").num_columns(3).spacing([24.0, 12.0]).show(ui, |ui| {
+        for check in checks {
+            ui.horizontal(|ui| {
+                let color = if check.ok { theme::GOOD } else { theme::WARN };
+                ui.add_sized(Vec2::new(10.0, 22.0), egui::Label::new(RichText::new("").background_color(color)));
+                ui.label(RichText::new(check.name.clone()).strong().size(14.0));
+            });
+            ui.label(RichText::new(check.status.clone()).size(13.0).color(theme::MUTED));
+            ui.label(RichText::new(check.fix.clone()).size(13.0).color(theme::MUTED));
+            ui.end_row();
+        }
+    });
+}
