@@ -350,6 +350,7 @@ fn app_row_with_actions(ui: &mut Ui, group: &Value, is_focused_group: bool) {
     let cpu = group["cpu_percent"].as_f64().unwrap_or(0.0);
     let is_other = name.starts_with("Other apps");
     let is_sys = is_system_service(group);
+    let group_id = group["group_id"].as_str().unwrap_or("").to_string();
     
     let color = if focused { theme::TEXT } else { theme::color(group["color"].as_str().unwrap_or("")) };
     let state = state_text(group);
@@ -417,9 +418,9 @@ fn app_row_with_actions(ui: &mut Ui, group: &Value, is_focused_group: bool) {
         theme::MUTED,
     );
     
-    // Hover actions in reserved area (240px)
+    // Hover actions in reserved area (240px) - use actual interactive buttons
     if response.hovered() && !is_other && !is_sys {
-        draw_hover_actions(ui, rect, actions_x, group);
+        draw_hover_actions(ui, rect, actions_x, group, group_id, focused, frozen, cap.is_some(), protected);
     }
     
     // Disclosure arrow for Other apps
@@ -434,47 +435,83 @@ fn app_row_with_actions(ui: &mut Ui, group: &Value, is_focused_group: bool) {
     }
 }
 
-fn draw_hover_actions(ui: &mut Ui, row_rect: Rect, actions_x: f32, group: &Value) {
-    let focused = group["focused"].as_bool().unwrap_or(false);
-    let frozen = group["frozen"].as_bool().unwrap_or(false);
-    let cap = group["cap_bytes"].as_u64().is_some();
-    let protected = group["protected"].as_bool().unwrap_or(false);
-    
-    let mut actions = Vec::new();
-    if focused {
-        actions.push(("More", false));
-    } else if protected {
-        actions.push(("Allow Trim to touch", false));
-    } else if frozen {
-        actions.push(("Wake", true));
-        actions.push(("Close", false));
-        actions.push(("More", false));
-    } else if cap {
-        actions.push(("Remove cap", true));
-        actions.push(("Freeze", false));
-        actions.push(("Close", false));
-        actions.push(("More", false));
-    } else {
-        actions.push(("Limit", true));
-        actions.push(("Freeze", false));
-        actions.push(("Close", false));
-        actions.push(("More", false));
-    }
-    
+fn draw_hover_actions(ui: &mut Ui, row_rect: Rect, actions_x: f32, group: &Value, group_id: String, focused: bool, frozen: bool, has_cap: bool, protected: bool) {
     let btn_height = 28.0;
     let btn_padding = 12.0;
     let gap = 8.0;
     let mut x = actions_x;
+    let y = row_rect.center().y - btn_height / 2.0;
     
-    for (label, primary) in actions {
+    // Build action buttons based on state
+    let mut actions: Vec<(&str, bool, Box<dyn FnOnce()>)> = Vec::new();
+    
+    if focused {
+        actions.push(("More", false, Box::new(|| {})));
+    } else if protected {
+        actions.push(("Allow Trim to touch", false, Box::new(|| {
+            // TODO: remove from protected list
+        })));
+    } else if frozen {
+        actions.push(("Wake", true, Box::new(move || {
+            let gid = group_id.clone();
+            let _ = std::process::Command::new("trim").args(["wake", &gid]).status();
+        })));
+        actions.push(("Close", false, Box::new(move || {
+            let gid = group_id.clone();
+            let _ = std::process::Command::new("trim").args(["close", &gid]).status();
+        })));
+        actions.push(("More", false, Box::new(|| {})));
+    } else if has_cap {
+        actions.push(("Remove cap", true, Box::new(move || {
+            let gid = group_id.clone();
+            let _ = std::process::Command::new("trim").args(["unwrap", &gid]).status();
+        })));
+        actions.push(("Freeze", false, Box::new(move || {
+            let gid = group_id.clone();
+            let _ = std::process::Command::new("trim").args(["freeze", &gid]).status();
+        })));
+        actions.push(("Close", false, Box::new(move || {
+            let gid = group_id.clone();
+            let _ = std::process::Command::new("trim").args(["close", &gid]).status();
+        })));
+        actions.push(("More", false, Box::new(|| {})));
+    } else {
+        actions.push(("Limit", true, Box::new(move || {
+            let gid = group_id.clone();
+            let _ = std::process::Command::new("trim").args(["limit", &gid, "2GiB"]).status();
+        })));
+        actions.push(("Freeze", false, Box::new(move || {
+            let gid = group_id.clone();
+            let _ = std::process::Command::new("trim").args(["freeze", &gid]).status();
+        })));
+        actions.push(("Close", false, Box::new(move || {
+            let gid = group_id.clone();
+            let _ = std::process::Command::new("trim").args(["close", &gid]).status();
+        })));
+        actions.push(("More", false, Box::new(|| {})));
+    }
+    
+    for (label, primary, on_click) in actions {
         let btn_width = ui.painter().layout_no_wrap(label.to_string(), FontId::proportional(13.0), theme::TEXT).size().x + 2.0 * btn_padding;
-        let btn_rect = Rect::from_min_size(egui::pos2(x, row_rect.center().y - btn_height / 2.0), Vec2::new(btn_width, btn_height));
-        let is_hovered = ui.rect_contains_pointer(btn_rect);
+        let btn_rect = Rect::from_min_size(egui::pos2(x, y), Vec2::new(btn_width, btn_height));
+        
+        // Check if button is clicked
+        let clicked = ui.rect_contains_pointer(btn_rect) && ui.input(|i| i.pointer.button_clicked(egui::PointerButton::Primary));
         
         let fill = if primary { theme::EMBER } else { theme::HOVER };
-        let text_color = if primary { theme::TEXT } else { theme::TEXT };
-        ui.painter().rect_filled(btn_rect, 4.0, if is_hovered { Color32::from_rgba_premultiplied(fill.r(), fill.g(), fill.b(), 200) } else { fill });
+        let text_color = theme::TEXT;
+        let hovered = ui.rect_contains_pointer(btn_rect);
+        let final_fill = if hovered { 
+            Color32::from_rgba_premultiplied(fill.r(), fill.g(), fill.b(), 200) 
+        } else { fill };
+        
+        ui.painter().rect_filled(btn_rect, 4.0, final_fill);
         ui.painter().text(btn_rect.center(), Align2::CENTER_CENTER, label, FontId::proportional(13.0), text_color);
+        
+        if clicked {
+            on_click();
+            ui.ctx().request_repaint();
+        }
         
         x += btn_width + gap;
     }
