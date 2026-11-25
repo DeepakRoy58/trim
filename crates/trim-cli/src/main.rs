@@ -229,6 +229,39 @@ fn main() -> Result<()> {
                 Err(e) => eprintln!("cannot close: {e}"),
             }
         }
+        "events" => {
+            trim_core::events::events_stream()?;
+        }
+        "notify" => {
+            let sub = args.get(2).map(|s| s.as_str()).unwrap_or("test");
+            match sub {
+                "test" => {
+                    let id = trim_core::notifications::notify_info("Trim test", "Notifications are working!").map_err(|e| anyhow::anyhow!(e))?;
+                    println!("sent notification id: {id}");
+                }
+                "question" => {
+                    let app = args.get(3).map(|s| s.as_str()).unwrap_or("TestApp");
+                    let id = trim_core::notifications::notify_question(app, "Memory pressure is high. Limit this app?").map_err(|e| anyhow::anyhow!(e))?;
+                    println!("sent question id: {id}");
+                }
+                _ => println!("usage: trim notify [test|question] [app]"),
+            }
+        }
+        "pause" => {
+            let dur = args.get(2).map(|s| s.parse::<u64>().unwrap_or(3600)).unwrap_or(3600);
+            if let Some(s) = fetch("pause") {
+                println!("paused for {}s: {}", dur, s);
+            } else {
+                println!("trimd not running");
+            }
+        }
+        "resume" => {
+            if let Some(s) = fetch("resume") {
+                println!("resumed: {}", s);
+            } else {
+                println!("trimd not running");
+            }
+        }
         _ => println!("unknown command: {cmd}"),
     }
     Ok(())
