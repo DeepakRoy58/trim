@@ -200,7 +200,30 @@ fn main() -> Result<()> {
                         KeyCode::Char('q') => break,
                         KeyCode::Char('j') | KeyCode::Down => { if state.selected_idx + 1 < state.groups().len() { state.selected_idx += 1; if state.selected_idx >= state.scroll_offset + 12 { state.scroll_offset += 1; } } }
                         KeyCode::Char('k') | KeyCode::Up => { if state.selected_idx > 0 { state.selected_idx -= 1; if state.selected_idx < state.scroll_offset { state.scroll_offset = state.scroll_offset.saturating_sub(1); } } }
-                        KeyCode::Char('l') => {} KeyCode::Char('f') => {} KeyCode::Char('w') => {} KeyCode::Char('u') => {} KeyCode::Char('/') => {} _ => {}
+                        KeyCode::Char('l') => {
+                            if let Some(g) = state.groups().get(state.selected_idx) {
+                                let name = g["name"].as_str().unwrap_or("");
+                                let group_id = g["group_id"].as_str().unwrap_or("");
+                                let _ = std::process::Command::new("trim").args(["limit", group_id, "2GiB"]).status();
+                            }
+                        }
+                        KeyCode::Char('f') => {
+                            if let Some(g) = state.groups().get(state.selected_idx) {
+                                let name = g["name"].as_str().unwrap_or("");
+                                let group_id = g["group_id"].as_str().unwrap_or("");
+                                let _ = std::process::Command::new("trim").args(["freeze", group_id]).status();
+                            }
+                        }
+                        KeyCode::Char('w') => {
+                            if let Some(g) = state.groups().get(state.selected_idx) {
+                                let group_id = g["group_id"].as_str().unwrap_or("");
+                                let _ = std::process::Command::new("trim").args(["wake", group_id]).status();
+                            }
+                        }
+                        KeyCode::Char('u') => {
+                            let _ = std::process::Command::new("trim").args(["undo"]).status();
+                        }
+                        _ => {}
                     }
                 }
             }
