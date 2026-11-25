@@ -1,0 +1,86 @@
+name: bug report
+description: file a bug report with trim doctor output
+title: "[bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        please run `trim doctor --report` and paste the output below. this gives us kernel, cgroup, psi, helper, and trim version info.
+
+  - type: textarea
+    id: doctor-report
+    attributes:
+      label: trim doctor --report output
+      description: paste the full output of `trim doctor --report`
+      placeholder: |
+        trim doctor report
+        ==================
+        machine: ...
+        kernel: ...
+        ...
+      render: text
+    validations:
+      required: true
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: what happened
+      description: what did you do, what did you expect, what happened instead
+      placeholder: |
+        i ran `trim limit firefox 2gib` and...
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: steps to reproduce
+      placeholder: |
+        1. start trimd
+        2. run trim limit firefox 2gib
+        3. ...
+
+  - type: dropdown
+    id: distro
+    attributes:
+      label: distribution
+      options:
+        - arch linux
+        - debian
+        - ubuntu
+        - fedora
+        - opensuse
+        - nixos
+        - other
+    validations:
+      required: true
+
+  - type: input
+    id: kernel
+    attributes:
+      label: kernel version
+      placeholder: "6.11.5-arch1-1"
+    validations:
+      required: true
+
+  - type: input
+    id: compositor
+    attributes:
+      label: compositor / window manager
+      placeholder: "hyprland"
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: checklist
+    attributes:
+      label: checklist
+      options:
+        - label: i ran `trim doctor --report` and pasted output above
+          required: true
+        - label: i searched existing issues and found no duplicate
+          required: true
+        - label: i am on the latest main branch
+          required: true
