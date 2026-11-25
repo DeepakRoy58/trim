@@ -86,13 +86,15 @@ impl eframe::App for App {
             .resizable(false)
             .frame(sidebar_frame)
             .show(ui, |ui| {
-                // App icon (24px) + "Trim" (15px weight 500)
-                ui.horizontal(|ui| {
+                // Centered icon (24px) + "trim" (15px weight 500) centered
+                ui.vertical_centered(|ui| {
+                    ui.add_space(8.0);
+                    // App icon placeholder - 24x24
                     ui.add_space(24.0);
                     ui.add_space(8.0);
-                    ui.label(RichText::new("Trim").strong().size(15.0).color(theme::EMBER));
+                    ui.label(RichText::new("trim").strong().size(15.0).color(theme::EMBER));
                 });
-                ui.add_space(16.0);
+                ui.add_space(20.0);
                 
                 // Search button: 36px high, full width, 1px border
                 let search_btn = egui::Button::new(RichText::new("Search").size(14.0))
@@ -120,8 +122,8 @@ impl eframe::App for App {
                 }
                 ui.add_space(8.0);
                 
-                // Footer pinned to bottom: "Trim uses" in 13px muted above value in 15px
-                ui.with_layout(egui::Layout::bottom_up(egui::Align::LEFT), |ui| {
+                // Footer pinned to bottom: "trim uses" in 13px muted above value in 15px
+                ui.with_layout(egui::Layout::bottom_up(egui::Align::Center), |ui| {
                     match &self.sample {
                         Some(sample) => {
                             let trim_kb: u64 = sample["app_groups"]
@@ -134,10 +136,10 @@ impl eframe::App for App {
                                 })
                                 .unwrap_or(0);
                             ui.label(RichText::new(pages::mib(trim_kb)).strong().size(15.0).color(theme::TEXT));
-                            ui.label(RichText::new("Trim uses").size(13.0).color(theme::MUTED));
+                            ui.label(RichText::new("trim uses").size(13.0).color(theme::MUTED));
                         }
                         None => {
-                            ui.label(RichText::new("Trim not running").size(13.0).color(theme::WARN));
+                            ui.label(RichText::new("trim not running").size(13.0).color(theme::WARN));
                         }
                     }
                 });
