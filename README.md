@@ -6,7 +6,16 @@
  </p>
 </div>
 
-[why i built this](#why-i-built-this) | [what works today](#what-works-today) | [how trim decides](#how-trim-decides) | [the engineering inside](#the-engineering-inside) | [keeping trim small](#keeping-trim-small) | [is trim safe](#is-trim-safe) | [build it](#build-and-run) | [contributing](#contributing)
+<h5 align="center">
+  <a href="#why-i-built-this">why i built this</a> |
+  <a href="#what-works-today">what works today</a> |
+  <a href="#how-trim-decides">how trim decides</a> |
+  <a href="#the-engineering-inside">the engineering inside</a> |
+  <a href="#keeping-trim-small">keeping trim small</a> |
+  <a href="#is-trim-safe">is trim safe</a> |
+  <a href="#build-and-run">build it</a> |
+  <a href="#contributing">contributing</a>
+</h5>
  
 ## what it is
  
