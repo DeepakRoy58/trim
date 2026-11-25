@@ -5,7 +5,7 @@ edition = "2021"
 
 [dependencies]
 ratatui = "0.29"
-crossterm = "0.28"
+crossterm = "0.29"
 serde_json = "1"
 trim-core = { path = "../trim-core" }
 trim-proto = { path = "../trim-proto" }
