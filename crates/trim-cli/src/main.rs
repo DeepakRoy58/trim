@@ -3,6 +3,11 @@ use anyhow::Result;
 use std::io::{Read, Write};
 use std::os::unix::net::UnixStream;
 
+fn get_groups(s: &serde_json::Value) -> &Vec<serde_json::Value> {
+    static EMPTY: Vec<serde_json::Value> = Vec::new();
+    s["app_groups"].as_array().unwrap_or(&EMPTY)
+}
+
 fn fetch(cmd: &str) -> Option<serde_json::Value> {
     let runtime = std::env::var("XDG_RUNTIME_DIR").unwrap_or_else(|_| "/tmp".into());
     let mut s = UnixStream::connect(format!("{runtime}/trim.sock")).ok()?;
@@ -31,11 +36,15 @@ fn fmt_after(d: Option<trim_policy::rules::Duration>) -> String {
     }
 }
 
-// rust ignores SIGPIPE, so piping to head would panic. restore the default.
-fn restore_sigpipe() {
-    unsafe {
-        libc::signal(libc::SIGPIPE, libc::SIG_DFL);
-    }
+fn parse_size(s: &str) -> Option<u64> {
+    let s = s.trim();
+    if let Some(n) = s.strip_suffix("GiB") { return n.trim().parse::<f64>().ok().map(|v| (v * 1024.0 * 1024.0 * 1024.0) as u64); }
+    if let Some(n) = s.strip_suffix("MiB") { return n.trim().parse::<f64>().ok().map(|v| (v * 1024.0 * 1024.0) as u64); }
+    if let Some(n) = s.strip_suffix("KiB") { return n.trim().parse::<f64>().ok().map(|v| (v * 1024.0) as u64); }
+    if let Some(n) = s.strip_suffix("GB") { return n.trim().parse::<u64>().ok().map(|v| v * 1000 * 1000 * 1000); }
+    if let Some(n) = s.strip_suffix("MB") { return n.trim().parse::<u64>().ok().map(|v| v * 1000 * 1000); }
+    if let Some(n) = s.strip_suffix("KB") { return n.trim().parse::<u64>().ok().map(|v| v * 1000); }
+    s.parse::<u64>().ok()
 }
 
 fn main() -> Result<()> {
@@ -120,7 +129,8 @@ fn main() -> Result<()> {
         }
         "apps" => {
             if let Some(s) = fetch("sample") {
-                for g in s["app_groups"].as_array().unwrap_or(&vec![]).iter() {
+                let groups = get_groups(&s);
+                for g in groups {
                     println!("{}: {} {}", g["name"].as_str().unwrap_or(""), gib(g["pss_kb"].as_u64().unwrap_or(0)), if g["focused"].as_bool().unwrap_or(false) { "(focused)" } else { "" });
                 }
             } else { println!("trimd not running"); }
@@ -165,7 +175,68 @@ fn main() -> Result<()> {
             println!("starting {} (used: {})...", cmd_args[0], gib(used));
             let _ = std::process::Command::new(&cmd_args[0]).args(&cmd_args[1..]).status();
         }
+        "limit" => {
+            let app = args.get(2).map(|s| s.as_str()).unwrap_or("");
+            let size = args.get(3).map(|s| s.as_str()).unwrap_or("");
+            if app.is_empty() || size.is_empty() { println!("usage: trim limit <app> <size>"); return Ok(()); }
+            let bytes = parse_size(size).unwrap_or(0);
+            if bytes == 0 { println!("invalid size: {size}"); return Ok(()); }
+            let s = fetch("sample").unwrap_or_default();
+            let groups = get_groups(&s);
+            let group = groups.iter().find(|g| g["name"].as_str() == Some(app));
+            let group_id = group.and_then(|g| g["group_id"].as_str()).unwrap_or("");
+            let pids: Vec<u32> = group.and_then(|g| g["pids"].as_array()).map(|p| p.iter().filter_map(|v| v.as_u64().map(|x| x as u32)).collect()).unwrap_or_default();
+            match trim_control::limit(group_id, &pids, bytes) {
+                Ok(_) => println!("Capped {app} at {size}"),
+                Err(e) => eprintln!("cannot limit: {e}"),
+            }
+        }
+        "freeze" => {
+            let app = args.get(2).map(|s| s.as_str()).unwrap_or("");
+            if app.is_empty() { println!("usage: trim freeze <app>"); return Ok(()); }
+            let s = fetch("sample").unwrap_or_default();
+            let groups = get_groups(&s);
+            let group = groups.iter().find(|g| g["name"].as_str() == Some(app));
+            let group_id = group.and_then(|g| g["group_id"].as_str()).unwrap_or("");
+            let pids: Vec<u32> = group.and_then(|g| g["pids"].as_array()).map(|p| p.iter().filter_map(|v| v.as_u64().map(|x| x as u32)).collect()).unwrap_or_default();
+            match trim_control::freeze(group_id, &pids) {
+                Ok(_) => println!("Froze {app}"),
+                Err(e) => eprintln!("cannot freeze: {e}"),
+            }
+        }
+        "wake" => {
+            let app = args.get(2).map(|s| s.as_str()).unwrap_or("");
+            if app.is_empty() { println!("usage: trim wake <app>"); return Ok(()); }
+            let s = fetch("sample").unwrap_or_default();
+            let groups = get_groups(&s);
+            let group = groups.iter().find(|g| g["name"].as_str() == Some(app));
+            let group_id = group.and_then(|g| g["group_id"].as_str()).unwrap_or("");
+            match trim_control::resume(group_id) {
+                Ok(_) => println!("Woke {app}"),
+                Err(e) => eprintln!("cannot wake: {e}"),
+            }
+        }
+        "close" => {
+            let app = args.get(2).map(|s| s.as_str()).unwrap_or("");
+            if app.is_empty() { println!("usage: trim close <app>"); return Ok(()); }
+            let s = fetch("sample").unwrap_or_default();
+            let groups = get_groups(&s);
+            let group = groups.iter().find(|g| g["name"].as_str() == Some(app));
+            let group_id = group.and_then(|g| g["group_id"].as_str()).unwrap_or("");
+            let pids: Vec<u32> = group.and_then(|g| g["pids"].as_array()).map(|p| p.iter().filter_map(|v| v.as_u64().map(|x| x as u32)).collect()).unwrap_or_default();
+            match trim_control::quit(group_id, pids.first().copied().unwrap_or(0), &pids) {
+                Ok(_) => println!("Closed {app}"),
+                Err(e) => eprintln!("cannot close: {e}"),
+            }
+        }
         _ => println!("unknown command: {cmd}"),
     }
     Ok(())
+}
+
+// restore_sigpipe at the end
+fn restore_sigpipe() {
+    unsafe {
+        libc::signal(libc::SIGPIPE, libc::SIG_DFL);
+    }
 }
