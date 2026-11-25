@@ -12,16 +12,16 @@ Trim is a daemon and a few front ends. The daemon is the product; the front ends
 - `trim`: the terminal UI.
 - `trim-gui`: the egui window.
 
-## Measured numbers (2026-11-24)
+## Measured numbers (2026-11-25)
 
 | process | PSS |
 |---|---|
-| trimd | 13 MiB (measured) |
-| trim (terminal UI) | 8 MiB (estimated) |
-| trim-gui (window) | 35 MiB (measured) |
+| trimd | 4 MiB (measured) |
+| trim (terminal UI) | 0.5 MiB (measured) |
+| trim-gui (window) | 6.2 MiB (measured) |
 
 ```
-$ ./target/debug/trim status
+$ ./target/release/trim status
 used: 4.30 of 7.54
 pressure: 1.2
 stall_s: 142

@@ -1,0 +1,74 @@
+# Release workflow for trim
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build:
+    name: Build release artifacts
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+      - name: Build release
+        run: cargo build --workspace --release --locked
+      - name: Build trim-apply release
+        run: cargo build --release -p trim-apply
+      - name: Create artifacts directory
+        run: mkdir -p artifacts
+      - name: Copy binaries
+        run: |
+          mkdir -p artifacts/v0.1.0
+          cp target/release/trim artifacts/v0.1.0/
+          cp target/release/trimd artifacts/v0.1.0/
+          cp target/release/trim-apply artifacts/v0.1.0/
+          cp target/release/trim-tui artifacts/v0.1.0/
+          cp target/release/trim-gui artifacts/v0.1.0/
+      - name: Create tarball
+        run: |
+          cd artifacts
+          tar -caf trim-v${{ github.ref_name }}.tar.zst v0.1.0/
+      - name: Generate SHA256SUMS
+        run: |
+          cd artifacts
+          sha256sum v0.1.0/* > SHA256SUMS
+          cat SHA256SUMS
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: trim-release
+          path: artifacts/
+          retention-days: 30
+
+  release:
+    name: Create GitHub Release
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: trim-release
+          path: artifacts
+      - name: Create Release
+        uses: softprops/action-gh-release@v1
+        with:
+          files: |
+            artifacts/trim-v${{ github.ref_name }}.tar.zst
+            artifacts/SHA256SUMS
+          draft: false
+          prerelease: false
+          generate_release_notes: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
