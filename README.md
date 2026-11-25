@@ -1,4 +1,6 @@
-# trim
+<img width="128" height="128" alt="128x128" src="https://github.com/user-attachments/assets/a4256e2d-e757-4bf7-b4c4-4628006ab9ae" />
+
+# Trim
  
 trim shows which apps are eating your memory, never touches the one you are using, and lets you cap or freeze the rest, so a linux laptop with little memory stays smooth. automatic standby for idle apps is the next big piece.
  
@@ -146,19 +148,5 @@ cargo build --workspace --release
  
 see [contributing.md](contributing.md) for how to build, test, and send changes. every commit must be small, pass tests, and follow the commit message rules. the test suite includes replay tests against real traces so nothing breaks silently.
  
----
- 
-logo:
- 
-```
-   ████████╗███████╗███████╗███╗   ██╗██████╗ ███████╗
-   ╚══██╔══╝██╔════╝██╔════╝████╗  ██║██╔══██╗██╔════╝
-      ██║   █████╗  ███████╗██╔██╗ ██║██║  ██║█████╗  
-      ██║   ██╔══╝  ╚════██║██║██╗██║██║  ██║██╔══╝  
-      ██║   ███████╗███████║██║╚██╗██║██████╔╝███████╗
-      ╚═╝   ╚══════╝╚══════╝╚═╝ ╚══╝╚══════╝╚══════╝
-      
-      t r i m
-      
-      keeps the app you are using fast
-```
+---<img width="512" height="512" alt="icon" src="https://github.com/user-attachments/assets/7e0b73de-a09e-4d77-8289-e960ffb3c1de" />
+<img width="512" height="512" alt="icon" src="https://github.com/user-attachments/assets/86f652c7-dd77-4048-a6bd-fe436ccccafc" />
