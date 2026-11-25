@@ -147,6 +147,3 @@ cargo build --workspace --release
 ## contributing
  
 see [contributing.md](contributing.md) for how to build, test, and send changes. every commit must be small, pass tests, and follow the commit message rules. the test suite includes replay tests against real traces so nothing breaks silently.
- 
----<img width="512" height="512" alt="icon" src="https://github.com/user-attachments/assets/7e0b73de-a09e-4d77-8289-e960ffb3c1de" />
-<img width="512" height="512" alt="icon" src="https://github.com/user-attachments/assets/86f652c7-dd77-4048-a6bd-fe436ccccafc" />
