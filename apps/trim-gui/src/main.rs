@@ -154,7 +154,10 @@ impl eframe::App for App {
                                 .as_array()
                                 .map(|groups| {
                                     groups.iter()
-                                        .filter(|g| g["name"].as_str() == Some("trim-gui") || g["name"].as_str() == Some("trim"))
+                                        .filter(|g| {
+                                            let name = g["name"].as_str().unwrap_or("").to_lowercase();
+                                            name.contains("trim") || name.contains("trim-gui") || name.contains("trim-tui")
+                                        })
                                         .map(|g| g["pss_kb"].as_u64().unwrap_or(0))
                                         .sum()
                                 })
