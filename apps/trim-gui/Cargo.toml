@@ -1,19 +1,13 @@
 [package]
-name = "trim-ui-spike"
+name = "trim-gui"
 version = "0.1.0"
 edition = "2021"
 
 [dependencies]
-eframe = { version = "0.37", default-features = false, features = ["glow", "wayland", "x11"] }
+eframe = { version = "0.37", default-features = false, features = ["glow", "wayland", "x11", "default_fonts", "system_fonts"] }
 egui = "0.37"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-
-[profile.release]
-lto = "fat"
-codegen-units = 1
-panic = "abort"
-opt-level = "s"
-strip = true
-
-[workspace]
+trim-core = { path = "../../crates/trim-core" }
+trim-control = { path = "../../crates/trim-control" }
+trim-policy = { path = "../../crates/trim-policy" }
