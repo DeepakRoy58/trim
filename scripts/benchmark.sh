@@ -148,3 +148,78 @@ fn main() {
         thread::sleep(Duration::from_millis(100));
     }
 }
+EOF
+
+cargo build --release --manifest-path "$WORKLOAD_DIR/Cargo.toml" 2>&1 | tail -5
+
+PROBE_BIN="$WORKLOAD_DIR/target/release/probe"
+HOG_BIN="$WORKLOAD_DIR/target/release/hog"
+
+# run one configuration
+run_config() {
+    local name=$1
+    local trim_mode=$2
+    
+    echo "=== running $name ($trim_mode) ==="
+    
+    pkill -f "probe$" 2>/dev/null || true
+    pkill -f "hog$" 2>/dev/null || true
+    pkill -f "trimd$" 2>/dev/null || true
+    pkill -f "earlyoom$" 2>/dev/null || true
+    sleep 2
+    
+    local earlyoom_pid=""
+    local trimd_pid=""
+    local hog_pids=()
+    
+    "$HOG_BIN" 500 sequential 300 >/dev/null 2>&1 & hog_pids+=($!)
+    "$HOG_BIN" 300 random 300 >/dev/null 2>&1 & hog_pids+=($!)
+    "$HOG_BIN" 200 idle 300 >/dev/null 2>&1 & hog_pids+=($!)
+    
+    case $trim_mode in
+        earlyoom)
+            if [[ -x "$EARLYOOM" ]]; then
+                "$EARLYOOM" -m 5 -k 10 >/dev/null 2>&1 &
+                earlyoom_pid=$!
+            fi
+            ;;
+        trim)
+            "$TRIMD" >/tmp/trimd-bench.log 2>&1 &
+            trimd_pid=$!
+            sleep 2
+            ;;
+    esac
+    
+    sleep 5
+    
+    "$PROBE_BIN" 100 50 300 >"/tmp/probe-$name.log" 2>&1 &
+    local probe_pid=$!
+    
+    wait $probe_pid
+    local probe_output=$(cat "/tmp/probe-$name.log")
+    
+    local stall_s=$(awk '/^total / {print $2/1000000}' /proc/pressure/memory 2>/dev/null || echo 0)
+    
+    kill $probe_pid 2>/dev/null || true
+    for pid in "${hog_pids[@]}"; do kill $pid 2>/dev/null || true; done
+    [[ -n "$earlyoom_pid" ]] && kill $earlyoom_pid 2>/dev/null || true
+    [[ -n "$trimd_pid" ]] && kill $trimd_pid 2>/dev/null || true
+    sleep 2
+    
+    local p50=0 p95=0 p99=0 max=0 stalls=0 count=0
+    if echo "$probe_output" | grep -q "PROBE_RESULTS"; then
+        p50=$(echo "$probe_output" | awk '/^p50:/ {print $2}')
+        p95=$(echo "$probe_output" | awk '/^p95:/ {print $2}')
+        p99=$(echo "$probe_output" | awk '/^p99:/ {print $2}')
+        max=$(echo "$probe_output" | awk '/^max:/ {print $2}')
+        stalls=$(echo "$probe_output" | awk '/^stalls_over_200us:/ {print $2}')
+        count=$(echo "$probe_output" | awk '/^count:/ {print $2}')
+    fi
+    
+    echo "$name|$trim_mode|$stall_s|$p50|$p95|$p99|$max|$stalls|$count"
+}
+
+echo "starting benchmark..."
+echo "configuration: 3 hogs (500MB seq + 300MB rand + 200MB idle), probe 100ms/50MB for 300s"
+echo ""
+
