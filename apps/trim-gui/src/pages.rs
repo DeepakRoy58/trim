@@ -393,24 +393,14 @@ fn app_row_with_actions(ui: &mut Ui, group: &Value, is_focused_group: bool, tota
     }
 }
 
-fn draw_hover_actions(ui: &mut Ui, row_rect: Rect, actions_x: f32, group_id: String, focused: bool, frozen: bool, has_cap: bool, protected: bool, response: &egui::Response) {
+fn draw_hover_actions(ui: &mut Ui, row_rect: Rect, actions_x: f32, group_id: String, focused: bool, frozen: bool, has_cap: bool, protected: bool, _response: &egui::Response) {
     let btn_height = 28.0;
     let btn_padding = 12.0;
     let gap = 8.0;
     let mut x = actions_x;
     let y = row_rect.center().y - btn_height / 2.0;
     
-    let gid1 = group_id.clone();
-    let gid2 = group_id.clone();
-    let gid3 = group_id.clone();
-    let gid4 = group_id.clone();
-    let gid5 = group_id.clone();
-    let gid6 = group_id.clone();
-    let gid7 = group_id.clone();
-    let gid8 = group_id.clone();
-    let gid9 = group_id.clone();
-    let gid10 = group_id.clone();
-    let gid11 = group_id.clone();
+    let gid = group_id.clone();
     
     let mut actions: Vec<(&str, bool, Box<dyn FnOnce()>)> = Vec::new();
     
@@ -419,33 +409,41 @@ fn draw_hover_actions(ui: &mut Ui, row_rect: Rect, actions_x: f32, group_id: Str
     } else if protected {
         actions.push(("Allow Trim to touch", false, Box::new(|| {})));
     } else if frozen {
+        let gid_wake = gid.clone();
+        let gid_close = gid.clone();
         actions.push(("Wake", true, Box::new(move || {
-            let _ = std::process::Command::new("trim").args(["wake", &gid1]).status();
+            let _ = std::process::Command::new("trim").args(["wake", &gid_wake]).status();
         })));
         actions.push(("Close", false, Box::new(move || {
-            let _ = std::process::Command::new("trim").args(["close", &gid2]).status();
+            let _ = std::process::Command::new("trim").args(["close", &gid_close]).status();
         })));
         actions.push(("More", false, Box::new(|| {})));
     } else if has_cap {
+        let gid_unwrap = gid.clone();
+        let gid_freeze = gid.clone();
+        let gid_close = gid.clone();
         actions.push(("Remove cap", true, Box::new(move || {
-            let _ = std::process::Command::new("trim").args(["unwrap", &gid3]).status();
+            let _ = std::process::Command::new("trim").args(["unwrap", &gid_unwrap]).status();
         })));
         actions.push(("Freeze", false, Box::new(move || {
-            let _ = std::process::Command::new("trim").args(["freeze", &gid4]).status();
+            let _ = std::process::Command::new("trim").args(["freeze", &gid_freeze]).status();
         })));
         actions.push(("Close", false, Box::new(move || {
-            let _ = std::process::Command::new("trim").args(["close", &gid5]).status();
+            let _ = std::process::Command::new("trim").args(["close", &gid_close]).status();
         })));
         actions.push(("More", false, Box::new(|| {})));
     } else {
+        let gid_limit = gid.clone();
+        let gid_freeze = gid.clone();
+        let gid_close = gid.clone();
         actions.push(("Limit", true, Box::new(move || {
-            let _ = std::process::Command::new("trim").args(["limit", &gid6, "2GiB"]).status();
+            let _ = std::process::Command::new("trim").args(["limit", &gid_limit, "2GiB"]).status();
         })));
         actions.push(("Freeze", false, Box::new(move || {
-            let _ = std::process::Command::new("trim").args(["freeze", &gid7]).status();
+            let _ = std::process::Command::new("trim").args(["freeze", &gid_freeze]).status();
         })));
         actions.push(("Close", false, Box::new(move || {
-            let _ = std::process::Command::new("trim").args(["close", &gid8]).status();
+            let _ = std::process::Command::new("trim").args(["close", &gid_close]).status();
         })));
         actions.push(("More", false, Box::new(|| {})));
     }
@@ -454,12 +452,12 @@ fn draw_hover_actions(ui: &mut Ui, row_rect: Rect, actions_x: f32, group_id: Str
         let btn_width = ui.painter().layout_no_wrap(label.to_string(), FontId::proportional(13.0), theme::TEXT).size().x + 2.0 * btn_padding;
         let btn_rect = Rect::from_min_size(egui::pos2(x, y), Vec2::new(btn_width, btn_height));
         
-        // Use the row response for click detection instead of ui.input()
-        let clicked = response.clicked() && ui.rect_contains_pointer(btn_rect);
-        let hovered = ui.rect_contains_pointer(btn_rect);
+        // Use ui.allocate_rect with Sense::click for proper button interaction
+        let response = ui.allocate_rect(btn_rect, Sense::click());
+        let hovered = response.hovered();
+        let clicked = response.clicked();
         
         let fill = if primary { theme::EMBER } else { theme::HOVER };
-        let text_color = theme::TEXT;
         let final_fill = if hovered { 
             Color32::from_rgba_premultiplied(fill.r(), fill.g(), fill.b(), 200) 
         } else { fill };
