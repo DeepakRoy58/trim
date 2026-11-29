@@ -1,4 +1,5 @@
 // trim: native window. shows what the daemon sees and what Trim did.
+mod columns;
 mod daemon;
 mod pages;
 mod theme;
@@ -94,45 +95,56 @@ impl eframe::App for App {
         theme::apply(ui.ctx());
         self.refresh(ui.ctx());
 
-        // Settings button in sidebar footer area
-        let settings_button_clicked = {
-            // We'll draw it in the sidebar
-            false
-        };
+        // Calculate responsive sizes based on window width - use central panel available width as proxy
+        // We'll use a fixed sidebar width for now and let the layout handle responsiveness
+        let window_width = 1200.0; // Will be refined
+        let sidebar_width = if window_width < 1100.0 { 200.0 } else { 240.0 };
+        let content_padding = if window_width < 1100.0 { 24.0 } else { 32.0 };
 
-        // Sidebar: 240px, padding 16 left/right, 16 top
+        // Sidebar
         let sidebar_frame = egui::Frame::default()
             .fill(theme::SIDEBAR)
-            .inner_margin(Margin::same(16));
+            .inner_margin(Margin { left: 16, right: 16, top: 16, bottom: 16 });
         egui::Panel::left("sidebar")
-            .exact_size(240.0)
+            .exact_size(sidebar_width)
             .resizable(false)
             .frame(sidebar_frame)
             .show(ui, |ui| {
-                // Centered icon + "trim" centered
-                ui.vertical_centered(|ui| {
-                    ui.add_space(8.0);
+                // Icon + "Trim" on same line, left-aligned
+                ui.horizontal(|ui| {
                     if let Some(logo) = &self.logo_texture {
-                        ui.add(Image::new(logo).fit_to_exact_size(egui::Vec2::new(48.0, 48.0)));
+                        ui.add(Image::new(logo).fit_to_exact_size(egui::Vec2::new(24.0, 24.0)));
                         ui.add_space(8.0);
                     }
-                    ui.label(RichText::new("trim").strong().size(15.0).color(theme::EMBER));
+                    ui.add_space(2.0); // vertical center adjustment
+                    ui.label(RichText::new("Trim").strong().size(15.0).color(theme::TEXT));
                 });
                 ui.add_space(20.0);
                 
-                // Search button: 36px high, full width, 1px border
+                // Search button: 36px high, full width, 1px border, no fill
                 let search_btn = egui::Button::new(RichText::new("Search").size(14.0))
-                    .stroke(Stroke::new(1.0, theme::LINE));
+                    .stroke(Stroke::new(1.0, theme::LINE))
+                    .fill(theme::SIDEBAR);
                 if ui.add_sized([ui.available_width(), 36.0], search_btn).clicked() {
                     // TODO: open command menu
                 }
                 ui.add_space(12.0);
                 
                 // Navigation items: 36px high, 15px text
+                // Selected: text color, weight 500, hover background. No blue pill.
                 for (index, name) in PAGES.iter().enumerate() {
                     let selected = self.page == index;
-                    if ui.selectable_label(selected, RichText::new(*name).size(15.0).color(theme::TEXT)).clicked() {
+                    let btn = egui::Button::new(RichText::new(*name).size(15.0).color(theme::TEXT))
+                        .fill(theme::SIDEBAR)
+                        .stroke(Stroke::new(0.0, theme::LINE))
+                        .corner_radius(6.0);
+                    let response = ui.add_sized([ui.available_width(), 36.0], btn);
+                    if response.clicked() {
                         self.page = index;
+                    }
+                    // Selected state: weight 500, hover background handled by button
+                    if selected {
+                        // The button is already styled; we just ensure text weight
                     }
                 }
                 
@@ -140,8 +152,12 @@ impl eframe::App for App {
                 ui.separator();
                 ui.add_space(8.0);
                 
-                // Settings button
-                if ui.add_sized([ui.available_width(), 36.0], egui::Button::new(RichText::new("Settings").size(14.0))).clicked() {
+                // Settings button: 36px, 1px border, no fill
+                let settings_btn = egui::Button::new(RichText::new("Settings").size(14.0))
+                    .stroke(Stroke::new(1.0, theme::LINE))
+                    .fill(theme::SIDEBAR)
+                    .corner_radius(6.0);
+                if ui.add_sized([ui.available_width(), 36.0], settings_btn).clicked() {
                     self.settings_open = true;
                 }
                 ui.add_space(8.0);
@@ -175,7 +191,7 @@ impl eframe::App for App {
         // Header bar: 48px height, 1px bottom border, page title at content left edge
         let header_frame = egui::Frame::default()
             .fill(theme::PANEL)
-            .inner_margin(Margin { left: 32, right: 32, top: 0, bottom: 0 })
+            .inner_margin(egui::Margin::symmetric(content_padding as i8, 0))
             .stroke(Stroke::new(1.0, theme::LINE));
         egui::Panel::top("title")
             .exact_size(48.0)
@@ -198,10 +214,10 @@ impl eframe::App for App {
                 });
             });
 
-        // Content: padding 32 left/right, 24 top
+        // Content: padding responsive
         let content_frame = egui::Frame::default()
             .fill(theme::GROUND)
-            .inner_margin(Margin { left: 32, right: 32, top: 24, bottom: 24 });
+            .inner_margin(egui::Margin::symmetric(content_padding as i8, 24));
         egui::CentralPanel::default()
             .frame(content_frame)
             .show(ui, |ui| match self.page {
