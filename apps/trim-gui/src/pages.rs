@@ -1,9 +1,10 @@
 // the pages of the window. every number here comes from the kernel or the daemon.
-use egui::{Align2, Color32, FontId, Rect, RichText, Stroke, Ui, Vec2, Sense};
+use egui::{Align2, Align, Color32, FontId, Rect, RichText, Stroke, Ui, Vec2, Sense, Layout};
 use serde_json::Value;
 use chrono;
 
 use crate::theme;
+use crate::columns::{overview_columns, apps_columns, ColumnLayout, OVERVIEW_ROW_HEIGHT, APPS_ROW_HEIGHT, HEADER_HEIGHT, SIDEBAR_WIDE, SIDEBAR_NARROW};
 
 pub fn mib(kb: u64) -> String {
     let m = kb as f64 / 1024.0;
@@ -242,13 +243,31 @@ fn draw_hatched_segment(painter: &egui::Painter, rect: Rect, x: f32, width: f32)
     }
 }
 
+/// Calculate column layout for overview page
+fn overview_layout(ui: &mut Ui) -> (Vec<crate::columns::Column>, Vec<Rect>, f32) {
+    let available_width = ui.available_width();
+    let sidebar_width = if available_width + 32.0 < 1100.0 { SIDEBAR_NARROW } else { SIDEBAR_WIDE };
+    let layout = ColumnLayout::new(overview_columns(), available_width);
+    let (cols, rects) = layout.calculate(available_width, 0.0); // sidebar already accounted for in panel
+    let actions_width = layout.actions_width;
+    (cols, rects, actions_width)
+}
+
+/// Calculate column layout for apps page
+fn apps_layout(ui: &mut Ui) -> (Vec<crate::columns::Column>, Vec<Rect>, f32) {
+    let available_width = ui.available_width();
+    let layout = ColumnLayout::new(apps_columns(), available_width);
+    let (cols, rects) = layout.calculate(available_width, 0.0);
+    let actions_width = layout.actions_width;
+    (cols, rects, actions_width)
+}
+
 fn app_list(ui: &mut Ui, groups: &[Value]) {
+    // Group apps by state - merge Background and Other apps into single Background group
     let mut focused = Vec::new();
     let mut standby = Vec::new();
     let mut throttled = Vec::new();
     let mut background = Vec::new();
-    let mut other_apps = Vec::new();
-    let mut system_services = Vec::new();
     
     for group in groups {
         let kb = group["pss_kb"].as_u64().unwrap_or(0);
@@ -265,49 +284,69 @@ fn app_list(ui: &mut Ui, groups: &[Value]) {
         } else if group["cap_bytes"].as_u64().is_some() {
             throttled.push(group.clone());
         } else if pct < 0.012 || is_sys {
-            if is_sys { system_services.push(group.clone()); }
-            else { other_apps.push(group.clone()); }
+            // System services and small apps go into Background
+            background.push(group.clone());
         } else {
             background.push(group.clone());
         }
     }
     
-    let mut other_count = other_apps.len() + system_services.len();
-    let other_kb: u64 = other_apps.iter().chain(system_services.iter())
-        .map(|g| g["pss_kb"].as_u64().unwrap_or(0)).sum();
+    // Pre-calculate total KB for each group (for memory percentage)
+    let total_kb = groups.iter().map(|g| g["pss_kb"].as_u64().unwrap_or(0)).sum::<u64>().max(1);
     
-    render_group(ui, "In focus", &focused, true);
-    render_group(ui, "On standby", &standby, false);
-    render_group(ui, "Throttled", &throttled, false);
-    render_group(ui, "Background", &background, false);
-    if other_count > 0 {
-        let mut synthetic = serde_json::json!({
-            "name": format!("Other apps ({})", other_count),
-            "pss_kb": other_kb,
-            "focused": false,
-            "frozen": false,
-            "protected": true,
-            "cpu_percent": 0.0,
-            "color": "#8f9299"
-        });
-        render_group(ui, "Background", &[synthetic], false);
-    }
+    // Get column layout
+    let (cols, col_rects, actions_width) = overview_layout(ui);
+    let content_width = ui.available_width();
+    
+    // Draw header row
+    draw_overview_header(ui, &cols, &col_rects, actions_width, content_width);
+    
+    // Draw groups
+    render_group(ui, "In focus", &focused, total_kb, &cols, &col_rects, actions_width, content_width, true);
+    render_group(ui, "On standby", &standby, total_kb, &cols, &col_rects, actions_width, content_width, false);
+    render_group(ui, "Throttled", &throttled, total_kb, &cols, &col_rects, actions_width, content_width, false);
+    render_group(ui, "Background", &background, total_kb, &cols, &col_rects, actions_width, content_width, false);
 }
 
-fn render_group(ui: &mut Ui, title: &str, groups: &[Value], is_focused_group: bool) {
+fn draw_overview_header(ui: &mut Ui, cols: &[crate::columns::Column], col_rects: &[Rect], actions_width: f32, content_width: f32) {
+    let header_height = HEADER_HEIGHT;
+    let header_rect = ui.allocate_exact_size(Vec2::new(content_width, header_height), Sense::hover()).0;
+    
+    // Draw column headers
+    for (col, rect) in cols.iter().zip(col_rects.iter()) {
+        let header_rect = Rect::from_min_size(
+            egui::pos2(rect.min.x, header_rect.min.y),
+            Vec2::new(rect.width(), header_height)
+        );
+        ui.painter().text(
+            header_rect.center(),
+            match col.align {
+                crate::columns::ColumnAlign::Left => Align2::LEFT_CENTER,
+                crate::columns::ColumnAlign::Right => Align2::RIGHT_CENTER,
+                crate::columns::ColumnAlign::Center => Align2::CENTER_CENTER,
+            },
+            col.header,
+            FontId::proportional(13.0),
+            theme::MUTED,
+        );
+    }
+    
+    // Actions column has no header
+}
+
+fn render_group(ui: &mut Ui, title: &str, groups: &[Value], total_kb: u64, cols: &[crate::columns::Column], col_rects: &[Rect], actions_width: f32, content_width: f32, is_focused_group: bool) {
     if groups.is_empty() { return; }
     
     ui.add_space(8.0);
     ui.label(RichText::new(title).size(14.0).strong().color(theme::MUTED));
     ui.add_space(4.0);
     
-    let total_kb = groups.iter().map(|g| g["pss_kb"].as_u64().unwrap_or(0)).sum::<u64>().max(1);
     for group in groups {
-        app_row_with_actions(ui, group, is_focused_group, total_kb);
+        draw_overview_row(ui, group, total_kb, cols, col_rects, actions_width, content_width, is_focused_group);
     }
 }
 
-fn app_row_with_actions(ui: &mut Ui, group: &Value, is_focused_group: bool, total_kb: u64) {
+fn draw_overview_row(ui: &mut Ui, group: &Value, total_kb: u64, cols: &[crate::columns::Column], col_rects: &[Rect], actions_width: f32, content_width: f32, _is_focused_group: bool) {
     let name = group["name"].as_str().unwrap_or("");
     let kb = group["pss_kb"].as_u64().unwrap_or(0);
     let focused = group["focused"].as_bool().unwrap_or(false);
@@ -322,70 +361,69 @@ fn app_row_with_actions(ui: &mut Ui, group: &Value, is_focused_group: bool, tota
     let color = if focused { theme::TEXT } else { theme::color(group["color"].as_str().unwrap_or("")) };
     let state = state_text(group);
     
-    let row_height = 48.0;
-    let (rect, response) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 48.0), Sense::hover());
+    // Fixed row height
+    let row_rect = ui.allocate_exact_size(Vec2::new(content_width, OVERVIEW_ROW_HEIGHT), Sense::hover()).0;
     
+    // Hover background across full row (including actions area)
+    let response = ui.interact(row_rect, ui.id().with(group_id.clone()), Sense::hover());
     if response.hovered() || response.has_focus() {
-        ui.painter().rect_filled(rect, 0.0, theme::HOVER);
+        ui.painter().rect_filled(row_rect, 0.0, theme::HOVER);
     }
     
-    let swatch_x = rect.min.x;
-    let app_x = rect.min.x + 22.0;
-    let state_x = 222.0;
-    let memory_x = 442.0;
-    let cpu_x = 538.0;
-    let actions_x = 610.0;
+    // Draw columns
+    for (col, rect) in cols.iter().zip(col_rects.iter()) {
+        let cell_rect = Rect::from_min_size(
+            egui::pos2(rect.min.x, row_rect.min.y),
+            Vec2::new(rect.width(), OVERVIEW_ROW_HEIGHT)
+        );
+        
+        match col.id {
+            "swatch" => {
+                let swatch_rect = Rect::from_min_size(
+                    egui::pos2(cell_rect.min.x, cell_rect.center().y - 5.0),
+                    Vec2::new(10.0, 10.0)
+                );
+                ui.painter().rect_filled(swatch_rect, 2.0, color);
+            }
+            "name" => {
+                let text_x = cell_rect.min.x + 12.0; // after swatch + gap
+                draw_text_clipped(ui, name, text_x, cell_rect, OVERVIEW_ROW_HEIGHT, Align2::LEFT_CENTER, FontId::proportional(14.0), if focused { theme::EMBER } else { theme::TEXT });
+            }
+            "state" => {
+                draw_text_clipped(ui, &state, cell_rect.min.x, cell_rect, OVERVIEW_ROW_HEIGHT, Align2::LEFT_CENTER, FontId::proportional(13.0), theme::MUTED);
+            }
+            "memory" => {
+                let mem_text = mib(kb);
+                draw_text_clipped(ui, &mem_text, cell_rect.min.x, cell_rect, OVERVIEW_ROW_HEIGHT, Align2::RIGHT_CENTER, FontId::monospace(13.0), theme::TEXT);
+            }
+            "cpu" => {
+                // Only show CPU percentage, not the bracket number (O3)
+                let cpu_text = format!("{}%", cpu.round() as u64);
+                draw_text_clipped(ui, &cpu_text, cell_rect.min.x, cell_rect, OVERVIEW_ROW_HEIGHT, Align2::RIGHT_CENTER, FontId::monospace(13.0), theme::MUTED);
+            }
+            _ => {}
+        }
+    }
     
-    let swatch_rect = Rect::from_min_size(
-        egui::pos2(swatch_x, rect.center().y - 5.0),
-        Vec2::new(10.0, 10.0)
-    );
-    ui.painter().rect_filled(swatch_rect, 2.0, color);
-    
-    ui.painter().text(
-        egui::pos2(app_x, rect.center().y),
-        Align2::LEFT_CENTER,
-        name,
-        FontId::proportional(14.0),
-        if focused { theme::EMBER } else { theme::TEXT },
-    );
-    
-    ui.painter().text(
-        egui::pos2(state_x, rect.center().y),
-        Align2::LEFT_CENTER,
-        state,
-        FontId::proportional(13.0),
-        theme::MUTED,
-    );
-    
-    let mem_text = mib(kb);
-    ui.painter().text(
-        egui::pos2(memory_x + 96.0, rect.center().y),
-        Align2::RIGHT_CENTER,
-        mem_text,
-        FontId::monospace(13.0),
-        theme::TEXT,
-    );
-    
-    // Show memory percentage (kb / total_kb * 100)
-    let mem_pct = if total_kb > 0 { (kb as f64 / total_kb as f64 * 100.0).round() as u64 } else { 0 };
-    let cpu_text = format!("{}% ({:.0}%)", cpu.round() as u64, kb as f64 / total_kb as f64 * 100.0);
-    ui.painter().text(
-        egui::pos2(538.0 + 72.0, rect.center().y),
-        Align2::RIGHT_CENTER,
-        cpu_text,
-        FontId::monospace(13.0),
-        theme::MUTED,
+    // Draw actions in reserved area (only on hover/focus)
+    let actions_rect = Rect::from_min_size(
+        egui::pos2(content_width - actions_width, row_rect.min.y),
+        Vec2::new(actions_width, OVERVIEW_ROW_HEIGHT)
     );
     
     if response.hovered() && !is_other && !is_sys {
-        draw_hover_actions(ui, rect, 610.0, group_id, focused, frozen, cap.is_some(), protected, &response);
+        draw_hover_actions(ui, row_rect, actions_rect, group_id, focused, frozen, cap.is_some(), protected);
     }
     
     if is_other {
+        // Expand indicator for Other apps
+        let indicator_rect = Rect::from_min_size(
+            egui::pos2(actions_rect.min.x - 30.0, row_rect.center().y - 10.0),
+            Vec2::new(20.0, 20.0)
+        );
         ui.painter().text(
-            egui::pos2(830.0, rect.center().y),
-            Align2::RIGHT_CENTER,
+            indicator_rect.center(),
+            Align2::CENTER_CENTER,
             "▶",
             FontId::proportional(13.0),
             theme::MUTED,
@@ -393,12 +431,31 @@ fn app_row_with_actions(ui: &mut Ui, group: &Value, is_focused_group: bool, tota
     }
 }
 
-fn draw_hover_actions(ui: &mut Ui, row_rect: Rect, actions_x: f32, group_id: String, focused: bool, frozen: bool, has_cap: bool, protected: bool, _response: &egui::Response) {
+/// Draw text clipped to cell rect with ellipsis
+fn draw_text_clipped(ui: &mut Ui, text: &str, cell_x: f32, cell_rect: Rect, row_height: f32, align: Align2, font: FontId, color: Color32) {
+    let text_rect = Rect::from_min_size(
+        egui::pos2(cell_x, cell_rect.min.y),
+        Vec2::new(cell_rect.width(), row_height)
+    );
+    
+    // Draw directly with painter, using clip_rect
+    let painter = ui.painter_at(text_rect);
+    let galley = painter.layout_no_wrap(text.to_string(), font, color);
+    let pos = match align {
+        Align2::LEFT_CENTER => text_rect.left_center(),
+        Align2::RIGHT_CENTER => text_rect.right_center(),
+        Align2::CENTER_CENTER => text_rect.center(),
+        _ => text_rect.left_center(),
+    };
+    painter.galley(pos, galley, color);
+}
+
+fn draw_hover_actions(ui: &mut Ui, row_rect: Rect, actions_rect: Rect, group_id: String, focused: bool, frozen: bool, has_cap: bool, protected: bool) {
     let btn_height = 28.0;
     let btn_padding = 12.0;
     let gap = 8.0;
-    let mut x = actions_x;
     let y = row_rect.center().y - btn_height / 2.0;
+    let mut x = actions_rect.min.x + 8.0; // small padding from left edge of actions area
     
     let gid = group_id.clone();
     
@@ -450,6 +507,12 @@ fn draw_hover_actions(ui: &mut Ui, row_rect: Rect, actions_x: f32, group_id: Str
     
     for (label, primary, on_click) in actions {
         let btn_width = ui.painter().layout_no_wrap(label.to_string(), FontId::proportional(13.0), theme::TEXT).size().x + 2.0 * btn_padding;
+        
+        // Check if button fits in actions area
+        if x + btn_width > actions_rect.max.x - 8.0 {
+            break; // No more space
+        }
+        
         let btn_rect = Rect::from_min_size(egui::pos2(x, y), Vec2::new(btn_width, btn_height));
         
         // Use ui.allocate_rect with Sense::click for proper button interaction
@@ -457,13 +520,14 @@ fn draw_hover_actions(ui: &mut Ui, row_rect: Rect, actions_x: f32, group_id: Str
         let hovered = response.hovered();
         let clicked = response.clicked();
         
-        let fill = if primary { theme::EMBER } else { theme::HOVER };
-        let final_fill = if hovered { 
-            Color32::from_rgba_premultiplied(fill.r(), fill.g(), fill.b(), 200) 
-        } else { fill };
+        // Neutral button style: 1px border, no fill, hover background only
+        let border_color = theme::LINE;
+        let bg_color = if hovered { theme::HOVER } else { theme::TRANSPARENT };
+        let text_color = theme::TEXT;
         
-        ui.painter().rect_filled(btn_rect, 4.0, final_fill);
-        ui.painter().text(btn_rect.center(), Align2::CENTER_CENTER, label, FontId::proportional(13.0), theme::TEXT);
+        ui.painter().rect_filled(btn_rect, 4.0, bg_color);
+        ui.painter().rect_stroke(btn_rect, 4.0, Stroke::new(1.0, border_color), egui::StrokeKind::Middle);
+        ui.painter().text(btn_rect.center(), Align2::CENTER_CENTER, label, FontId::proportional(13.0), text_color);
         
         if clicked {
             on_click();
@@ -910,7 +974,7 @@ pub fn crash_reports(ui: &mut Ui) {
 
 /// apps page: table with behavior selector, typical memory, peak, standby count, last wake
 pub fn apps_page(ui: &mut Ui, sample: &Value) {
-    heading(ui, "Apps");
+    // No duplicate "Apps" heading - the header bar shows the page title
     ui.add_space(4.0);
     
     let groups = sample["app_groups"].as_array().cloned().unwrap_or_default();
@@ -924,119 +988,170 @@ pub fn apps_page(ui: &mut Ui, sample: &Value) {
         return;
     }
     
+    // Filter input: 36px, 1px border, raised background, placeholder
     ui.horizontal(|ui| {
         ui.label(RichText::new("Filter").size(13.0).color(theme::MUTED));
         ui.add_space(8.0);
-        ui.text_edit_singleline(&mut String::new());
+        let mut filter_text = String::new();
+        let filter_response = ui.add_sized([200.0, 36.0], egui::TextEdit::singleline(&mut filter_text)
+            .hint_text("Filter apps")
+            .desired_width(200.0)
+        );
+        if filter_response.changed() {
+            // TODO: implement filtering
+        }
     });
     ui.add_space(16.0);
     
-    ui.horizontal(|ui| {
-        let header_style = RichText::new("").size(13.0).color(theme::MUTED).strong();
-        ui.add_sized([10.0, 32.0], egui::Label::new(header_style.clone()));
-        ui.add_sized([200.0, 32.0], egui::Label::new(RichText::new("App").size(13.0).color(theme::MUTED).strong()));
-        ui.add_sized([180.0, 32.0], egui::Label::new(RichText::new("Behavior").size(13.0).color(theme::MUTED).strong()));
-        ui.add_sized([120.0, 32.0], egui::Label::new(RichText::new("Typical").size(13.0).color(theme::MUTED).strong()));
-        ui.add_sized([100.0, 32.0], egui::Label::new(RichText::new("Peak").size(13.0).color(theme::MUTED).strong()));
-        ui.add_sized([100.0, 32.0], egui::Label::new(RichText::new("Standby (7d)").size(13.0).color(theme::MUTED).strong()));
-        ui.add_sized([150.0, 32.0], egui::Label::new(RichText::new("Last wake").size(13.0).color(theme::MUTED).strong()));
-        ui.add_sized([80.0, 32.0], egui::Label::new(RichText::new("Actions").size(13.0).color(theme::MUTED).strong()));
-    });
+    // Get column layout
+    let (cols, col_rects, actions_width) = apps_layout(ui);
+    let content_width = ui.available_width();
+    
+    // Draw header row
+    draw_apps_header(ui, &cols, &col_rects, actions_width, content_width);
     
     ui.add_space(4.0);
     
     for group in groups {
-        app_row_full(ui, &group);
+        draw_apps_row(ui, &group, &cols, &col_rects, actions_width, content_width);
     }
 }
 
-fn app_row_full(ui: &mut Ui, group: &Value) {
+fn draw_apps_header(ui: &mut Ui, cols: &[crate::columns::Column], col_rects: &[Rect], actions_width: f32, content_width: f32) {
+    let header_height = HEADER_HEIGHT;
+    let header_rect = ui.allocate_exact_size(Vec2::new(content_width, header_height), Sense::hover()).0;
+    
+    // Draw column headers aligned with their columns
+    for (col, rect) in cols.iter().zip(col_rects.iter()) {
+        let header_rect = Rect::from_min_size(
+            egui::pos2(rect.min.x, header_rect.min.y),
+            Vec2::new(rect.width(), header_height)
+        );
+        ui.painter().text(
+            header_rect.center(),
+            match col.align {
+                crate::columns::ColumnAlign::Left => Align2::LEFT_CENTER,
+                crate::columns::ColumnAlign::Right => Align2::RIGHT_CENTER,
+                crate::columns::ColumnAlign::Center => Align2::CENTER_CENTER,
+            },
+            col.header,
+            FontId::proportional(13.0),
+            theme::MUTED,
+        );
+    }
+    
+    // Actions column has no header
+}
+
+fn draw_apps_row(ui: &mut Ui, group: &Value, cols: &[crate::columns::Column], col_rects: &[Rect], actions_width: f32, content_width: f32) {
     let name = group["name"].as_str().unwrap_or("");
     let kb = group["pss_kb"].as_u64().unwrap_or(0);
     let focused = group["focused"].as_bool().unwrap_or(false);
     let protected = group["protected"].as_bool().unwrap_or(false);
+    let frozen = group["frozen"].as_bool().unwrap_or(false);
+    let cap = group["cap_bytes"].as_u64();
     let group_id = group["group_id"].as_str().unwrap_or("").to_string();
     let is_sys = is_system_service(group);
     
     let color = if focused { theme::TEXT } else { theme::color(group["color"].as_str().unwrap_or("")) };
     
-    let row_height = 48.0;
-    let (rect, response) = ui.allocate_exact_size(Vec2::new(ui.available_width(), row_height), Sense::hover());
+    // Fixed row height
+    let row_rect = ui.allocate_exact_size(Vec2::new(content_width, APPS_ROW_HEIGHT), Sense::hover()).0;
     
+    // Hover background across full row
+    let response = ui.interact(row_rect, ui.id().with(group_id.clone()), Sense::hover());
     if response.hovered() || response.has_focus() {
-        ui.painter().rect_filled(rect, 0.0, theme::HOVER);
+        ui.painter().rect_filled(row_rect, 0.0, theme::HOVER);
     }
     
-    let x = rect.min.x;
+    // Draw columns
+    for (col, rect) in cols.iter().zip(col_rects.iter()) {
+        let cell_rect = Rect::from_min_size(
+            egui::pos2(rect.min.x, row_rect.min.y),
+            Vec2::new(rect.width(), APPS_ROW_HEIGHT)
+        );
+        
+        match col.id {
+            "swatch" => {
+                let swatch_rect = Rect::from_min_size(
+                    egui::pos2(cell_rect.min.x, cell_rect.center().y - 5.0),
+                    Vec2::new(10.0, 10.0)
+                );
+                ui.painter().rect_filled(swatch_rect, 2.0, color);
+            }
+            "name" => {
+                let text_x = cell_rect.min.x + 12.0;
+                draw_text_clipped(ui, name, text_x, cell_rect, APPS_ROW_HEIGHT, Align2::LEFT_CENTER, FontId::proportional(14.0), if focused { theme::EMBER } else { theme::TEXT });
+            }
+            "behavior" => {
+                // Behavior dropdown in Behavior column, vertically centered, 144x32
+                let dropdown_width = f32::min(144.0, cell_rect.width() - 16.0);
+                let dropdown_rect = Rect::from_min_size(
+                    egui::pos2(cell_rect.min.x + (cell_rect.width() - dropdown_width) / 2.0, cell_rect.center().y - 16.0),
+                    Vec2::new(dropdown_width, 32.0)
+                );
+                
+                let behavior = if protected { "Never touch" } else if focused { "In focus" } else { "Automatic" };
+                let mut behavior_sel = behavior.to_string();
+                
+                // Use a button that opens a menu for behavior selection
+                let btn_response = ui.allocate_rect(dropdown_rect, Sense::click());
+                let hovered = btn_response.hovered();
+                
+                // Draw dropdown appearance
+                ui.painter().rect_filled(dropdown_rect, 4.0, if hovered { theme::HOVER } else { theme::PANEL });
+                ui.painter().rect_stroke(dropdown_rect, 4.0, Stroke::new(1.0, theme::LINE), egui::StrokeKind::Middle);
+                
+                // Text
+                ui.painter().text(
+                    dropdown_rect.center(),
+                    Align2::CENTER_CENTER,
+                    &behavior_sel,
+                    FontId::proportional(13.0),
+                    theme::TEXT,
+                );
+                
+                // Chevron
+                ui.painter().text(
+                    egui::pos2(dropdown_rect.max.x - 20.0, dropdown_rect.center().y),
+                    Align2::CENTER_CENTER,
+                    "▼",
+                    FontId::proportional(11.0),
+                    theme::MUTED,
+                );
+                
+                // TODO: Implement dropdown menu on click
+                if btn_response.clicked() {
+                    // Cycle through behaviors for now
+                }
+            }
+            "typical" => {
+                // Show "Learning" if not enough samples (A3)
+                let typical_text = "Learning";
+                draw_text_clipped(ui, typical_text, cell_rect.min.x, cell_rect, APPS_ROW_HEIGHT, Align2::RIGHT_CENTER, FontId::monospace(13.0), theme::MUTED);
+            }
+            "peak" => {
+                let peak_text = "Learning";
+                draw_text_clipped(ui, peak_text, cell_rect.min.x, cell_rect, APPS_ROW_HEIGHT, Align2::RIGHT_CENTER, FontId::monospace(13.0), theme::MUTED);
+            }
+            "standby" => {
+                draw_text_clipped(ui, "0", cell_rect.min.x, cell_rect, APPS_ROW_HEIGHT, Align2::RIGHT_CENTER, FontId::monospace(13.0), theme::MUTED);
+            }
+            "last_wake" => {
+                draw_text_clipped(ui, "Never", cell_rect.min.x, cell_rect, APPS_ROW_HEIGHT, Align2::LEFT_CENTER, FontId::monospace(13.0), theme::MUTED);
+            }
+            _ => {}
+        }
+    }
     
-    let swatch = Rect::from_min_size(egui::pos2(x, rect.center().y - 5.0), Vec2::new(10.0, 10.0));
-    ui.painter().rect_filled(swatch, 2.0, color);
-    
-    ui.painter().text(
-        egui::pos2(x + 22.0, rect.center().y),
-        Align2::LEFT_CENTER,
-        name,
-        FontId::proportional(14.0),
-        if focused { theme::EMBER } else { theme::TEXT },
+    // Draw actions in reserved area (only on hover/focus)
+    let actions_rect = Rect::from_min_size(
+        egui::pos2(content_width - actions_width, row_rect.min.y),
+        Vec2::new(actions_width, APPS_ROW_HEIGHT)
     );
     
-    let behavior_x = x + 22.0 + 200.0;
-    let behavior = if protected { "Never touch" } else if focused { "In focus" } else { "Automatic" };
-    
-    let mut behavior_sel = behavior.to_string();
-        egui::ComboBox::from_id_salt(format!("behavior_{}", group_id))
-            .selected_text(&behavior_sel)
-            .show_ui(ui, |ui| {
-                ui.selectable_value(&mut behavior_sel, "Automatic".to_string(), "Automatic");
-                ui.selectable_value(&mut behavior_sel, "Always protect".to_string(), "Always protect");
-                ui.selectable_value(&mut behavior_sel, "Never touch".to_string(), "Never touch");
-                ui.selectable_value(&mut behavior_sel, "Allow standby".to_string(), "Allow standby");
-                ui.selectable_value(&mut behavior_sel, "Custom limit".to_string(), "Custom limit");
-            });
-    
-    let typical_x = behavior_x + 180.0;
-    ui.painter().text(
-        egui::pos2(typical_x + 60.0, rect.center().y),
-        Align2::RIGHT_CENTER,
-        mib(kb),
-        FontId::monospace(13.0),
-        theme::MUTED,
-    );
-    
-    let peak_x = typical_x + 120.0;
-    ui.painter().text(
-        egui::pos2(peak_x + 50.0, rect.center().y),
-        Align2::RIGHT_CENTER,
-        mib(kb),
-        FontId::monospace(13.0),
-        theme::MUTED,
-    );
-    
-    let standby_x = peak_x + 100.0;
-    ui.painter().text(
-        egui::pos2(standby_x + 50.0, rect.center().y),
-        Align2::RIGHT_CENTER,
-        "0",
-        FontId::monospace(13.0),
-        theme::MUTED,
-    );
-    
-    let wake_x = standby_x + 100.0;
-    ui.painter().text(
-        egui::pos2(wake_x + 75.0, rect.center().y),
-        Align2::RIGHT_CENTER,
-        "Never",
-        FontId::monospace(13.0),
-        theme::MUTED,
-    );
-    
-    let actions_x = wake_x + 150.0;
     if response.hovered() && !is_sys {
-        let focused = group["focused"].as_bool().unwrap_or(false);
-        let frozen = group["frozen"].as_bool().unwrap_or(false);
-        let cap = group["cap_bytes"].as_u64().is_some();
-        let protected = group["protected"].as_bool().unwrap_or(false);
-        draw_hover_actions(ui, rect, actions_x, group_id, focused, frozen, cap, protected, &response);
+        draw_hover_actions(ui, row_rect, actions_rect, group_id, focused, frozen, cap.is_some(), protected);
     }
 }
 

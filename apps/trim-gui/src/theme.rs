@@ -17,6 +17,7 @@ pub const OTHER: Color32 = Color32::from_rgb(0xb8, 0xbc, 0xc6);
 pub const GOOD: Color32 = Color32::from_rgb(0x4c, 0xb7, 0x82);
 pub const WARN: Color32 = Color32::from_rgb(0xd9, 0xa8, 0x2b);
 pub const DANGER: Color32 = Color32::from_rgb(0xc0, 0x45, 0x45);
+pub const TRANSPARENT: Color32 = Color32::TRANSPARENT;
 
 pub fn color(hex: &str) -> Color32 {
     let raw = hex.trim_start_matches('#');
