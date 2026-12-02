@@ -94,7 +94,7 @@ pub fn run_guarded(cmd: &[String]) -> Result<(), String> {
     let sample = trim_core::sampler::sample();
     let total_kb = sample.mem.total_kb;
     let available_kb = sample.mem.available_kb;
-    let used_kb = total_kb.saturating_sub(available_kb);
+    let _used_kb = total_kb.saturating_sub(available_kb);
 
     // Try to get predicted peak for this command
     let predicted_peak = predicted_peak_bytes(&cmd[0]);
