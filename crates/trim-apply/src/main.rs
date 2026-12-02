@@ -3,6 +3,8 @@ use serde::Deserialize;
 use std::io::Read;
 use std::path::Path;
 use std::process::Command;
+use std::thread;
+use std::time::Duration;
 
 #[derive(Deserialize)]
 struct Plan {
@@ -22,6 +24,12 @@ enum Op {
     DisableService { name: String },
     #[serde(rename = "set_sysctl")]
     SetSysctl { key: String, value: String },
+    #[serde(rename = "cgroup_write")]
+    CgroupWrite { path: String, value: String },
+    #[serde(rename = "cgroup_kill")]
+    CgroupKill { path: String },
+    #[serde(rename = "process_kill")]
+    ProcessKill { pids: Vec<u32> },
 }
 
 const ALLOWED_PACKAGES: &[&str] = &["zram-generator", "systemd-zram-generator", "earlyoom"];
@@ -37,6 +45,15 @@ const ALLOWED_SYSCTL: &[&str] = &[
     "vm.dirty_ratio",
     "vm.dirty_background_ratio",
 ];
+
+const ALLOWED_CGROUP_PATHS: &[&str] = &[
+    "/sys/fs/cgroup/user.slice",
+    "/sys/fs/cgroup/user.slice/user-",
+];
+
+fn is_allowed_cgroup_path(path: &str) -> bool {
+    ALLOWED_CGROUP_PATHS.iter().any(|p| path.starts_with(p))
+}
 
 fn validate(op: &Op) -> Result<(), String> {
     match op {
@@ -67,6 +84,39 @@ fn validate(op: &Op) -> Result<(), String> {
             } else {
                 Err(format!("sysctl key not allowed: {key}"))
             }
+        }
+        Op::CgroupWrite { path, .. } => {
+            if is_allowed_cgroup_path(path) {
+                Ok(())
+            } else {
+                Err(format!("cgroup path not allowed: {path}"))
+            }
+        }
+        Op::CgroupKill { path } => {
+            if is_allowed_cgroup_path(path) {
+                Ok(())
+            } else {
+                Err(format!("cgroup path not allowed: {path}"))
+            }
+        }
+        Op::ProcessKill { pids } => {
+            // Only allow killing processes owned by current user
+            let uid = std::process::id();
+            for pid in pids {
+                let status_path = format!("/proc/{}/status", pid);
+                if let Ok(content) = std::fs::read_to_string(&status_path) {
+                    for line in content.lines() {
+                        if line.starts_with("Uid:") {
+                            let parts: Vec<&str> = line.split_whitespace().collect();
+                            if parts.len() >= 2 && parts[1] != uid.to_string() {
+                                return Err(format!("process {} not owned by current user", pid));
+                            }
+                            break;
+                        }
+                    }
+                }
+            }
+            Ok(())
         }
     }
 }
@@ -129,6 +179,38 @@ fn set_sysctl(key: &str, value: &str) -> Result<(), String> {
     std::fs::write(&path, value).map_err(|e| format!("cannot write {path}: {e}"))
 }
 
+fn cgroup_write(path: &str, value: &str) -> Result<(), String> {
+    std::fs::write(path, value).map_err(|e| format!("cannot write {path}: {e}"))
+}
+
+fn cgroup_kill(path: &str) -> Result<(), String> {
+    let kill_path = format!("{path}/cgroup.kill");
+    std::fs::write(&kill_path, "1").map_err(|e| format!("cannot write {kill_path}: {e}"))?;
+    // Wait for processes to die
+    for _ in 0..20 {
+        if let Ok(procs) = std::fs::read_to_string(format!("{path}/cgroup.procs")) {
+            if procs.trim().is_empty() {
+                return Ok(());
+            }
+        }
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    }
+    Err("processes still alive after cgroup.kill".to_string())
+}
+
+fn process_kill(pids: &[u32]) -> Result<(), String> {
+    for pid in pids {
+        let _ = std::process::Command::new("kill").args(["-KILL", &pid.to_string()]).status();
+    }
+    std::thread::sleep(std::time::Duration::from_millis(300));
+    for pid in pids {
+        if std::fs::read_dir(format!("/proc/{}", pid)).is_ok() {
+            return Err(format!("process {} survived SIGKILL", pid));
+        }
+    }
+    Ok(())
+}
+
 fn apply(op: &Op) -> Result<(), String> {
     match op {
         Op::InstallPackage { name } => install_package(name),
@@ -136,6 +218,9 @@ fn apply(op: &Op) -> Result<(), String> {
         Op::EnableService { name } => run("systemctl", &["enable", "--now", name]),
         Op::DisableService { name } => run("systemctl", &["disable", "--now", name]),
         Op::SetSysctl { key, value } => set_sysctl(key, value),
+        Op::CgroupWrite { path, value } => cgroup_write(path, value),
+        Op::CgroupKill { path } => cgroup_kill(path),
+        Op::ProcessKill { pids } => process_kill(pids),
     }
 }
 
@@ -146,6 +231,9 @@ fn op_name(op: &Op) -> &'static str {
         Op::EnableService { .. } => "enable_service",
         Op::DisableService { .. } => "disable_service",
         Op::SetSysctl { .. } => "set_sysctl",
+        Op::CgroupWrite { .. } => "cgroup_write",
+        Op::CgroupKill { .. } => "cgroup_kill",
+        Op::ProcessKill { .. } => "process_kill",
     }
 }
 
