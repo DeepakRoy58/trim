@@ -28,9 +28,24 @@ impl TrayItem {
             title: "Trim".to_string(),
             icon_name: "trim".to_string(),
             menu: vec![
-                MenuItem { id: "open".to_string(), label: "Open Trim".to_string(), enabled: true, action: "open".to_string() },
-                MenuItem { id: "pause".to_string(), label: "Pause Trim (1 hour)".to_string(), enabled: true, action: "pause".to_string() },
-                MenuItem { id: "quit".to_string(), label: "Quit Trim".to_string(), enabled: true, action: "quit".to_string() },
+                MenuItem {
+                    id: "open".to_string(),
+                    label: "Open Trim".to_string(),
+                    enabled: true,
+                    action: "open".to_string(),
+                },
+                MenuItem {
+                    id: "pause".to_string(),
+                    label: "Pause Trim (1 hour)".to_string(),
+                    enabled: true,
+                    action: "pause".to_string(),
+                },
+                MenuItem {
+                    id: "quit".to_string(),
+                    label: "Quit Trim".to_string(),
+                    enabled: true,
+                    action: "quit".to_string(),
+                },
             ],
         }
     }

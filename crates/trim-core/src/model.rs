@@ -30,7 +30,6 @@ pub struct ProcessInfo {
     pub cpu_percent: f64,
 }
 
-
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct MemberInfo {
     pub pid: u32,

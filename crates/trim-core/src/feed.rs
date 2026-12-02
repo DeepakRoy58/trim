@@ -1,6 +1,6 @@
 // activity feed entries.
-use serde::{Deserialize, Serialize};
 use chrono::Utc;
+use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Entry {
@@ -9,5 +9,10 @@ pub struct Entry {
 }
 
 impl Entry {
-    pub fn new(text: String) -> Self { Self { ts: Utc::now().timestamp(), text } }
+    pub fn new(text: String) -> Self {
+        Self {
+            ts: Utc::now().timestamp(),
+            text,
+        }
+    }
 }

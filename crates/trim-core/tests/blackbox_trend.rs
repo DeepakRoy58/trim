@@ -1,7 +1,11 @@
 use trim_core::blackbox::{self, Sample};
 
 fn sample(ts: i64, used_mb: u64) -> Sample {
-    Sample { ts, used_mb, ..Default::default() }
+    Sample {
+        ts,
+        used_mb,
+        ..Default::default()
+    }
 }
 
 // one test because the blackbox path follows HOME and tests share a process.

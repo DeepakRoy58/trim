@@ -31,8 +31,14 @@ pub fn run_hook(event: &str, app: &str, extra: &[(&str, &str)]) -> Option<String
     for (k, v) in extra {
         cmd.env(k, v);
     }
-    cmd.env("TRIM_PRESSURE", std::env::var("TRIM_PRESSURE").unwrap_or_default());
-    cmd.env("TRIM_MEMORY_FREE", std::env::var("TRIM_MEMORY_FREE").unwrap_or_default());
+    cmd.env(
+        "TRIM_PRESSURE",
+        std::env::var("TRIM_PRESSURE").unwrap_or_default(),
+    );
+    cmd.env(
+        "TRIM_MEMORY_FREE",
+        std::env::var("TRIM_MEMORY_FREE").unwrap_or_default(),
+    );
 
     let output = cmd
         .stdout(std::process::Stdio::piped())

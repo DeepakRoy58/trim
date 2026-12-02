@@ -48,17 +48,19 @@ fn system_font(query: &str) -> Option<(String, Vec<u8>)> {
 pub fn install_fonts(ctx: &Context) {
     let mut fonts = egui::FontDefinitions::default();
     if let Some((name, data)) = system_font("Inter") {
-        fonts
-            .font_data
-            .insert(name.clone(), std::sync::Arc::new(egui::FontData::from_owned(data)));
+        fonts.font_data.insert(
+            name.clone(),
+            std::sync::Arc::new(egui::FontData::from_owned(data)),
+        );
         if let Some(list) = fonts.families.get_mut(&egui::FontFamily::Proportional) {
             list.insert(0, name);
         }
     }
     if let Some((name, data)) = system_font("JetBrains Mono") {
-        fonts
-            .font_data
-            .insert(name.clone(), std::sync::Arc::new(egui::FontData::from_owned(data)));
+        fonts.font_data.insert(
+            name.clone(),
+            std::sync::Arc::new(egui::FontData::from_owned(data)),
+        );
         if let Some(list) = fonts.families.get_mut(&egui::FontFamily::Monospace) {
             list.insert(0, name);
         }

@@ -8,7 +8,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use eframe::egui;
-use eframe::egui::{RichText, Stroke, Margin, Image, ColorImage, TextureHandle};
+use eframe::egui::{ColorImage, Image, Margin, RichText, Stroke, TextureHandle};
 
 const PAGES: [&str; 5] = ["Overview", "Apps", "Timeline", "Crash reports", "Health"];
 
@@ -30,10 +30,10 @@ struct App {
 impl App {
     fn new(cc: &eframe::CreationContext<'_>) -> Self {
         let now = Instant::now();
-        
+
         // Load the logo image
         let logo_texture = Self::load_logo(&cc.egui_ctx);
-        
+
         Self {
             page: 0,
             sample: None,
@@ -49,14 +49,17 @@ impl App {
             logo_texture,
         }
     }
-    
+
     fn load_logo(ctx: &egui::Context) -> Option<TextureHandle> {
         let icon_path = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("icons/icon.png");
         if let Ok(bytes) = std::fs::read(&icon_path) {
             if let Ok(image) = image::load_from_memory(&bytes) {
                 let rgba = image.to_rgba8();
                 let (width, height) = rgba.dimensions();
-                let color_image = ColorImage::from_rgba_unmultiplied([width as usize, height as usize], rgba.as_raw());
+                let color_image = ColorImage::from_rgba_unmultiplied(
+                    [width as usize, height as usize],
+                    rgba.as_raw(),
+                );
                 Some(ctx.load_texture("trim-logo", color_image, egui::TextureOptions::default()))
             } else {
                 None
@@ -104,7 +107,12 @@ impl eframe::App for App {
         // Sidebar
         let sidebar_frame = egui::Frame::default()
             .fill(theme::SIDEBAR)
-            .inner_margin(Margin { left: 16, right: 16, top: 16, bottom: 16 });
+            .inner_margin(Margin {
+                left: 16,
+                right: 16,
+                top: 16,
+                bottom: 16,
+            });
         egui::Panel::left("sidebar")
             .exact_size(sidebar_width)
             .resizable(false)
@@ -120,16 +128,19 @@ impl eframe::App for App {
                     ui.label(RichText::new("Trim").strong().size(15.0).color(theme::TEXT));
                 });
                 ui.add_space(20.0);
-                
+
                 // Search button: 36px high, full width, 1px border, no fill
                 let search_btn = egui::Button::new(RichText::new("Search").size(14.0))
                     .stroke(Stroke::new(1.0, theme::LINE))
                     .fill(theme::SIDEBAR);
-                if ui.add_sized([ui.available_width(), 36.0], search_btn).clicked() {
+                if ui
+                    .add_sized([ui.available_width(), 36.0], search_btn)
+                    .clicked()
+                {
                     // TODO: open command menu
                 }
                 ui.add_space(12.0);
-                
+
                 // Navigation items: 36px high, 15px text
                 // Selected: text color, weight 500, hover background. No blue pill.
                 for (index, name) in PAGES.iter().enumerate() {
@@ -147,45 +158,62 @@ impl eframe::App for App {
                         // The button is already styled; we just ensure text weight
                     }
                 }
-                
+
                 ui.add_space(24.0);
                 ui.separator();
                 ui.add_space(8.0);
-                
+
                 // Settings button: 36px, 1px border, no fill
                 let settings_btn = egui::Button::new(RichText::new("Settings").size(14.0))
                     .stroke(Stroke::new(1.0, theme::LINE))
                     .fill(theme::SIDEBAR)
                     .corner_radius(6.0);
-                if ui.add_sized([ui.available_width(), 36.0], settings_btn).clicked() {
+                if ui
+                    .add_sized([ui.available_width(), 36.0], settings_btn)
+                    .clicked()
+                {
                     self.settings_open = true;
                 }
                 ui.add_space(8.0);
-                
+
                 // Footer pinned to bottom: "trim uses" in 13px muted above value in 15px
-                ui.with_layout(egui::Layout::bottom_up(egui::Align::Center), |ui| {
-                    match &self.sample {
+                ui.with_layout(
+                    egui::Layout::bottom_up(egui::Align::Center),
+                    |ui| match &self.sample {
                         Some(sample) => {
                             let trim_kb: u64 = sample["app_groups"]
                                 .as_array()
                                 .map(|groups| {
-                                    groups.iter()
+                                    groups
+                                        .iter()
                                         .filter(|g| {
-                                            let name = g["name"].as_str().unwrap_or("").to_lowercase();
-                                            name.contains("trim") || name.contains("trim-gui") || name.contains("trim-tui")
+                                            let name =
+                                                g["name"].as_str().unwrap_or("").to_lowercase();
+                                            name.contains("trim")
+                                                || name.contains("trim-gui")
+                                                || name.contains("trim-tui")
                                         })
                                         .map(|g| g["pss_kb"].as_u64().unwrap_or(0))
                                         .sum()
                                 })
                                 .unwrap_or(0);
-                            ui.label(RichText::new(pages::mib(trim_kb)).strong().size(15.0).color(theme::TEXT));
+                            ui.label(
+                                RichText::new(pages::mib(trim_kb))
+                                    .strong()
+                                    .size(15.0)
+                                    .color(theme::TEXT),
+                            );
                             ui.label(RichText::new("trim uses").size(13.0).color(theme::MUTED));
                         }
                         None => {
-                            ui.label(RichText::new("trim not running").size(13.0).color(theme::WARN));
+                            ui.label(
+                                RichText::new("trim not running")
+                                    .size(13.0)
+                                    .color(theme::WARN),
+                            );
                         }
-                    }
-                });
+                    },
+                );
             });
 
         // Header bar: 48px height, 1px bottom border, page title at content left edge
@@ -224,7 +252,11 @@ impl eframe::App for App {
                 0 => match &self.sample {
                     Some(sample) => pages::overview(ui, sample),
                     None => {
-                        ui.label(RichText::new("Waiting for trimd to answer.").size(14.0).color(theme::MUTED));
+                        ui.label(
+                            RichText::new("Waiting for trimd to answer.")
+                                .size(14.0)
+                                .color(theme::MUTED),
+                        );
                     }
                 },
                 1 => pages::apps_page(ui, self.sample.as_ref().unwrap_or(&serde_json::Value::Null)),
@@ -232,7 +264,7 @@ impl eframe::App for App {
                 3 => pages::crash_reports(ui),
                 _ => pages::health(ui, &self.checks),
             });
-        
+
         // Settings dialog (outside the closure to avoid move)
         if self.settings_open {
             pages::settings_dialog(ui, &mut self.settings_open);

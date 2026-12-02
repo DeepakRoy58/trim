@@ -22,19 +22,21 @@ async fn main() -> Result<()> {
 
     let latest: Latest = Arc::new(Mutex::new(Option::<trim_core::model::Sample>::None));
     let server_latest = latest.clone();
-    
+
     // register tray icon
     let tray = trim_core::tray::TrayItem::new();
     if let Err(e) = trim_core::tray::register_tray_sync(&tray) {
         tracing::warn!("failed to register tray: {e}");
     }
-    
+
     tokio::spawn(async move {
         loop {
             match listener.accept().await {
                 Ok((stream, _)) => {
                     let latest = server_latest.clone();
-                    tokio::spawn(async move { serve(stream, latest).await; });
+                    tokio::spawn(async move {
+                        serve(stream, latest).await;
+                    });
                 }
                 Err(e) => {
                     tracing::warn!("accept failed: {e}");
@@ -59,7 +61,9 @@ async fn main() -> Result<()> {
         }
         drop(paused);
 
-        let calm = trim_core::psi::memory_pressure().map(|(s, _)| s < 10.0).unwrap_or(true);
+        let calm = trim_core::psi::memory_pressure()
+            .map(|(s, _)| s < 10.0)
+            .unwrap_or(true);
         let wait = if calm { 5 } else { 2 };
         tokio::time::sleep(Duration::from_secs(wait)).await;
         let s = trim_core::sampler::sample();
@@ -69,7 +73,12 @@ async fn main() -> Result<()> {
             used_mb: s.mem.total_kb / 1024 - s.mem.available_kb / 1024,
             pressure_high: s.pressure.some_avg10 > 10.0,
             temp_c: s.cpu.temp_c.unwrap_or(0.0),
-            top_names: s.app_groups.iter().take(5).map(|g| g.name.clone()).collect(),
+            top_names: s
+                .app_groups
+                .iter()
+                .take(5)
+                .map(|g| g.name.clone())
+                .collect(),
             stall_s: trim_core::psi::stall_seconds(),
             oom: false,
         });
@@ -139,7 +148,10 @@ fn sample_json(latest: &Latest) -> serde_json::Value {
     };
     let mut value = serde_json::to_value(&sample).unwrap_or(serde_json::Value::Null);
     if let Some(obj) = value.as_object_mut() {
-        obj.insert("stall_s".into(), serde_json::json!(trim_core::psi::stall_seconds()));
+        obj.insert(
+            "stall_s".into(),
+            serde_json::json!(trim_core::psi::stall_seconds()),
+        );
         obj.insert("ok".into(), serde_json::json!(true));
     }
     value

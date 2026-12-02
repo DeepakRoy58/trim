@@ -16,7 +16,10 @@ pub fn load(name: &str) -> Option<Profile> {
 }
 
 pub fn list() -> Vec<String> {
-    let home = match std::env::var("HOME") { Ok(h) => h, _ => return vec![] };
+    let home = match std::env::var("HOME") {
+        Ok(h) => h,
+        _ => return vec![],
+    };
     let dir = format!("{}/.config/trim/profiles", home);
     let mut out = vec![];
     if let Ok(entries) = fs::read_dir(dir) {
