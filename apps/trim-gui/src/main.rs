@@ -18,6 +18,7 @@ struct App {
     journal: Vec<trim_core::journal::Entry>,
     rules: Result<Vec<trim_policy::rules::Rule>, String>,
     checks: Vec<trim_core::doctor::Check>,
+    #[allow(dead_code)]
     message: Option<String>,
     settings_open: bool,
     last_sample: Instant,

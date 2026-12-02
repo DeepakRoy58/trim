@@ -1,9 +1,6 @@
 // tray: system tray icon using StatusNotifierItem (KDE/SN spec)
 // Stub implementation - full D-Bus implementation requires more zbus setup
-use anyhow::Result;
-
-const SN_WATCHER: &str = "org.kde.StatusNotifierWatcher";
-const SN_PATH: &str = "/StatusNotifierWatcher";
+// use anyhow::Result;
 
 #[derive(Debug, Clone)]
 pub struct TrayItem {

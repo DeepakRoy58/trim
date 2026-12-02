@@ -49,17 +49,23 @@ async fn main() -> Result<()> {
     // adaptive interval: 2s when pressure is not calm, 5s otherwise.
     loop {
         // check if paused
-        let mut paused = PAUSED.lock().unwrap();
-        if let Some(until) = *paused {
-            if Instant::now() < until {
-                drop(paused);
-                tokio::time::sleep(Duration::from_secs(10)).await;
-                continue;
+        let is_paused = {
+            let mut paused = PAUSED.lock().unwrap();
+            if let Some(until) = *paused {
+                if Instant::now() < until {
+                    true
+                } else {
+                    *paused = None;
+                    false
+                }
             } else {
-                *paused = None;
+                false
             }
+        };
+        if is_paused {
+            tokio::time::sleep(Duration::from_secs(10)).await;
+            continue;
         }
-        drop(paused);
 
         let calm = trim_core::psi::memory_pressure()
             .map(|(s, _)| s < 10.0)
