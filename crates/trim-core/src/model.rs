@@ -54,6 +54,7 @@ pub struct AppGroup {
     pub cap_bytes: Option<u64>,
     pub frozen: bool,
     pub protected: bool,
+    pub cpu_weight: Option<u64>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
