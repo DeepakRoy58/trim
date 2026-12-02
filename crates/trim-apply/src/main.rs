@@ -3,8 +3,6 @@ use serde::Deserialize;
 use std::io::Read;
 use std::path::Path;
 use std::process::Command;
-use std::thread;
-use std::time::Duration;
 
 #[derive(Deserialize)]
 struct Plan {

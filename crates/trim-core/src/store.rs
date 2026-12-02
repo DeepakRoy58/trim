@@ -36,7 +36,7 @@ pub async fn record_peak(pool: &SqlitePool, exe: &str, peak_rss: u64) -> Result<
 }
 
 /// Get the 90th percentile peak for an executable (approximate using max)
-pub fn get_predicted_peak(exe: &str) -> Option<u64> {
+pub fn get_predicted_peak(_exe: &str) -> Option<u64> {
     // For now, just return None - full implementation needs async pool access
     None
 }

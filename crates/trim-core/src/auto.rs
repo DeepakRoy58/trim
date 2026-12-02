@@ -26,3 +26,9 @@ impl AutoState {
         pressure < self.threshold_low
     }
 }
+
+impl Default for AutoState {
+    fn default() -> Self {
+        Self::new()
+    }
+}

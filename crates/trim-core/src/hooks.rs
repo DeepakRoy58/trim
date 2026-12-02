@@ -1,8 +1,6 @@
 // hooks: runs user scripts in ~/.config/trim/hooks/ with env vars
-use anyhow::Result;
 use std::path::PathBuf;
 use std::process::Command;
-use std::time::Duration;
 
 pub const HOOK_EVENTS: &[&str] = &[
     "on-pressure-high",

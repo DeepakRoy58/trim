@@ -394,7 +394,7 @@ pub fn group_procs(
         let approx = pids
             .iter()
             .any(|pid| procs.get(pid).map(|p| p.approx).unwrap_or(false));
-        let focused = focused_pid.map_or(false, |fp| pids.contains(&fp));
+        let focused = focused_pid.is_some_and(|fp| pids.contains(&fp));
         let group_delta: u64 = pids
             .iter()
             .map(|pid| deltas.get(pid).copied().unwrap_or(0))
@@ -562,8 +562,7 @@ fn resolve_name(p: &ProcInfo, desk: &HashMap<String, String>) -> String {
         let d = dir
             .trim_end_matches("-bin")
             .trim_end_matches("-git")
-            .replace('-', " ")
-            .replace('_', " ");
+            .replace(['-', '_'], " ");
         // capitalize
         return d
             .split_whitespace()
@@ -643,7 +642,7 @@ pub fn read_cpu_temp() -> Option<f64> {
                 if let Ok(s) = fs::read_to_string(zone.join("temp")) {
                     if let Ok(v) = s.trim().parse::<i64>() {
                         let t = v as f64 / 1000.0;
-                        if t >= 10.0 && t <= 120.0 {
+                        if (10.0..=120.0).contains(&t) {
                             return Some(t);
                         }
                     }
@@ -664,7 +663,7 @@ pub fn read_cpu_temp() -> Option<f64> {
                         if let Ok(s) = fs::read_to_string(hwmon.join(format!("temp{}_input", i))) {
                             if let Ok(v) = s.trim().parse::<i64>() {
                                 let t = v as f64 / 1000.0;
-                                if t >= 10.0 && t <= 120.0 {
+                                if (10.0..=120.0).contains(&t) {
                                     return Some(t);
                                 }
                             }
