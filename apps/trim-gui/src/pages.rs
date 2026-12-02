@@ -23,6 +23,7 @@ fn heading(ui: &mut Ui, text: &str) {
 }
 
 /// a small card with a label and a value.
+#[allow(dead_code)]
 fn stat(ui: &mut Ui, label: &str, value: String, accent: bool) {
     egui::Frame::default()
         .fill(if accent {
@@ -324,17 +325,12 @@ fn draw_segment(
     painter.rect_filled(part, 6.0, color);
 
     if width > 90.0 {
-        let text_color = if color == theme::EMBER || color == theme::SYSTEM {
-            theme::TEXT
-        } else {
-            theme::TEXT
-        };
         painter.text(
             part.center(),
             Align2::CENTER_CENTER,
             name,
             FontId::proportional(13.0),
-            text_color,
+            theme::TEXT,
         );
     }
 }
@@ -516,6 +512,7 @@ fn draw_overview_header(
     // Actions column has no header
 }
 
+#[allow(clippy::too_many_arguments)]
 fn render_group(
     ui: &mut Ui,
     title: &str,
@@ -549,6 +546,7 @@ fn render_group(
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn draw_overview_row(
     ui: &mut Ui,
     group: &Value,
@@ -586,7 +584,7 @@ fn draw_overview_row(
         .0;
 
     // Hover background across full row (including actions area)
-    let response = ui.interact(row_rect, ui.id().with(group_id.clone()), Sense::hover());
+    let response = ui.interact(row_rect, ui.auto_id_with(group_id.clone()), Sense::hover());
     if response.hovered() || response.has_focus() {
         ui.painter().rect_filled(row_rect, 0.0, theme::HOVER);
     }
@@ -698,6 +696,7 @@ fn draw_overview_row(
 }
 
 /// Draw text clipped to cell rect with ellipsis
+#[allow(clippy::too_many_arguments)]
 fn draw_text_clipped(
     ui: &mut Ui,
     text: &str,
@@ -725,6 +724,7 @@ fn draw_text_clipped(
     painter.galley(pos, galley, color);
 }
 
+#[allow(clippy::too_many_arguments)]
 fn draw_hover_actions(
     ui: &mut Ui,
     row_rect: Rect,
@@ -913,6 +913,7 @@ fn state_text(group: &Value) -> String {
 }
 
 /// what Trim did, and the buttons to undo it.
+#[allow(dead_code)]
 pub fn actions(ui: &mut Ui, journal: &[trim_core::journal::Entry], message: &mut Option<String>) {
     heading(ui, "Actions");
     ui.add_space(4.0);
@@ -968,6 +969,7 @@ pub fn actions(ui: &mut Ui, journal: &[trim_core::journal::Entry], message: &mut
 }
 
 /// the rules file and what it says.
+#[allow(dead_code)]
 pub fn rules(ui: &mut Ui, rules: &Result<Vec<trim_policy::rules::Rule>, String>) {
     heading(ui, "Rules");
     ui.add_space(4.0);
@@ -1031,6 +1033,7 @@ pub fn rules(ui: &mut Ui, rules: &Result<Vec<trim_policy::rules::Rule>, String>)
 }
 
 /// memory history from the black box file.
+#[allow(dead_code)]
 pub fn history(ui: &mut Ui, samples: &[Value]) {
     heading(ui, "History");
     ui.add_space(4.0);
@@ -1650,7 +1653,7 @@ fn draw_apps_row(
         .0;
 
     // Hover background across full row
-    let response = ui.interact(row_rect, ui.id().with(group_id.clone()), Sense::hover());
+    let response = ui.interact(row_rect, ui.auto_id_with(group_id.clone()), Sense::hover());
     if response.hovered() || response.has_focus() {
         ui.painter().rect_filled(row_rect, 0.0, theme::HOVER);
     }

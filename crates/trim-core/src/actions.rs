@@ -489,6 +489,7 @@ pub fn freeze_reclaim(
 }
 
 // trim-apply helper for privileged cgroup operations
+#[allow(dead_code)]
 fn trim_apply_write_cgroup(path: &str, value: &str) -> Result<(), String> {
     let plan = serde_json::json!({
         "ops": [{
@@ -500,6 +501,7 @@ fn trim_apply_write_cgroup(path: &str, value: &str) -> Result<(), String> {
     call_trim_apply(&plan.to_string())
 }
 
+#[allow(dead_code)]
 fn trim_apply_cgroup_kill(path: &str) -> Result<(), String> {
     let plan = serde_json::json!({
         "ops": [{
@@ -510,6 +512,7 @@ fn trim_apply_cgroup_kill(path: &str) -> Result<(), String> {
     call_trim_apply(&plan.to_string())
 }
 
+#[allow(dead_code)]
 fn trim_apply_process_kill(pids: &[u32]) -> Result<(), String> {
     let plan = serde_json::json!({
         "ops": [{
