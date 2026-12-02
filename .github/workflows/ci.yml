@@ -42,6 +42,14 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
       - name: Cache cargo
         uses: Swatinem/rust-cache@v2
+      - name: Configure systemd user delegation for cgroup controllers
+        run: |
+          sudo mkdir -p /etc/systemd/system/user@.service.d
+          sudo tee /etc/systemd/system/user@.service.d/delegate.conf > /dev/null <<'EOF'
+          [Service]
+          Delegate=cpu cpuset io memory pids
+          EOF
+          systemctl --user daemon-reload
       - name: Run tests
         run: cargo test --workspace --locked -- --test-threads=1
 
@@ -56,6 +64,14 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
       - name: Cache cargo
         uses: Swatinem/rust-cache@v2
+      - name: Configure systemd user delegation for cgroup controllers
+        run: |
+          sudo mkdir -p /etc/systemd/system/user@.service.d
+          sudo tee /etc/systemd/system/user@.service.d/delegate.conf > /dev/null <<'EOF'
+          [Service]
+          Delegate=cpu cpuset io memory pids
+          EOF
+          systemctl --user daemon-reload
       - name: Build release
         run: cargo build --workspace --release --locked
       - name: Check binary sizes
