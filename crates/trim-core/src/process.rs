@@ -28,6 +28,7 @@ pub struct AppGroup {
     pub cpu_percent: f64,
     pub members: Vec<crate::model::MemberInfo>,
     pub protected: bool,
+    pub cpu_weight: Option<u64>,
 }
 
 static PREV_JIFFIES: std::sync::OnceLock<std::sync::Mutex<std::collections::HashMap<u32, u64>>> =
@@ -324,6 +325,7 @@ pub fn group_procs(procs: &HashMap<u32, ProcInfo>, focused_pid: Option<u32>) -> 
             cpu_percent,
             members,
             protected,
+            cpu_weight: None,
         });
     }
 

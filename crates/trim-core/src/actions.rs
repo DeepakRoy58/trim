@@ -10,6 +10,7 @@ use crate::model::AppGroup;
 pub struct ActionState {
     pub limits: Vec<Limit>,
     pub frozen: Vec<Freeze>,
+    pub cpu_priorities: Vec<CpuPriority>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -27,6 +28,15 @@ pub struct Freeze {
     pub name: String,
     pub scope: String,
     pub owned_scope: bool,
+    pub originals: Vec<(u32, String)>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CpuPriority {
+    pub group_id: String,
+    pub name: String,
+    pub scope: String,
+    pub weight: u64,
     pub originals: Vec<(u32, String)>,
 }
 
@@ -175,6 +185,10 @@ fn find_freeze(state: &ActionState, group_id: &str) -> Option<usize> {
     state.frozen.iter().position(|f| f.group_id == group_id)
 }
 
+fn find_cpu_priority(state: &ActionState, group_id: &str) -> Option<usize> {
+    state.cpu_priorities.iter().position(|c| c.group_id == group_id)
+}
+
 pub fn limit(group_id: &str, name: &str, pids: &[u32], cap_bytes: u64) -> Result<u64, String> {
     let mut state = load();
     if find_limit(&state, group_id).is_some() {
@@ -210,6 +224,53 @@ pub fn remove_limit(group_id: &str) -> Result<(), String> {
     let _ = write_file(&scope.join("memory.high"), "max");
     let fallback = scope.parent().map(|p| p.to_path_buf());
     move_back(&limit.originals, fallback.as_deref());
+    let _ = fs::remove_dir(&scope);
+    save(&state);
+    Ok(())
+}
+
+fn read_cpu_weight(scope: &Path) -> Option<u64> {
+    fs::read_to_string(scope.join("cpu.weight"))
+        .ok()?
+        .trim()
+        .parse()
+        .ok()
+}
+
+pub fn set_cpu_priority(group_id: &str, name: &str, pids: &[u32], weight: u64) -> Result<u64, String> {
+    let mut state = load();
+    if find_cpu_priority(&state, group_id).is_some() {
+        let _ = remove_cpu_priority(group_id);
+        state = load();
+    }
+    let scope = scope_path(group_id).ok_or_else(|| "cannot find your user cgroup".to_string())?;
+    fs::create_dir_all(&scope).map_err(|e| format!("cannot create scope: {e}"))?;
+    let originals = move_into(&scope, pids);
+    write_file(&scope.join("cpu.weight"), &weight.to_string())
+        .map_err(|e| format!("cannot set cpu.weight: {e}"))?;
+    let back = read_cpu_weight(&scope).ok_or_else(|| "cannot read cpu.weight back".to_string())?;
+    if back != weight {
+        return Err(format!("cpu.weight read back as {back}, wanted {weight}"));
+    }
+    state.cpu_priorities.push(CpuPriority {
+        group_id: group_id.to_string(),
+        name: name.to_string(),
+        scope: scope.to_string_lossy().to_string(),
+        weight,
+        originals,
+    });
+    save(&state);
+    Ok(back)
+}
+
+pub fn remove_cpu_priority(group_id: &str) -> Result<(), String> {
+    let mut state = load();
+    let Some(i) = find_cpu_priority(&state, group_id) else { return Ok(()) };
+    let cp = state.cpu_priorities.remove(i);
+    let scope = PathBuf::from(&cp.scope);
+    let _ = write_file(&scope.join("cpu.weight"), "100");
+    let fallback = scope.parent().map(|p| p.to_path_buf());
+    move_back(&cp.originals, fallback.as_deref());
     let _ = fs::remove_dir(&scope);
     save(&state);
     Ok(())
@@ -310,6 +371,7 @@ pub fn apply_action_state(groups: &mut [AppGroup]) {
     for g in groups.iter_mut() {
         g.cap_bytes = state.limits.iter().find(|l| l.group_id == g.group_id).map(|l| l.cap_bytes);
         g.frozen = state.frozen.iter().any(|f| f.group_id == g.group_id);
+        g.cpu_weight = state.cpu_priorities.iter().find(|c| c.group_id == g.group_id).map(|c| c.weight);
     }
 }
 
