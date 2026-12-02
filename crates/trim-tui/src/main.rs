@@ -92,7 +92,8 @@ impl State {
     fn groups(&self) -> Vec<serde_json::Value> {
         self.sample
             .as_ref()
-            .and_then(|s| s["app_groups"].as_array()).cloned()
+            .and_then(|s| s["app_groups"].as_array())
+            .cloned()
             .unwrap_or_default()
     }
 }

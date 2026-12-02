@@ -80,7 +80,8 @@ fn user_service() -> Option<PathBuf> {
         for e2 in inner.flatten() {
             let n2 = e2.file_name().to_string_lossy().to_string();
             if n2.ends_with(".service")
-                && (n2.starts_with("user-") || (!uid.is_empty() && n2 == format!("user@{uid}.service")))
+                && (n2.starts_with("user-")
+                    || (!uid.is_empty() && n2 == format!("user@{uid}.service")))
             {
                 return Some(e2.path());
             }
