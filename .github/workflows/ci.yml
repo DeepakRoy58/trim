@@ -49,7 +49,12 @@ jobs:
           [Service]
           Delegate=cpu cpuset io memory pids
           EOF
+          # Restart user manager to pick up new delegation
+          loginctl enable-linger $USER
           systemctl --user daemon-reload
+          systemctl --user restart user@$(id -u).service
+          # Wait for user session to be ready
+          sleep 2
       - name: Verify cgroup delegation
         run: |
           ./check-cgroup.sh
@@ -74,7 +79,12 @@ jobs:
           [Service]
           Delegate=cpu cpuset io memory pids
           EOF
+          # Restart user manager to pick up new delegation
+          loginctl enable-linger $USER
           systemctl --user daemon-reload
+          systemctl --user restart user@$(id -u).service
+          # Wait for user session to be ready
+          sleep 2
       - name: Verify cgroup delegation
         run: |
           ./check-cgroup.sh
