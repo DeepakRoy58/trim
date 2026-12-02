@@ -737,13 +737,15 @@ fn draw_hover_actions(
 ) {
     let btn_height = 28.0;
     let btn_padding = 12.0;
+    type ActionItem<'a> = (&'a str, bool, Box<dyn FnOnce()>);
+
     let gap = 8.0;
     let y = row_rect.center().y - btn_height / 2.0;
     let mut x = actions_rect.min.x + 8.0; // small padding from left edge of actions area
 
     let gid = group_id.clone();
 
-    let mut actions: Vec<(&str, bool, Box<dyn FnOnce()>)> = Vec::new();
+    let mut actions: Vec<ActionItem<'_>> = Vec::new();
 
     if focused {
         actions.push(("More", false, Box::new(|| {})));
@@ -1244,7 +1246,7 @@ fn draw_stacked_memory(ui: &mut Ui, history: &[Value]) {
             }
         }
     }
-    app_sizes.sort_by(|a, b| b.1.cmp(&a.1));
+    app_sizes.sort_by_key(|a| std::cmp::Reverse(a.1));
     let top_apps: Vec<String> = app_sizes.into_iter().take(8).map(|(n, _)| n).collect();
 
     let height = 280.0;

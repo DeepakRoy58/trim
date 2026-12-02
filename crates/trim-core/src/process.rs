@@ -158,7 +158,7 @@ pub fn read_procs() -> HashMap<u32, ProcInfo> {
     // pss is expensive, so read it only for the top 40 by rss. the rest use rss
     // and are marked approximate, as the brief requires.
     let mut order: Vec<(u64, u32)> = procs.iter().map(|p| (p.rss_kb, p.pid)).collect();
-    order.sort_unstable_by(|a, b| b.0.cmp(&a.0));
+    order.sort_unstable_by_key(|a| std::cmp::Reverse(a.0));
     let mut top: std::collections::HashSet<u32> =
         order.iter().take(40).map(|&(_, pid)| pid).collect();
     // hysteresis: keep reading pss for pids read in the last 60s.
@@ -422,7 +422,7 @@ pub fn group_procs(
                 }
             })
             .collect();
-        members.sort_by(|a, b| b.pss_kb.cmp(&a.pss_kb));
+        members.sort_by_key(|a| std::cmp::Reverse(a.pss_kb));
         let protected = focused
             || pids.iter().any(|pid| {
                 let c = &procs[pid].comm;
@@ -502,12 +502,12 @@ fn read_desktop_names() -> HashMap<String, String> {
                             if line.starts_with('[') && line != "[Desktop Entry]" {
                                 break;
                             }
-                            if line.starts_with("Name=") && name.is_none() {
-                                name = Some(line[5..].to_string());
-                            } else if line.starts_with("Exec=") && exe.is_none() {
-                                exe = Some(line[5..].to_string());
-                            } else if line.starts_with("StartupWMClass=") {
-                                wm = Some(line[15..].to_string());
+                            if let Some(n) = line.strip_prefix("Name=") {
+                                name = Some(n.to_string());
+                            } else if let Some(e) = line.strip_prefix("Exec=") {
+                                exe = Some(e.to_string());
+                            } else if let Some(w) = line.strip_prefix("StartupWMClass=") {
+                                wm = Some(w.to_string());
                             }
                         }
                         if let Some(n) = name {
