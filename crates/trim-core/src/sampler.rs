@@ -183,6 +183,7 @@ pub fn sample() -> Sample {
         cap_bytes: None,
         frozen: false,
         protected: g.protected,
+        cpu_weight: None,
     }).collect();
     // reflect limits and freezes from persisted state into the groups
     actions::apply_action_state(&mut app_groups);
