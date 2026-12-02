@@ -7,9 +7,18 @@ pub struct AutoState {
 }
 
 impl AutoState {
-    pub fn new() -> Self { Self { paused: false, last_pressure: 0.0, threshold_high: 60.0, threshold_low: 30.0 } }
+    pub fn new() -> Self {
+        Self {
+            paused: false,
+            last_pressure: 0.0,
+            threshold_high: 60.0,
+            threshold_low: 30.0,
+        }
+    }
     pub fn should_squeeze(&mut self, pressure: f64) -> bool {
-        if self.paused { return false; }
+        if self.paused {
+            return false;
+        }
         self.last_pressure = pressure;
         pressure > self.threshold_high
     }

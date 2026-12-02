@@ -11,8 +11,14 @@
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Action {
-    Limit { app: String, bytes: u64 },
-    Freeze { app: String, after: Option<Duration> },
+    Limit {
+        app: String,
+        bytes: u64,
+    },
+    Freeze {
+        app: String,
+        after: Option<Duration>,
+    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -51,7 +57,10 @@ impl std::fmt::Display for ParseError {
 impl std::error::Error for ParseError {}
 
 fn err<T>(msg: &str, pos: usize) -> Result<T, ParseError> {
-    Err(ParseError { msg: msg.to_string(), pos })
+    Err(ParseError {
+        msg: msg.to_string(),
+        pos,
+    })
 }
 
 fn lex(src: &str) -> Result<Vec<(usize, Tok)>, ParseError> {
@@ -100,7 +109,11 @@ fn lex(src: &str) -> Result<Vec<(usize, Tok)>, ParseError> {
             while i < b.len() && (b[i] as char).is_ascii_alphabetic() {
                 i += 1;
             }
-            let unit = if i > unit_start { Some(src[unit_start..i].to_string()) } else { None };
+            let unit = if i > unit_start {
+                Some(src[unit_start..i].to_string())
+            } else {
+                None
+            };
             out.push((start, Tok::Num(num, unit)));
         } else if c.is_ascii_alphabetic() || c == '_' {
             let start = i;
@@ -145,7 +158,12 @@ fn parse_duration(num: u64, unit: Option<&str>, pos: usize) -> Result<Duration, 
             msg: "duration overflows".into(),
             pos,
         })?,
-        Some(other) => return err(&format!("unknown duration unit {other:?}, use s, m or h"), pos),
+        Some(other) => {
+            return err(
+                &format!("unknown duration unit {other:?}, use s, m or h"),
+                pos,
+            )
+        }
         None => return err("duration needs a unit, use s, m or h", pos),
     };
     Ok(Duration { seconds: secs })
@@ -205,20 +223,29 @@ impl Parser {
 
 /// parse one rule from source text. rejects trailing input.
 pub fn parse(src: &str) -> Result<Rule, ParseError> {
-    let mut p = Parser { toks: lex(src)?, i: 0 };
+    let mut p = Parser {
+        toks: lex(src)?,
+        i: 0,
+    };
     if p.toks.is_empty() {
         return err("empty rule", 0);
     }
     let rule = parse_rule(&mut p)?;
     if let Some((pos, t)) = p.peek() {
-        return err(&format!("unexpected trailing input after rule: {t:?}"), *pos);
+        return err(
+            &format!("unexpected trailing input after rule: {t:?}"),
+            *pos,
+        );
     }
     Ok(rule)
 }
 
 /// parse every rule in a file body. blank input yields no rules.
 pub fn parse_many(src: &str) -> Result<Vec<Rule>, ParseError> {
-    let mut p = Parser { toks: lex(src)?, i: 0 };
+    let mut p = Parser {
+        toks: lex(src)?,
+        i: 0,
+    };
     let mut rules = Vec::new();
     while p.peek().is_some() {
         rules.push(parse_rule(&mut p)?);
@@ -231,13 +258,19 @@ pub fn config_path() -> Option<std::path::PathBuf> {
     let base = std::env::var("XDG_CONFIG_HOME")
         .ok()
         .map(std::path::PathBuf::from)
-        .or_else(|| std::env::var("HOME").ok().map(|h| std::path::PathBuf::from(h).join(".config")))?;
+        .or_else(|| {
+            std::env::var("HOME")
+                .ok()
+                .map(|h| std::path::PathBuf::from(h).join(".config"))
+        })?;
     Some(base.join("trim").join("rules.conf"))
 }
 
 /// load rules from the default config path. missing file is not an error.
 pub fn load() -> Result<Vec<Rule>, ParseError> {
-    let Some(path) = config_path() else { return Ok(Vec::new()) };
+    let Some(path) = config_path() else {
+        return Ok(Vec::new());
+    };
     match std::fs::read_to_string(&path) {
         Ok(src) => parse_many(&src),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Vec::new()),
@@ -282,7 +315,10 @@ fn parse_rule(p: &mut Parser) -> Result<Rule, ParseError> {
                 actions.push(Action::Freeze { app, after });
             }
             Some((pos, Tok::Word(w))) => {
-                return err(&format!("unknown statement {w:?}, expected limit or freeze"), *pos)
+                return err(
+                    &format!("unknown statement {w:?}, expected limit or freeze"),
+                    *pos,
+                )
             }
             Some((pos, _)) => return err("expected a statement or closing brace", *pos),
             None => return err("missing closing brace", 0),
@@ -306,7 +342,13 @@ mod tests {
     fn parses_limit() {
         let r = parse(r#"when focus = "idea" { limit "browser" to 2GiB }"#).unwrap();
         assert_eq!(r.focus, "idea");
-        assert_eq!(r.actions, vec![Action::Limit { app: "browser".into(), bytes: 2 * GIB }]);
+        assert_eq!(
+            r.actions,
+            vec![Action::Limit {
+                app: "browser".into(),
+                bytes: 2 * GIB
+            }]
+        );
     }
 
     #[test]
@@ -314,14 +356,23 @@ mod tests {
         let r = parse(r#"when focus = "idea" { freeze "slack" after 2m idle }"#).unwrap();
         assert_eq!(
             r.actions,
-            vec![Action::Freeze { app: "slack".into(), after: Some(Duration { seconds: 120 }) }]
+            vec![Action::Freeze {
+                app: "slack".into(),
+                after: Some(Duration { seconds: 120 })
+            }]
         );
     }
 
     #[test]
     fn parses_freeze_without_idle() {
         let r = parse(r#"when focus = "x" { freeze "y" }"#).unwrap();
-        assert_eq!(r.actions, vec![Action::Freeze { app: "y".into(), after: None }]);
+        assert_eq!(
+            r.actions,
+            vec![Action::Freeze {
+                app: "y".into(),
+                after: None
+            }]
+        );
     }
 
     #[test]
@@ -335,7 +386,13 @@ mod tests {
         "#;
         let r = parse(src).unwrap();
         assert_eq!(r.actions.len(), 2);
-        assert_eq!(r.actions[0], Action::Limit { app: "browser".into(), bytes: 1536 * MIB });
+        assert_eq!(
+            r.actions[0],
+            Action::Limit {
+                app: "browser".into(),
+                bytes: 1536 * MIB
+            }
+        );
     }
 
     #[test]
@@ -376,7 +433,8 @@ mod tests {
 
     #[test]
     fn parse_rejects_trailing_rule() {
-        let e = parse(r#"when focus = "a" { freeze "b" } when focus = "c" { freeze "d" }"#).unwrap_err();
+        let e = parse(r#"when focus = "a" { freeze "b" } when focus = "c" { freeze "d" }"#)
+            .unwrap_err();
         assert!(e.msg.contains("trailing"), "got: {}", e.msg);
     }
 
@@ -391,7 +449,10 @@ mod tests {
         assert_eq!(rules[1].focus, "code");
         assert_eq!(
             rules[1].actions,
-            vec![Action::Freeze { app: "docker".into(), after: Some(Duration { seconds: 600 }) }]
+            vec![Action::Freeze {
+                app: "docker".into(),
+                after: Some(Duration { seconds: 600 })
+            }]
         );
     }
 

@@ -63,8 +63,12 @@ pub fn save(state: &ActionState) {
 }
 
 fn user_service() -> Option<PathBuf> {
-    let uid = std::process::Command::new("id").arg("-u").output().ok()
-        .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string()).unwrap_or_default();
+    let uid = std::process::Command::new("id")
+        .arg("-u")
+        .output()
+        .ok()
+        .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+        .unwrap_or_default();
     let root = Path::new("/sys/fs/cgroup/user.slice");
     let entries = fs::read_dir(root).ok()?;
     for e in entries.flatten() {
@@ -186,7 +190,10 @@ fn find_freeze(state: &ActionState, group_id: &str) -> Option<usize> {
 }
 
 fn find_cpu_priority(state: &ActionState, group_id: &str) -> Option<usize> {
-    state.cpu_priorities.iter().position(|c| c.group_id == group_id)
+    state
+        .cpu_priorities
+        .iter()
+        .position(|c| c.group_id == group_id)
 }
 
 pub fn limit(group_id: &str, name: &str, pids: &[u32], cap_bytes: u64) -> Result<u64, String> {
@@ -200,10 +207,13 @@ pub fn limit(group_id: &str, name: &str, pids: &[u32], cap_bytes: u64) -> Result
     let originals = move_into(&scope, pids);
     write_file(&scope.join("memory.high"), &cap_bytes.to_string())
         .map_err(|e| format!("cannot set memory.high: {e}"))?;
-    let back = read_memory_high(&scope).ok_or_else(|| "cannot read memory.high back".to_string())?;
+    let back =
+        read_memory_high(&scope).ok_or_else(|| "cannot read memory.high back".to_string())?;
     if back != cap_bytes {
         let _ = write_file(&scope.join("memory.high"), "max");
-        return Err(format!("memory.high read back as {back}, wanted {cap_bytes}"));
+        return Err(format!(
+            "memory.high read back as {back}, wanted {cap_bytes}"
+        ));
     }
     state.limits.push(Limit {
         group_id: group_id.to_string(),
@@ -218,7 +228,9 @@ pub fn limit(group_id: &str, name: &str, pids: &[u32], cap_bytes: u64) -> Result
 
 pub fn remove_limit(group_id: &str) -> Result<(), String> {
     let mut state = load();
-    let Some(i) = find_limit(&state, group_id) else { return Ok(()) };
+    let Some(i) = find_limit(&state, group_id) else {
+        return Ok(());
+    };
     let limit = state.limits.remove(i);
     let scope = PathBuf::from(&limit.scope);
     let _ = write_file(&scope.join("memory.high"), "max");
@@ -237,7 +249,12 @@ fn read_cpu_weight(scope: &Path) -> Option<u64> {
         .ok()
 }
 
-pub fn set_cpu_priority(group_id: &str, name: &str, pids: &[u32], weight: u64) -> Result<u64, String> {
+pub fn set_cpu_priority(
+    group_id: &str,
+    name: &str,
+    pids: &[u32],
+    weight: u64,
+) -> Result<u64, String> {
     let mut state = load();
     if find_cpu_priority(&state, group_id).is_some() {
         let _ = remove_cpu_priority(group_id);
@@ -265,7 +282,9 @@ pub fn set_cpu_priority(group_id: &str, name: &str, pids: &[u32], weight: u64) -
 
 pub fn remove_cpu_priority(group_id: &str) -> Result<(), String> {
     let mut state = load();
-    let Some(i) = find_cpu_priority(&state, group_id) else { return Ok(()) };
+    let Some(i) = find_cpu_priority(&state, group_id) else {
+        return Ok(());
+    };
     let cp = state.cpu_priorities.remove(i);
     let scope = PathBuf::from(&cp.scope);
     let _ = write_file(&scope.join("cpu.weight"), "100");
@@ -306,7 +325,9 @@ pub fn freeze(group_id: &str, name: &str, pids: &[u32]) -> Result<(), String> {
 
 pub fn resume(group_id: &str) -> Result<(), String> {
     let mut state = load();
-    let Some(i) = find_freeze(&state, group_id) else { return Ok(()) };
+    let Some(i) = find_freeze(&state, group_id) else {
+        return Ok(());
+    };
     let f = state.frozen.remove(i);
     let scope = PathBuf::from(&f.scope);
     let _ = write_file(&scope.join("cgroup.freeze"), "0");
@@ -332,19 +353,26 @@ pub fn release_all() -> Result<(), String> {
 
 pub fn quit(group_id: &str, root_pid: u32, pids: &[u32]) -> Result<(), String> {
     // Try graceful close first
-    let _ = std::process::Command::new("kill").arg("-TERM").arg(root_pid.to_string()).status();
+    let _ = std::process::Command::new("kill")
+        .arg("-TERM")
+        .arg(root_pid.to_string())
+        .status();
     for _ in 0..50 {
         if !Path::new(&format!("/proc/{root_pid}")).exists() {
             break;
         }
         std::thread::sleep(std::time::Duration::from_millis(100));
     }
-    
-    let remaining: Vec<u32> = pids.iter().copied().filter(|p| Path::new(&format!("/proc/{p}")).exists()).collect();
+
+    let remaining: Vec<u32> = pids
+        .iter()
+        .copied()
+        .filter(|p| Path::new(&format!("/proc/{p}")).exists())
+        .collect();
     if remaining.is_empty() {
         return Ok(());
     }
-    
+
     // Try cgroup.kill if the app has its own scope
     if let Some(scope) = scope_path(group_id) {
         if scope.exists() {
@@ -354,12 +382,15 @@ pub fn quit(group_id: &str, root_pid: u32, pids: &[u32]) -> Result<(), String> {
             }
         }
     }
-    
+
     // Fallback: SIGKILL each process via trim-apply
     trim_apply_process_kill(&remaining).or_else(|_| {
         // Final fallback: direct kill
         for p in &remaining {
-            let _ = std::process::Command::new("kill").arg("-KILL").arg(p.to_string()).status();
+            let _ = std::process::Command::new("kill")
+                .arg("-KILL")
+                .arg(p.to_string())
+                .status();
         }
         Ok(())
     })
@@ -369,14 +400,27 @@ pub fn quit(group_id: &str, root_pid: u32, pids: &[u32]) -> Result<(), String> {
 pub fn apply_action_state(groups: &mut [AppGroup]) {
     let state = load();
     for g in groups.iter_mut() {
-        g.cap_bytes = state.limits.iter().find(|l| l.group_id == g.group_id).map(|l| l.cap_bytes);
+        g.cap_bytes = state
+            .limits
+            .iter()
+            .find(|l| l.group_id == g.group_id)
+            .map(|l| l.cap_bytes);
         g.frozen = state.frozen.iter().any(|f| f.group_id == g.group_id);
-        g.cpu_weight = state.cpu_priorities.iter().find(|c| c.group_id == g.group_id).map(|c| c.weight);
+        g.cpu_weight = state
+            .cpu_priorities
+            .iter()
+            .find(|c| c.group_id == g.group_id)
+            .map(|c| c.weight);
     }
 }
 
 // freeze and reclaim memory. returns a short note naming the method used.
-pub fn freeze_reclaim(group_id: &str, name: &str, pids: &[u32], target_bytes: u64) -> Result<String, String> {
+pub fn freeze_reclaim(
+    group_id: &str,
+    name: &str,
+    pids: &[u32],
+    target_bytes: u64,
+) -> Result<String, String> {
     let mut state = load();
     let scope = scope_path(group_id).ok_or_else(|| "cannot find your user cgroup".to_string())?;
     let owned_scope = !scope.exists();
@@ -476,20 +520,24 @@ fn trim_apply_process_kill(pids: &[u32]) -> Result<(), String> {
 }
 
 fn call_trim_apply(plan_json: &str) -> Result<(), String> {
-    use std::process::Command;
     use std::io::Write;
+    use std::process::Command;
     let mut child = Command::new("trim-apply")
         .stdin(std::process::Stdio::piped())
         .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::piped())
         .spawn()
         .map_err(|e| format!("cannot spawn trim-apply: {e}"))?;
-    
+
     if let Some(mut stdin) = child.stdin.take() {
-        stdin.write_all(plan_json.as_bytes()).map_err(|e| format!("write stdin: {e}"))?;
+        stdin
+            .write_all(plan_json.as_bytes())
+            .map_err(|e| format!("write stdin: {e}"))?;
     }
-    
-    let output = child.wait_with_output().map_err(|e| format!("wait trim-apply: {e}"))?;
+
+    let output = child
+        .wait_with_output()
+        .map_err(|e| format!("wait trim-apply: {e}"))?;
     if output.status.success() {
         let stdout = String::from_utf8_lossy(&output.stdout);
         if stdout.contains("\"ok\":true") {

@@ -7,10 +7,18 @@ fn parse_pressure(text: &str) -> (f64, f64) {
     let mut full = 0.0;
     for line in text.lines() {
         if let Some(rest) = line.strip_prefix("some avg10=") {
-            some = rest.split_whitespace().next().and_then(|v| v.parse().ok()).unwrap_or(0.0);
+            some = rest
+                .split_whitespace()
+                .next()
+                .and_then(|v| v.parse().ok())
+                .unwrap_or(0.0);
         }
         if let Some(rest) = line.strip_prefix("full avg10=") {
-            full = rest.split_whitespace().next().and_then(|v| v.parse().ok()).unwrap_or(0.0);
+            full = rest
+                .split_whitespace()
+                .next()
+                .and_then(|v| v.parse().ok())
+                .unwrap_or(0.0);
         }
     }
     (some, full)
@@ -19,8 +27,14 @@ fn parse_pressure(text: &str) -> (f64, f64) {
 fn user_cgroup() -> Option<PathBuf> {
     let out = std::process::Command::new("id").arg("-u").output().ok()?;
     let uid = String::from_utf8_lossy(&out.stdout).trim().to_string();
-    let path = PathBuf::from(format!("/sys/fs/cgroup/user.slice/user-{uid}.slice/user.scope"));
-    if path.exists() { Some(path) } else { Some(path.parent().unwrap().to_path_buf()) }
+    let path = PathBuf::from(format!(
+        "/sys/fs/cgroup/user.slice/user-{uid}.slice/user.scope"
+    ));
+    if path.exists() {
+        Some(path)
+    } else {
+        Some(path.parent().unwrap().to_path_buf())
+    }
 }
 
 pub fn memory_pressure() -> Option<(f64, f64)> {

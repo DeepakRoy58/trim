@@ -9,16 +9,41 @@ pub enum Req {
     Status,
     Apps,
     Plan,
-    History { range: String, max_points: u32 },
-    Limit { app: String, size_bytes: u64, duration: Option<String> },
-    Freeze { app: String },
-    Wake { app: String },
-    Close { app: String, force: bool },
-    Undo { id: Option<u64> },
-    Explain { id: u64 },
-    Stalls { since: Option<String> },
-    Doctor { fix: bool, report: bool },
-    Pause { duration_s: Option<u64> },
+    History {
+        range: String,
+        max_points: u32,
+    },
+    Limit {
+        app: String,
+        size_bytes: u64,
+        duration: Option<String>,
+    },
+    Freeze {
+        app: String,
+    },
+    Wake {
+        app: String,
+    },
+    Close {
+        app: String,
+        force: bool,
+    },
+    Undo {
+        id: Option<u64>,
+    },
+    Explain {
+        id: u64,
+    },
+    Stalls {
+        since: Option<String>,
+    },
+    Doctor {
+        fix: bool,
+        report: bool,
+    },
+    Pause {
+        duration_s: Option<u64>,
+    },
     Resume,
     SettingsGet,
     SettingsSet(serde_json::Value),

@@ -17,7 +17,9 @@ pub struct Entry {
 
 pub fn path() -> Option<PathBuf> {
     let home = std::env::var("HOME").ok()?;
-    Some(PathBuf::from(format!("{home}/.local/state/trim/journal.jsonl")))
+    Some(PathBuf::from(format!(
+        "{home}/.local/state/trim/journal.jsonl"
+    )))
 }
 
 /// append one action entry. the file is kept small by trimming old lines.
@@ -34,8 +36,12 @@ pub fn record(kind: &str, app: &str, group_id: &str, sentence: &str, prev_cap: O
         sentence: sentence.to_string(),
         prev_cap,
     };
-    let Ok(mut file) = OpenOptions::new().create(true).append(true).open(&path) else { return };
-    let Ok(line) = serde_json::to_string(&entry) else { return };
+    let Ok(mut file) = OpenOptions::new().create(true).append(true).open(&path) else {
+        return;
+    };
+    let Ok(line) = serde_json::to_string(&entry) else {
+        return;
+    };
     let _ = writeln!(file, "{line}");
     let _ = file.sync_data();
     trim_file(&path);
@@ -43,7 +49,9 @@ pub fn record(kind: &str, app: &str, group_id: &str, sentence: &str, prev_cap: O
 
 /// keep the journal under 2000 entries.
 fn trim_file(path: &PathBuf) {
-    let Ok(text) = fs::read_to_string(path) else { return };
+    let Ok(text) = fs::read_to_string(path) else {
+        return;
+    };
     let lines: Vec<&str> = text.lines().collect();
     if lines.len() <= 2000 {
         return;
@@ -54,8 +62,12 @@ fn trim_file(path: &PathBuf) {
 
 /// read entries, newest first.
 pub fn last(n: usize) -> Vec<Entry> {
-    let Some(path) = path() else { return Vec::new() };
-    let Ok(text) = fs::read_to_string(path) else { return Vec::new() };
+    let Some(path) = path() else {
+        return Vec::new();
+    };
+    let Ok(text) = fs::read_to_string(path) else {
+        return Vec::new();
+    };
     let mut entries: Vec<Entry> = text
         .lines()
         .filter_map(|line| serde_json::from_str(line).ok())

@@ -47,9 +47,7 @@ fn save_state(state: &RuleState) {
 /// the rule that matches the app currently holding the focus.
 pub fn matching_rule<'a>(rules: &'a [Rule], focused: Option<&str>) -> Option<&'a Rule> {
     let focused = focused?.to_lowercase();
-    rules
-        .iter()
-        .find(|r| r.focus.to_lowercase() == focused)
+    rules.iter().find(|r| r.focus.to_lowercase() == focused)
 }
 
 fn find_group<'a>(sample: &'a Sample, name: &str) -> Option<&'a trim_core::model::AppGroup> {
@@ -62,9 +60,7 @@ fn find_group<'a>(sample: &'a Sample, name: &str) -> Option<&'a trim_core::model
 
 /// never touch the focused app, protected apps, or Trim itself.
 fn safe_target(group: &trim_core::model::AppGroup) -> bool {
-    !group.focused
-        && !group.protected
-        && !trim_core::protected::is_protected(&group.name)
+    !group.focused && !group.protected && !trim_core::protected::is_protected(&group.name)
 }
 
 fn action_kind(action: &Action) -> &'static str {
@@ -83,7 +79,11 @@ fn action_app(action: &Action) -> &str {
 
 /// apply the rule for the focused app. returns one sentence per action taken.
 pub fn apply(rules: &[Rule], sample: &Sample) -> Vec<String> {
-    let focused = sample.app_groups.iter().find(|g| g.focused).map(|g| g.name.clone());
+    let focused = sample
+        .app_groups
+        .iter()
+        .find(|g| g.focused)
+        .map(|g| g.name.clone());
     let Some(rule) = matching_rule(rules, focused.as_deref()) else {
         return Vec::new();
     };
@@ -91,7 +91,9 @@ pub fn apply(rules: &[Rule], sample: &Sample) -> Vec<String> {
     let mut sentences = Vec::new();
 
     for action in &rule.actions {
-        let Some(group) = find_group(sample, action_app(action)) else { continue };
+        let Some(group) = find_group(sample, action_app(action)) else {
+            continue;
+        };
         if !safe_target(group) {
             continue;
         }
@@ -109,7 +111,13 @@ pub fn apply(rules: &[Rule], sample: &Sample) -> Vec<String> {
                             human_size(*bytes),
                             rule.focus
                         );
-                        journal::record("rule-limit", &group.name, &group.group_id, &sentence, prev);
+                        journal::record(
+                            "rule-limit",
+                            &group.name,
+                            &group.group_id,
+                            &sentence,
+                            prev,
+                        );
                         remember(&mut state, "limit", &group.group_id, &group.name);
                         sentences.push(sentence);
                     }
@@ -131,7 +139,13 @@ pub fn apply(rules: &[Rule], sample: &Sample) -> Vec<String> {
                             "Put {} on standby while {} was focused.",
                             group.name, rule.focus
                         );
-                        journal::record("rule-freeze", &group.name, &group.group_id, &sentence, None);
+                        journal::record(
+                            "rule-freeze",
+                            &group.name,
+                            &group.group_id,
+                            &sentence,
+                            None,
+                        );
                         remember(&mut state, "freeze", &group.group_id, &group.name);
                         sentences.push(sentence);
                     }
@@ -150,7 +164,11 @@ pub fn release_stale(rules: &[Rule], sample: &Sample) -> Vec<String> {
     if state.applied.is_empty() {
         return Vec::new();
     }
-    let focused = sample.app_groups.iter().find(|g| g.focused).map(|g| g.name.clone());
+    let focused = sample
+        .app_groups
+        .iter()
+        .find(|g| g.focused)
+        .map(|g| g.name.clone());
     let current = matching_rule(rules, focused.as_deref());
     let required: Vec<(String, String)> = current
         .map(|rule| {
@@ -178,7 +196,10 @@ pub fn release_stale(rules: &[Rule], sample: &Sample) -> Vec<String> {
         };
         match outcome {
             Ok(()) => {
-                let sentence = format!("Released {} because the rule no longer applies.", applied.app);
+                let sentence = format!(
+                    "Released {} because the rule no longer applies.",
+                    applied.app
+                );
                 journal::record("release", &applied.app, &applied.group_id, &sentence, None);
                 sentences.push(sentence);
             }
