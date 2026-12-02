@@ -33,7 +33,10 @@ enum Op {
 }
 
 const ALLOWED_PACKAGES: &[&str] = &["zram-generator", "systemd-zram-generator", "earlyoom"];
-const ALLOWED_PATHS: &[&str] = &["/etc/systemd/zram-generator.conf", "/etc/sysctl.d/99-trim.conf"];
+const ALLOWED_PATHS: &[&str] = &[
+    "/etc/systemd/zram-generator.conf",
+    "/etc/sysctl.d/99-trim.conf",
+];
 const ALLOWED_SERVICES: &[&str] = &[
     "earlyoom.service",
     "systemd-zram-generator.service",
@@ -122,7 +125,9 @@ fn validate(op: &Op) -> Result<(), String> {
 }
 
 fn which(program: &str) -> bool {
-    let Ok(path) = std::env::var("PATH") else { return false };
+    let Ok(path) = std::env::var("PATH") else {
+        return false;
+    };
     path.split(':')
         .any(|dir| Path::new(dir).join(program).is_file())
 }
@@ -160,7 +165,9 @@ fn install_package(name: &str) -> Result<(), String> {
 }
 
 fn backup(path: &str) {
-    let Ok(home) = std::env::var("HOME") else { return };
+    let Ok(home) = std::env::var("HOME") else {
+        return;
+    };
     let backup_dir = format!("{home}/.local/share/trim/backups");
     let _ = std::fs::create_dir_all(&backup_dir);
     if let Ok(content) = std::fs::read_to_string(path) {
@@ -200,7 +207,9 @@ fn cgroup_kill(path: &str) -> Result<(), String> {
 
 fn process_kill(pids: &[u32]) -> Result<(), String> {
     for pid in pids {
-        let _ = std::process::Command::new("kill").args(["-KILL", &pid.to_string()]).status();
+        let _ = std::process::Command::new("kill")
+            .args(["-KILL", &pid.to_string()])
+            .status();
     }
     std::thread::sleep(std::time::Duration::from_millis(300));
     for pid in pids {
@@ -275,31 +284,43 @@ mod tests {
 
     #[test]
     fn rejects_unknown_package() {
-        let op = Op::InstallPackage { name: "curl".into() };
+        let op = Op::InstallPackage {
+            name: "curl".into(),
+        };
         assert!(validate(&op).unwrap_err().contains("not allowed"));
     }
 
     #[test]
     fn accepts_known_package() {
-        let op = Op::InstallPackage { name: "earlyoom".into() };
+        let op = Op::InstallPackage {
+            name: "earlyoom".into(),
+        };
         assert!(validate(&op).is_ok());
     }
 
     #[test]
     fn rejects_unknown_path() {
-        let op = Op::WriteFile { path: "/etc/passwd".into(), content: String::new() };
+        let op = Op::WriteFile {
+            path: "/etc/passwd".into(),
+            content: String::new(),
+        };
         assert!(validate(&op).unwrap_err().contains("not allowed"));
     }
 
     #[test]
     fn rejects_unknown_service() {
-        let op = Op::EnableService { name: "sshd.service".into() };
+        let op = Op::EnableService {
+            name: "sshd.service".into(),
+        };
         assert!(validate(&op).unwrap_err().contains("not allowed"));
     }
 
     #[test]
     fn rejects_unknown_sysctl() {
-        let op = Op::SetSysctl { key: "kernel.core_pattern".into(), value: "x".into() };
+        let op = Op::SetSysctl {
+            key: "kernel.core_pattern".into(),
+            value: "x".into(),
+        };
         assert!(validate(&op).unwrap_err().contains("not allowed"));
     }
 

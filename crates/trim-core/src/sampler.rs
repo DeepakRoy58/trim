@@ -69,7 +69,9 @@ pub fn read_cpu_temp() -> Option<f64> {
                 if let Ok(s) = fs::read_to_string(zone.join("temp")) {
                     if let Ok(v) = s.trim().parse::<i64>() {
                         let t = v as f64 / 1000.0;
-                        if t >= 10.0 && t <= 120.0 { return Some(t); }
+                        if t >= 10.0 && t <= 120.0 {
+                            return Some(t);
+                        }
                     }
                 }
             }
@@ -89,7 +91,9 @@ pub fn read_cpu_temp() -> Option<f64> {
                         if let Ok(s) = fs::read_to_string(hwmon.join(format!("temp{}_input", i))) {
                             if let Ok(v) = s.trim().parse::<i64>() {
                                 let t = v as f64 / 1000.0;
-                                if t >= 10.0 && t <= 120.0 { return Some(t); }
+                                if t >= 10.0 && t <= 120.0 {
+                                    return Some(t);
+                                }
                             }
                         }
                     }
@@ -106,7 +110,9 @@ pub fn read_cpu_temp() -> Option<f64> {
                 if let Ok(s) = fs::read_to_string(hwmon.join("temp1_input")) {
                     if let Ok(v) = s.trim().parse::<i64>() {
                         let t = v as f64 / 1000.0;
-                        if t >= 10.0 && t <= 120.0 { return Some(t); }
+                        if t >= 10.0 && t <= 120.0 {
+                            return Some(t);
+                        }
                     }
                 }
             }
@@ -121,7 +127,9 @@ pub fn read_cpu_temp() -> Option<f64> {
                 if let Ok(s) = fs::read_to_string(zone.join("temp")) {
                     if let Ok(v) = s.trim().parse::<i64>() {
                         let t = v as f64 / 1000.0;
-                        if t >= 10.0 && t <= 120.0 { return Some(t); }
+                        if t >= 10.0 && t <= 120.0 {
+                            return Some(t);
+                        }
                     }
                 }
             }
@@ -134,13 +142,28 @@ static PREV_CPU: std::sync::Mutex<Option<(u64, u64)>> = std::sync::Mutex::new(No
 
 pub fn read_cpu_usage() -> f64 {
     // real usage from /proc/stat deltas, not load average.
-    let stat = match fs::read_to_string("/proc/stat") { Ok(s) => s, Err(_) => return 0.0 };
-    let line = match stat.lines().next() { Some(l) => l, None => return 0.0 };
-    let vals: Vec<u64> = line.split_whitespace().skip(1).filter_map(|v| v.parse().ok()).collect();
-    if vals.len() < 4 { return 0.0; }
+    let stat = match fs::read_to_string("/proc/stat") {
+        Ok(s) => s,
+        Err(_) => return 0.0,
+    };
+    let line = match stat.lines().next() {
+        Some(l) => l,
+        None => return 0.0,
+    };
+    let vals: Vec<u64> = line
+        .split_whitespace()
+        .skip(1)
+        .filter_map(|v| v.parse().ok())
+        .collect();
+    if vals.len() < 4 {
+        return 0.0;
+    }
     let idle = vals[3] + vals.get(4).copied().unwrap_or(0);
     let total: u64 = vals.iter().take(8).sum();
-    let mut prev = match PREV_CPU.lock() { Ok(p) => p, Err(_) => return 0.0 };
+    let mut prev = match PREV_CPU.lock() {
+        Ok(p) => p,
+        Err(_) => return 0.0,
+    };
     let usage = match *prev {
         Some((pi, pt)) if total > pt => {
             let dt = (total - pt) as f64;
@@ -169,25 +192,28 @@ pub fn sample() -> Sample {
     let procs = process::read_procs();
     let focused = process::get_focused_pid();
     let (groups, sysmem) = process::group_procs(&procs, focused);
-    let mut app_groups: Vec<crate::model::AppGroup> = groups.iter().map(|g| crate::model::AppGroup {
-        name: g.name.clone(),
-        group_id: g.group_id.clone(),
-        pids: g.pids.clone(),
-        pss_kb: g.pss_kb,
-        approx: g.approx,
-        focused: g.focused,
-        color: g.color.clone(),
-        pid_count: g.pids.len() as u32,
-        cpu_percent: g.cpu_percent,
-        members: g.members.clone(),
-        cap_bytes: None,
-        frozen: false,
-        protected: g.protected,
-        cpu_weight: None,
-    }).collect();
+    let mut app_groups: Vec<crate::model::AppGroup> = groups
+        .iter()
+        .map(|g| crate::model::AppGroup {
+            name: g.name.clone(),
+            group_id: g.group_id.clone(),
+            pids: g.pids.clone(),
+            pss_kb: g.pss_kb,
+            approx: g.approx,
+            focused: g.focused,
+            color: g.color.clone(),
+            pid_count: g.pids.len() as u32,
+            cpu_percent: g.cpu_percent,
+            members: g.members.clone(),
+            cap_bytes: None,
+            frozen: false,
+            protected: g.protected,
+            cpu_weight: None,
+        })
+        .collect();
     // reflect limits and freezes from persisted state into the groups
     actions::apply_action_state(&mut app_groups);
-    
+
     let (core_temps, core_labels) = read_core_temps();
     Sample {
         ts_ms: chrono::Utc::now().timestamp_millis(),
@@ -214,7 +240,10 @@ pub fn read_core_temps() -> (Vec<f64>, Vec<String>) {
     };
     for entry in entries.flatten() {
         let hwmon = entry.path();
-        let name = fs::read_to_string(hwmon.join("name")).unwrap_or_default().trim().to_string();
+        let name = fs::read_to_string(hwmon.join("name"))
+            .unwrap_or_default()
+            .trim()
+            .to_string();
         if name != "coretemp" && name != "k10temp" && name != "zenpower" {
             continue;
         }

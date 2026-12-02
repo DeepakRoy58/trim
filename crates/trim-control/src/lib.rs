@@ -4,25 +4,35 @@ use trim_core::actions::{self, ActionState};
 pub mod idle;
 pub mod rules_apply;
 
-pub fn dry_run() -> bool { std::env::var("TRIM_DRY_RUN").is_ok() }
+pub fn dry_run() -> bool {
+    std::env::var("TRIM_DRY_RUN").is_ok()
+}
 
 pub fn limit(app: &str, pids: &[u32], size_bytes: u64) -> Result<u64, String> {
-    if dry_run() { return Ok(size_bytes); }
+    if dry_run() {
+        return Ok(size_bytes);
+    }
     actions::limit(app, app, pids, size_bytes)
 }
 
 pub fn remove_limit(app: &str) -> Result<(), String> {
-    if dry_run() { return Ok(()); }
+    if dry_run() {
+        return Ok(());
+    }
     actions::remove_limit(app)
 }
 
 pub fn freeze(app: &str, pids: &[u32]) -> Result<(), String> {
-    if dry_run() { return Ok(()); }
+    if dry_run() {
+        return Ok(());
+    }
     actions::freeze(app, app, pids)
 }
 
 pub fn resume(app: &str) -> Result<(), String> {
-    if dry_run() { return Ok(()); }
+    if dry_run() {
+        return Ok(());
+    }
     actions::resume(app)
 }
 
@@ -31,7 +41,9 @@ pub fn protect(scope_group: &str) {
     let _ = scope_group;
 }
 
-pub fn state() -> ActionState { actions::load() }
+pub fn state() -> ActionState {
+    actions::load()
+}
 
 /// undo the most recent action Trim took. returns the sentence it wrote.
 pub fn undo_last() -> Result<Option<String>, String> {
@@ -77,16 +89,16 @@ pub fn run_guarded(cmd: &[String]) -> Result<(), String> {
     if cmd.is_empty() {
         return Err("usage: trim run -- <command>".to_string());
     }
-    
+
     // Get current memory state
     let sample = trim_core::sampler::sample();
     let total_kb = sample.mem.total_kb;
     let available_kb = sample.mem.available_kb;
     let used_kb = total_kb.saturating_sub(available_kb);
-    
+
     // Try to get predicted peak for this command
     let predicted_peak = predicted_peak_bytes(&cmd[0]);
-    
+
     // If we have a prediction, check if we need to make room
     if let Some(peak) = predicted_peak {
         let needed = peak.saturating_sub(available_kb * 1024);
@@ -95,13 +107,13 @@ pub fn run_guarded(cmd: &[String]) -> Result<(), String> {
             reclaim_for_launch(needed)?;
         }
     }
-    
+
     // Run the command
     std::process::Command::new(&cmd[0])
         .args(&cmd[1..])
         .status()
         .map_err(|e| format!("cannot run command: {e}"))?;
-    
+
     Ok(())
 }
 
@@ -115,16 +127,17 @@ fn predicted_peak_bytes(_exe: &str) -> Option<u64> {
 fn reclaim_for_launch(need_bytes: u64) -> Result<(), String> {
     let sample = trim_core::sampler::sample();
     let groups = sample.app_groups;
-    
+
     // Sort by idle time (most idle first)
-    let mut candidates: Vec<_> = groups.iter()
+    let mut candidates: Vec<_> = groups
+        .iter()
         .filter(|g| !g.focused && !g.protected && !trim_core::protected::is_protected(&g.name))
         .filter(|g| !g.frozen)
         .collect();
-    
+
     candidates.sort_by_key(|g| idle::idle_seconds(&g.name));
     candidates.reverse(); // Most idle first
-    
+
     let mut reclaimed = 0u64;
     for g in candidates {
         if reclaimed >= need_bytes {
@@ -132,12 +145,20 @@ fn reclaim_for_launch(need_bytes: u64) -> Result<(), String> {
         }
         // Freeze and reclaim
         let _ = freeze(&g.group_id, &g.pids);
-        let _ = actions::freeze_reclaim(&g.group_id, &g.name, &g.pids, (need_bytes - reclaimed).min(g.pss_kb * 1024));
+        let _ = actions::freeze_reclaim(
+            &g.group_id,
+            &g.name,
+            &g.pids,
+            (need_bytes - reclaimed).min(g.pss_kb * 1024),
+        );
         reclaimed += g.pss_kb * 1024; // approximate
     }
-    
+
     if reclaimed < need_bytes {
-        Err(format!("could only reclaim {} of {} bytes", reclaimed, need_bytes))
+        Err(format!(
+            "could only reclaim {} of {} bytes",
+            reclaimed, need_bytes
+        ))
     } else {
         Ok(())
     }

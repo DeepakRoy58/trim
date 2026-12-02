@@ -36,6 +36,8 @@ pub fn note(name: &str, focused: bool) {
 pub fn idle_seconds(name: &str) -> u64 {
     let key = name.to_lowercase();
     let Ok(guard) = map().lock() else { return 0 };
-    let Some(seen) = guard.get(&key) else { return 0 };
+    let Some(seen) = guard.get(&key) else {
+        return 0;
+    };
     seen.last_focused.elapsed().as_secs()
 }
