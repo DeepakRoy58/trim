@@ -270,7 +270,7 @@ pub fn release_all() -> Result<(), String> {
 }
 
 pub fn quit(group_id: &str, root_pid: u32, pids: &[u32]) -> Result<(), String> {
-    let _ = group_id;
+    // Try graceful close first
     let _ = std::process::Command::new("kill").arg("-TERM").arg(root_pid.to_string()).status();
     for _ in 0..50 {
         if !Path::new(&format!("/proc/{root_pid}")).exists() {
@@ -278,13 +278,30 @@ pub fn quit(group_id: &str, root_pid: u32, pids: &[u32]) -> Result<(), String> {
         }
         std::thread::sleep(std::time::Duration::from_millis(100));
     }
+    
     let remaining: Vec<u32> = pids.iter().copied().filter(|p| Path::new(&format!("/proc/{p}")).exists()).collect();
-    if !remaining.is_empty() {
+    if remaining.is_empty() {
+        return Ok(());
+    }
+    
+    // Try cgroup.kill if the app has its own scope
+    if let Some(scope) = scope_path(group_id) {
+        if scope.exists() {
+            // Try cgroup.kill via trim-apply (handles permission issues)
+            if trim_apply_cgroup_kill(&scope.to_string_lossy()).is_ok() {
+                return Ok(());
+            }
+        }
+    }
+    
+    // Fallback: SIGKILL each process via trim-apply
+    trim_apply_process_kill(&remaining).or_else(|_| {
+        // Final fallback: direct kill
         for p in &remaining {
             let _ = std::process::Command::new("kill").arg("-KILL").arg(p.to_string()).status();
         }
-    }
-    Ok(())
+        Ok(())
+    })
 }
 
 // reflect limits and freezes in the groups the ui already has.
@@ -362,4 +379,64 @@ pub fn freeze_reclaim(group_id: &str, name: &str, pids: &[u32], target_bytes: u6
         "memory.high fallback".to_string()
     };
     Ok(method)
+}
+
+// trim-apply helper for privileged cgroup operations
+fn trim_apply_write_cgroup(path: &str, value: &str) -> Result<(), String> {
+    let plan = serde_json::json!({
+        "ops": [{
+            "op": "cgroup_write",
+            "path": path,
+            "value": value
+        }]
+    });
+    call_trim_apply(&plan.to_string())
+}
+
+fn trim_apply_cgroup_kill(path: &str) -> Result<(), String> {
+    let plan = serde_json::json!({
+        "ops": [{
+            "op": "cgroup_kill",
+            "path": path
+        }]
+    });
+    call_trim_apply(&plan.to_string())
+}
+
+fn trim_apply_process_kill(pids: &[u32]) -> Result<(), String> {
+    let plan = serde_json::json!({
+        "ops": [{
+            "op": "process_kill",
+            "pids": pids
+        }]
+    });
+    call_trim_apply(&plan.to_string())
+}
+
+fn call_trim_apply(plan_json: &str) -> Result<(), String> {
+    use std::process::Command;
+    use std::io::Write;
+    let mut child = Command::new("trim-apply")
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .map_err(|e| format!("cannot spawn trim-apply: {e}"))?;
+    
+    if let Some(mut stdin) = child.stdin.take() {
+        stdin.write_all(plan_json.as_bytes()).map_err(|e| format!("write stdin: {e}"))?;
+    }
+    
+    let output = child.wait_with_output().map_err(|e| format!("wait trim-apply: {e}"))?;
+    if output.status.success() {
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        if stdout.contains("\"ok\":true") {
+            Ok(())
+        } else {
+            Err(format!("trim-apply failed: {stdout}"))
+        }
+    } else {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        Err(format!("trim-apply error: {stderr}"))
+    }
 }
