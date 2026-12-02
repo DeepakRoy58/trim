@@ -121,7 +121,7 @@ impl ColumnLayout {
         }
 
         // Actions column is always at the far right
-        let actions_rect = Rect::from_min_size(
+        let _actions_rect = Rect::from_min_size(
             egui::pos2(actions_x, 0.0),
             Vec2::new(self.actions_width, 0.0),
         );

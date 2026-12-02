@@ -1,9 +1,8 @@
 // events: JSON line stream for scripts
 use anyhow::Result;
 use serde_json::Value;
-use std::io::{BufRead, BufReader, Read, Write};
+use std::io::{BufRead, Read, Write};
 use std::os::unix::net::UnixStream;
-use std::time::Duration;
 
 pub fn events_stream() -> Result<()> {
     let runtime = std::env::var("XDG_RUNTIME_DIR").unwrap_or_else(|_| "/tmp".into());

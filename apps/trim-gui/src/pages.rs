@@ -1,6 +1,5 @@
 // the pages of the window. every number here comes from the kernel or the daemon.
-use chrono;
-use egui::{Align, Align2, Color32, FontId, Layout, Rect, RichText, Sense, Stroke, Ui, Vec2};
+use egui::{Align2, Color32, FontId, Rect, RichText, Sense, Stroke, Ui, Vec2};
 use serde_json::Value;
 
 use crate::columns::{
@@ -155,7 +154,7 @@ pub fn overview(ui: &mut Ui, sample: &Value) {
     app_list(ui, &groups);
 }
 
-fn plan_card(ui: &mut Ui, groups: &[Value]) {
+fn plan_card(ui: &mut Ui, _groups: &[Value]) {
     ui.label(
         RichText::new("If memory gets tight: nothing needed right now.")
             .size(14.0)
@@ -163,7 +162,7 @@ fn plan_card(ui: &mut Ui, groups: &[Value]) {
     );
 }
 
-fn marks_row(ui: &mut Ui, total: u64, available: u64) {
+fn marks_row(ui: &mut Ui, _total: u64, available: u64) {
     ui.horizontal(|ui| {
         ui.add_space(ui.available_width() - 160.0);
         ui.label(
@@ -272,7 +271,7 @@ fn memory_bar(ui: &mut Ui, total: u64, used: u64, sysmem: u64, groups: &[Value])
         x += width + GAP;
     }
 
-    let free_kb = total.saturating_sub(used);
+    let _free_kb = total.saturating_sub(used);
     let free_width = rect.max.x - x;
     if free_width > 0.0 {
         draw_hatched_segment(&painter, rect, x, free_width);
@@ -316,7 +315,7 @@ fn draw_segment(
     width: f32,
     color: Color32,
     name: &str,
-    is_focused: bool,
+    _is_focused: bool,
 ) {
     if width <= 0.0 {
         return;
@@ -368,7 +367,7 @@ fn draw_hatched_segment(painter: &egui::Painter, rect: Rect, x: f32, width: f32)
 /// Calculate column layout for overview page
 fn overview_layout(ui: &mut Ui) -> (Vec<crate::columns::Column>, Vec<Rect>, f32) {
     let available_width = ui.available_width();
-    let sidebar_width = if available_width + 32.0 < 1100.0 {
+    let _sidebar_width = if available_width + 32.0 < 1100.0 {
         SIDEBAR_NARROW
     } else {
         SIDEBAR_WIDE
@@ -405,7 +404,7 @@ fn app_list(ui: &mut Ui, groups: &[Value]) {
                 .max(1) as f64;
         let focused_flag = group["focused"].as_bool().unwrap_or(false);
         let frozen = group["frozen"].as_bool().unwrap_or(false);
-        let protected = group["protected"].as_bool().unwrap_or(false);
+        let _protected = group["protected"].as_bool().unwrap_or(false);
         let is_sys = is_system_service(group);
 
         if focused_flag {
@@ -487,7 +486,7 @@ fn draw_overview_header(
     ui: &mut Ui,
     cols: &[crate::columns::Column],
     col_rects: &[Rect],
-    actions_width: f32,
+    _actions_width: f32,
     content_width: f32,
 ) {
     let header_height = HEADER_HEIGHT;
@@ -553,7 +552,7 @@ fn render_group(
 fn draw_overview_row(
     ui: &mut Ui,
     group: &Value,
-    total_kb: u64,
+    _total_kb: u64,
     cols: &[crate::columns::Column],
     col_rects: &[Rect],
     actions_width: f32,
@@ -838,7 +837,7 @@ fn draw_hover_actions(
         actions.push(("More", false, Box::new(|| {})));
     }
 
-    for (label, primary, on_click) in actions {
+    for (label, _primary, on_click) in actions {
         let btn_width = ui
             .painter()
             .layout_no_wrap(label.to_string(), FontId::proportional(13.0), theme::TEXT)
@@ -1592,7 +1591,7 @@ fn draw_apps_header(
     ui: &mut Ui,
     cols: &[crate::columns::Column],
     col_rects: &[Rect],
-    actions_width: f32,
+    _actions_width: f32,
     content_width: f32,
 ) {
     let header_height = HEADER_HEIGHT;
@@ -1631,7 +1630,7 @@ fn draw_apps_row(
     content_width: f32,
 ) {
     let name = group["name"].as_str().unwrap_or("");
-    let kb = group["pss_kb"].as_u64().unwrap_or(0);
+    let _kb = group["pss_kb"].as_u64().unwrap_or(0);
     let focused = group["focused"].as_bool().unwrap_or(false);
     let protected = group["protected"].as_bool().unwrap_or(false);
     let frozen = group["frozen"].as_bool().unwrap_or(false);
@@ -1702,7 +1701,7 @@ fn draw_apps_row(
                 } else {
                     "Automatic"
                 };
-                let mut behavior_sel = behavior.to_string();
+                let behavior_sel = behavior.to_string();
 
                 // Use a button that opens a menu for behavior selection
                 let btn_response = ui.allocate_rect(dropdown_rect, Sense::click());
@@ -1825,7 +1824,7 @@ pub fn settings_dialog(ui: &mut Ui, open: &mut bool) {
         return;
     }
 
-    let mut close = false;
+    let _close = false;
     egui::Window::new("Settings")
         .open(open)
         .resizable(false)
@@ -1922,7 +1921,7 @@ pub fn settings_dialog(ui: &mut Ui, open: &mut bool) {
                 ui.add_space(4.0);
                 let mut notify = true;
                 ui.checkbox(&mut notify, "Enable notifications");
-                if ui.button("Send test notification").clicked() {}
+                ui.button("Send test notification").clicked();
                 ui.add_space(16.0);
 
                 ui.label(

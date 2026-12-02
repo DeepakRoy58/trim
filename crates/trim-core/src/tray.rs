@@ -51,6 +51,12 @@ impl TrayItem {
     }
 }
 
+impl Default for TrayItem {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 pub async fn register_tray(_item: &TrayItem) -> Result<(), String> {
     // Stub - full implementation requires D-Bus setup
     Ok(())

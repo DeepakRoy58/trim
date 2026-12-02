@@ -4,7 +4,6 @@ mod daemon;
 mod pages;
 mod theme;
 
-use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use eframe::egui;
@@ -29,7 +28,7 @@ struct App {
 
 impl App {
     fn new(cc: &eframe::CreationContext<'_>) -> Self {
-        let now = Instant::now();
+        let _now = Instant::now();
 
         // Load the logo image
         let logo_texture = Self::load_logo(&cc.egui_ctx);

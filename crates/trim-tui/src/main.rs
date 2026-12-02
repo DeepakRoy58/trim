@@ -6,7 +6,6 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Borders, Cell, Paragraph, Row, Table, Wrap};
 use std::io::{Read, Write};
 use std::os::unix::net::UnixStream;
-use std::str::FromStr;
 use std::time::{Duration, Instant};
 
 fn fetch(cmd: &str) -> Option<serde_json::Value> {
@@ -93,8 +92,7 @@ impl State {
     fn groups(&self) -> Vec<serde_json::Value> {
         self.sample
             .as_ref()
-            .and_then(|s| s["app_groups"].as_array())
-            .map(|v| v.clone())
+            .and_then(|s| s["app_groups"].as_array()).cloned()
             .unwrap_or_default()
     }
 }
@@ -106,7 +104,7 @@ fn draw_memory_bar(
     available_kb: u64,
     groups: &[serde_json::Value],
 ) {
-    let used = total_kb.saturating_sub(available_kb);
+    let _used = total_kb.saturating_sub(available_kb);
     let scale = area.width as f32 / total_kb.max(1) as f32;
     let mut x = area.x as f32;
     if let Some(f) = groups
@@ -273,7 +271,7 @@ fn draw_ui(frame: &mut Frame, state: State) {
             let frozen = g["frozen"].as_bool().unwrap_or(false);
             let cap = g["cap_bytes"].as_u64();
             let cpu_pct = g["cpu_percent"].as_f64().unwrap_or(0.0);
-            let state_text = if focused {
+            let _state_text = if focused {
                 "focused"
             } else if frozen {
                 "standby"
@@ -386,7 +384,7 @@ fn main() -> Result<()> {
 
     loop {
         state.update();
-        let sample = state.sample.as_ref();
+        let _sample = state.sample.as_ref();
         let total_kb = state
             .sample
             .as_ref()
@@ -397,24 +395,24 @@ fn main() -> Result<()> {
             .as_ref()
             .map(|v| v["mem"]["available_kb"].as_u64().unwrap_or(total_kb))
             .unwrap_or(total_kb);
-        let used_kb = total_kb.saturating_sub(available_kb);
+        let _used_kb = total_kb.saturating_sub(available_kb);
         let pressure = state
             .sample
             .as_ref()
             .map(|v| v["pressure"]["some_avg10"].as_f64().unwrap_or(0.0))
             .unwrap_or(0.0);
-        let (pressure_label, _) = pressure_label(pressure);
-        let stall_s = state
+        let (_pressure_label, _) = pressure_label(pressure);
+        let _stall_s = state
             .sample
             .as_ref()
             .map(|v| v["stall_s"].as_u64().unwrap_or(0))
             .unwrap_or(0);
-        let cpu = state
+        let _cpu = state
             .sample
             .as_ref()
             .map(|v| v["cpu"]["usage_percent"].as_f64().unwrap_or(0.0))
             .unwrap_or(0.0);
-        let temp = state.sample.as_ref().map(|v| v["cpu"]["temp_c"].as_f64());
+        let _temp = state.sample.as_ref().map(|v| v["cpu"]["temp_c"].as_f64());
 
         terminal.draw(|frame| {
             draw_ui(
@@ -455,7 +453,7 @@ fn main() -> Result<()> {
                         }
                         KeyCode::Char('l') => {
                             if let Some(g) = state.groups().get(state.selected_idx) {
-                                let name = g["name"].as_str().unwrap_or("");
+                                let _name = g["name"].as_str().unwrap_or("");
                                 let group_id = g["group_id"].as_str().unwrap_or("");
                                 let _ = std::process::Command::new("trim")
                                     .args(["limit", group_id, "2GiB"])
@@ -464,7 +462,7 @@ fn main() -> Result<()> {
                         }
                         KeyCode::Char('f') => {
                             if let Some(g) = state.groups().get(state.selected_idx) {
-                                let name = g["name"].as_str().unwrap_or("");
+                                let _name = g["name"].as_str().unwrap_or("");
                                 let group_id = g["group_id"].as_str().unwrap_or("");
                                 let _ = std::process::Command::new("trim")
                                     .args(["freeze", group_id])

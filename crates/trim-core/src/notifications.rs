@@ -51,11 +51,11 @@ pub fn notify_sync(_notif: &Notification) -> Result<u32, String> {
     Ok(0)
 }
 
-pub fn notify_question(app: &str, body: &str) -> Result<u32, String> {
+pub fn notify_question(_app: &str, _body: &str) -> Result<u32, String> {
     Ok(0)
 }
 
-pub fn notify_action(_app: &str, action: &str, detail: &str) -> Result<u32, String> {
+pub fn notify_action(_app: &str, _action: &str, _detail: &str) -> Result<u32, String> {
     Ok(0)
 }
 
