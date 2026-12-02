@@ -11,6 +11,7 @@ pub enum ColumnAlign {
 }
 
 impl ColumnAlign {
+    #[allow(dead_code)]
     pub fn egui_align(self) -> Align {
         match self {
             ColumnAlign::Left => Align::LEFT,
@@ -49,6 +50,7 @@ impl Column {
         self
     }
 
+    #[allow(dead_code)]
     pub fn center_aligned(mut self) -> Self {
         self.align = ColumnAlign::Center;
         self
@@ -68,6 +70,7 @@ impl Column {
 #[derive(Debug, Clone)]
 pub struct ColumnLayout {
     pub columns: Vec<Column>,
+    #[allow(dead_code)]
     pub content_width: f32,
     pub gutter: f32,
     pub actions_width: f32,
@@ -169,8 +172,11 @@ pub const APPS_ROW_HEIGHT: f32 = 44.0;
 /// Sidebar width (wide)
 pub const SIDEBAR_WIDE: f32 = 240.0;
 /// Sidebar width (narrow)
+#[allow(dead_code)]
 pub const SIDEBAR_NARROW: f32 = 200.0;
 /// Content padding (wide)
+#[allow(dead_code)]
 pub const CONTENT_PADDING_WIDE: f32 = 32.0;
 /// Content padding (narrow)
+#[allow(dead_code)]
 pub const CONTENT_PADDING_NARROW: f32 = 24.0;

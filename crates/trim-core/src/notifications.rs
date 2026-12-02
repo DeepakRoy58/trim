@@ -1,8 +1,5 @@
 // notifications: desktop notifications via zbus/freedesktop (stub implementation)
-use anyhow::Result;
-
-const NOTIFICATION_INTERFACE: &str = "org.freedesktop.Notifications";
-const NOTIFICATION_PATH: &str = "/org/freedesktop/Notifications";
+// use anyhow::Result;
 
 #[derive(Debug)]
 pub struct Notification {
