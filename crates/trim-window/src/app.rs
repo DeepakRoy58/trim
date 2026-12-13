@@ -1,0 +1,261 @@
+// App state and the window shell: sidebar, header bar, content area.
+
+use eframe::egui::{self, ColorImage, Image, RichText, Stroke, TextureHandle};
+use std::time::{Duration, Instant};
+use trim_client::fetch;
+
+use crate::pages;
+use crate::theme::{self, Theme};
+use crate::trace_replay::ReplayController;
+
+pub const PAGES: [&str; 5] = ["Overview", "Apps", "Timeline", "Crash reports", "Health"];
+
+pub struct App {
+    pub page: usize,
+    pub sample: Option<serde_json::Value>,
+    pub history: Vec<serde_json::Value>,
+    pub journal: Vec<trim_core::journal::Entry>,
+    pub rules: Result<Vec<trim_policy::rules::Rule>, String>,
+    pub checks: Vec<trim_core::doctor::Check>,
+    pub settings_open: bool,
+    pub replay: ReplayController,
+    pub last_sample: Instant,
+    pub last_history: Instant,
+    pub last_journal: Instant,
+    pub logo_texture: Option<TextureHandle>,
+}
+
+impl App {
+    pub fn new(cc: &eframe::CreationContext<'_>) -> Self {
+        let now = Instant::now();
+        let logo_texture = Self::load_logo(&cc.egui_ctx);
+        Self {
+            page: 0,
+            sample: None,
+            history: Vec::new(),
+            journal: Vec::new(),
+            rules: Ok(Vec::new()),
+            checks: Vec::new(),
+            settings_open: false,
+            replay: ReplayController::new(),
+            last_sample: now - Duration::from_secs(5),
+            last_history: now - Duration::from_secs(5),
+            last_journal: now - Duration::from_secs(5),
+            logo_texture,
+        }
+    }
+
+    fn load_logo(ctx: &egui::Context) -> Option<TextureHandle> {
+        let icon_path = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../assets/icons/icon.png");
+        let bytes = std::fs::read(&icon_path).ok()?;
+        let image = image::load_from_memory(&bytes).ok()?;
+        let rgba = image.to_rgba8();
+        let (width, height) = rgba.dimensions();
+        let color_image = ColorImage::from_rgba_unmultiplied(
+            [width as usize, height as usize],
+            rgba.as_raw(),
+        );
+        Some(ctx.load_texture("trim-logo", color_image, egui::TextureOptions::default()))
+    }
+
+    fn refresh(&mut self, ctx: &egui::Context) {
+        if self.last_sample.elapsed() >= Duration::from_secs(1) {
+            self.last_sample = Instant::now();
+            self.sample = fetch("sample");
+        }
+        if self.last_history.elapsed() >= Duration::from_secs(5) {
+            self.last_history = Instant::now();
+            if let Some(value) = fetch("history") {
+                self.history = value["samples"].as_array().cloned().unwrap_or_default();
+            }
+        }
+        if self.last_journal.elapsed() >= Duration::from_secs(2) {
+            self.last_journal = Instant::now();
+            self.journal = trim_core::journal::last(50);
+            self.rules = trim_policy::rules::load().map_err(|e| e.to_string());
+            self.checks = trim_core::doctor::checks();
+        }
+        ctx.request_repaint_after(Duration::from_millis(500));
+    }
+
+    pub fn current_sample(&self) -> Option<serde_json::Value> {
+        if let Some(sample) = self.replay.current_sample() {
+            return Some(sample.clone());
+        }
+        self.sample.clone()
+    }
+
+    fn sidebar(&mut self, ui: &mut egui::Ui, theme: &Theme, width: f32) {
+        let frame = egui::Frame::default()
+            .fill(theme.sidebar)
+            .inner_margin(egui::Margin::same(16));
+        egui::Panel::left("sidebar")
+            .exact_size(width)
+            .resizable(false)
+            .frame(frame)
+            .show(ui, |ui| {
+                ui.horizontal(|ui| {
+                    if let Some(logo) = &self.logo_texture {
+                        ui.add(Image::new(logo).fit_to_exact_size(egui::Vec2::new(24.0, 24.0)));
+                        ui.add_space(8.0);
+                    }
+                    ui.label(RichText::new("Trim").size(15.0).strong().color(theme.text));
+                });
+                ui.add_space(20.0);
+
+                let search = egui::Button::new(RichText::new("Search").size(13.0))
+                    .stroke(Stroke::new(1.0, theme.line))
+                    .fill(theme.ground);
+                if ui.add_sized([ui.available_width(), 36.0], search).clicked() {
+                    // command menu comes later
+                }
+                ui.add_space(12.0);
+
+                for (index, name) in PAGES.iter().enumerate() {
+                    let selected = self.page == index;
+                    let text = RichText::new(*name).size(15.0).color(theme.text);
+                    let text = if selected { text.strong() } else { text };
+                    let button = egui::Button::new(text)
+                        .fill(if selected { theme.hover } else { theme.sidebar })
+                        .stroke(Stroke::NONE);
+                    if ui.add_sized([ui.available_width(), 36.0], button).clicked() {
+                        self.page = index;
+                    }
+                }
+
+                ui.add_space(24.0);
+                ui.separator();
+                ui.add_space(8.0);
+
+                let settings = egui::Button::new(RichText::new("Settings").size(13.0))
+                    .stroke(Stroke::new(1.0, theme.line))
+                    .fill(theme.sidebar);
+                if ui.add_sized([ui.available_width(), 36.0], settings).clicked() {
+                    self.settings_open = true;
+                }
+
+                ui.with_layout(egui::Layout::bottom_up(egui::Align::Center), |ui| {
+                    match &self.sample {
+                        Some(sample) => {
+                            let trim_kb: u64 = sample["app_groups"]
+                                .as_array()
+                                .map(|groups| {
+                                    groups
+                                        .iter()
+                                        .filter(|g| {
+                                            let name =
+                                                g["name"].as_str().unwrap_or("").to_lowercase();
+                                            name.starts_with("trim")
+                                        })
+                                        .map(|g| g["pss_kb"].as_u64().unwrap_or(0))
+                                        .sum()
+                                })
+                                .unwrap_or(0);
+                            ui.label(
+                                RichText::new(theme::mib(trim_kb))
+                                    .strong()
+                                    .size(15.0)
+                                    .color(theme.text),
+                            );
+                            ui.label(RichText::new("Trim uses").size(13.0).color(theme.muted));
+                        }
+                        None => {
+                            ui.label(
+                                RichText::new("Trim not running").size(13.0).color(theme.warning),
+                            );
+                        }
+                    }
+                });
+            });
+    }
+
+    fn header(&mut self, ui: &mut egui::Ui, theme: &Theme, padding: f32) {
+        let frame = egui::Frame::default()
+            .fill(theme.ground)
+            .inner_margin(egui::Margin {
+                left: padding as i8,
+                right: padding as i8,
+                top: 0,
+                bottom: 0,
+            })
+            .stroke(Stroke::new(1.0, theme.line));
+        egui::Panel::top("title")
+            .exact_size(48.0)
+            .resizable(false)
+            .frame(frame)
+            .show(ui, |ui| {
+                ui.horizontal_centered(|ui| {
+                    ui.label(
+                        RichText::new(PAGES[self.page])
+                            .size(15.0)
+                            .color(theme.text),
+                    );
+                });
+            });
+    }
+
+    fn content(&mut self, ui: &mut egui::Ui, theme: &Theme, padding: f32) {
+        let frame = egui::Frame::default()
+            .fill(theme.ground)
+            .inner_margin(egui::Margin {
+                left: padding as i8,
+                right: padding as i8,
+                top: 24,
+                bottom: 24,
+            });
+        egui::CentralPanel::default()
+            .frame(frame)
+            .show(ui, |ui| match self.page {
+                0 => match self.current_sample() {
+                    Some(sample) => pages::overview(ui, &sample, theme),
+                    None => {
+                        ui.label(
+                            RichText::new("Waiting for trimd to answer.")
+                                .size(14.0)
+                                .color(theme.muted),
+                        );
+                    }
+                },
+                1 => {
+                    let sample = self.current_sample().unwrap_or(serde_json::Value::Null);
+                    pages::apps(ui, &sample, theme);
+                }
+                _ => {
+                    ui.label(
+                        RichText::new("This page is being rebuilt.")
+                            .size(14.0)
+                            .color(theme.muted),
+                    );
+                }
+            });
+    }
+}
+
+impl eframe::App for App {
+    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        theme::apply(ui.ctx());
+        self.refresh(ui.ctx());
+        let theme = Theme::from_ctx(ui.ctx());
+
+        let window_width = ui.ctx().content_rect().width();
+        let sidebar_width = if window_width < 1100.0 {
+            crate::columns::SIDEBAR_NARROW
+        } else {
+            crate::columns::SIDEBAR_WIDE
+        };
+        let padding = if window_width < 1100.0 {
+            crate::columns::CONTENT_PADDING_NARROW
+        } else {
+            crate::columns::CONTENT_PADDING_WIDE
+        };
+
+        self.sidebar(ui, &theme, sidebar_width);
+        self.header(ui, &theme, padding);
+        self.content(ui, &theme, padding);
+
+        if self.settings_open {
+            pages::settings_dialog(ui, &mut self.settings_open, &theme);
+        }
+    }
+}
