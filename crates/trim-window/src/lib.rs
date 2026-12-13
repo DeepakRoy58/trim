@@ -1,0 +1,11 @@
+// trim-window: native window. shows what the daemon sees and what Trim did.
+
+pub mod app;
+pub mod columns;
+pub mod instruments;
+pub mod pages;
+pub mod theme;
+pub mod trace_replay;
+pub mod ui;
+
+pub use app::App;
