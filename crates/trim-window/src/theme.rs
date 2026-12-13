@@ -6,6 +6,7 @@ use std::collections::BTreeMap;
 
 /// Dark theme tokens
 pub mod dark {
+    use egui::Color32;
     pub const GROUND: Color32 = Color32::from_rgb(0x0f, 0x0f, 0x10);
     pub const SIDEBAR: Color32 = Color32::from_rgb(0x0b, 0x0b, 0x0c);
     pub const RAISED: Color32 = Color32::from_rgb(0x16, 0x16, 0x17);
@@ -22,6 +23,7 @@ pub mod dark {
 
 /// Light theme tokens
 pub mod light {
+    use egui::Color32;
     pub const GROUND: Color32 = Color32::from_rgb(0xff, 0xff, 0xff);
     pub const SIDEBAR: Color32 = Color32::from_rgb(0xf6, 0xf6, 0xf7);
     pub const RAISED: Color32 = Color32::from_rgb(0xf2, 0xf2, 0xf3);
@@ -45,10 +47,9 @@ pub enum ThemeMode {
 
 impl ThemeMode {
     pub fn from_system(ctx: &Context) -> Self {
-        if ctx.style().visuals.dark_mode {
-            ThemeMode::Dark
-        } else {
-            ThemeMode::Light
+        match ctx.theme() {
+            egui::Theme::Dark => ThemeMode::Dark,
+            egui::Theme::Light => ThemeMode::Light,
         }
     }
 }
@@ -160,6 +161,45 @@ pub const APP_COLORS_LIGHT: [Color32; 14] = [
     Color32::from_rgb(0x83, 0x5b, 0x00),
 ];
 
+/// Load the system sans and mono fonts, keeping the built-in ones as fallback.
+pub fn install_fonts(ctx: &Context) {
+    let mut fonts = egui::FontDefinitions::default();
+    if let Some((name, data)) = system_font("Inter") {
+        fonts
+            .font_data
+            .insert(name.clone(), std::sync::Arc::new(egui::FontData::from_owned(data)));
+        if let Some(list) = fonts.families.get_mut(&egui::FontFamily::Proportional) {
+            list.insert(0, name);
+        }
+    }
+    if let Some((name, data)) = system_font("JetBrains Mono") {
+        fonts
+            .font_data
+            .insert(name.clone(), std::sync::Arc::new(egui::FontData::from_owned(data)));
+        if let Some(list) = fonts.families.get_mut(&egui::FontFamily::Monospace) {
+            list.insert(0, name);
+        }
+    }
+    ctx.set_fonts(fonts);
+}
+
+fn system_font(query: &str) -> Option<(String, Vec<u8>)> {
+    let out = std::process::Command::new("fc-match")
+        .args(["-f", "%{file}", query])
+        .output()
+        .ok()?;
+    let path = String::from_utf8_lossy(&out.stdout).trim().to_string();
+    if path.is_empty() {
+        return None;
+    }
+    let data = std::fs::read(&path).ok()?;
+    let name = std::path::Path::new(&path)
+        .file_stem()?
+        .to_string_lossy()
+        .to_string();
+    Some((name, data))
+}
+
 /// Apply theme to context
 pub fn apply(ctx: &egui::Context) {
     let theme = Theme::from_ctx(ctx);
@@ -183,11 +223,11 @@ pub fn apply(ctx: &egui::Context) {
     visuals.hyperlink_color = theme.success;
     visuals.error_fg_color = theme.danger;
     visuals.warn_fg_color = theme.warning;
-    visuals.window_corner_radius = 8.0;
-    visuals.widgets.noninteractive.corner_radius = 6.0;
-    visuals.widgets.inactive.corner_radius = 6.0;
-    visuals.widgets.hovered.corner_radius = 6.0;
-    visuals.widgets.active.corner_radius = 6.0;
+    visuals.window_corner_radius = egui::CornerRadius::same(8);
+    visuals.widgets.noninteractive.corner_radius = egui::CornerRadius::same(6);
+    visuals.widgets.inactive.corner_radius = egui::CornerRadius::same(6);
+    visuals.widgets.hovered.corner_radius = egui::CornerRadius::same(6);
+    visuals.widgets.active.corner_radius = egui::CornerRadius::same(6);
     
     style.visuals = visuals;
 
@@ -207,7 +247,7 @@ pub fn apply(ctx: &egui::Context) {
     style.visuals.widgets.hovered.bg_fill = theme.hover;
     style.visuals.widgets.active.bg_fill = theme.success;
     
-    ctx.set_style_of(egui::Theme::Dark, style);
+    ctx.set_style_of(egui::Theme::Dark, style.clone());
     ctx.set_style_of(egui::Theme::Light, style);
 }
 

@@ -11,6 +11,7 @@ members = [
     "crates/trim-cli",
     "crates/trim-client",
     "crates/trim-ui-dev",
+    "crates/trim-window",
 ]
 
 [workspace.package]
