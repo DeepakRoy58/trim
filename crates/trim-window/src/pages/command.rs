@@ -91,7 +91,9 @@ pub fn command_menu(ui: &mut Ui, state: &mut CommandState, theme: &Theme) -> Opt
     let card = Rect::from_center_size(screen.center(), Vec2::new(width, height));
 
     // dim and card behind everything, unclipped
-    let layer = egui::LayerId::new(egui::Order::Foreground, ui.make_persistent_id("cmd-layer"));
+    // the card background must sit BELOW the interactive rows, which live in
+    // a Foreground Area
+    let layer = egui::LayerId::new(egui::Order::Middle, ui.make_persistent_id("cmd-layer"));
     let painter = ui.ctx().layer_painter(layer);
     painter.rect_filled(screen, 0.0, egui::Color32::from_black_alpha(120));
     painter.rect_filled(card, 10.0, theme.raised);
