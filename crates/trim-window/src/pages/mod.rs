@@ -1,12 +1,18 @@
 // The pages of the window. Every number comes from the kernel or the daemon.
 
 pub mod apps;
+pub mod crash;
+pub mod health;
 pub mod overview;
 pub mod settings;
+pub mod timeline;
 
 pub use apps::apps;
+pub use crash::crash_reports;
+pub use health::health;
 pub use overview::overview;
 pub use settings::settings_dialog;
+pub use timeline::timeline;
 
 use egui::{Align2, Color32, FontId, Rect, Ui};
 

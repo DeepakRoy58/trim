@@ -243,12 +243,20 @@ impl App {
                     let sample = self.current_sample().unwrap_or(serde_json::Value::Null);
                     pages::apps(ui, &sample, theme, &mut self.row_state);
                 }
+                2 => {
+                    egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+                        pages::timeline(ui, &self.history, &self.journal, theme, &mut self.row_state);
+                    });
+                }
+                3 => {
+                    egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+                        pages::crash_reports(ui, theme);
+                    });
+                }
                 _ => {
-                    ui.label(
-                        RichText::new("This page is being rebuilt.")
-                            .size(14.0)
-                            .color(theme.muted),
-                    );
+                    egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+                        pages::health(ui, &self.checks, theme);
+                    });
                 }
             });
     }
