@@ -389,19 +389,7 @@ fn row(
         let cell = Rect::from_min_size(egui::pos2(row_rect.min.x + rect.min.x, row_rect.min.y), Vec2::new(rect.width(), OVERVIEW_ROW_HEIGHT));
         match col.id {
             "swatch" => {
-                let icon_rect = Rect::from_center_size(cell.center(), Vec2::new(16.0, 16.0));
-                if let Some(tex) = state.icons.texture(ui.ctx(), name) {
-                    ui.painter().image(
-                        tex.id(),
-                        icon_rect,
-                        Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)),
-                        egui::Color32::WHITE,
-                    );
-                } else {
-                    let swatch = Rect::from_min_size(egui::pos2(cell.min.x + 3.0, cell.center().y - 5.0), Vec2::new(10.0, 10.0));
-                    let color = if focused { theme.text } else { theme.app_color(name, 0) };
-                    ui.painter().rect_filled(swatch, 2.0, color);
-                }
+                super::draw_app_marker(ui, cell, name, focused, theme, &mut state.icons);
             }
             "name" => {
                 let text_cell = Rect::from_min_size(egui::pos2(cell.min.x + 12.0, cell.min.y), Vec2::new((cell.width() - 12.0).max(0.0), cell.height()));

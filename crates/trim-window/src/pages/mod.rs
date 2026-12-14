@@ -79,3 +79,100 @@ pub fn is_system_service(group: &serde_json::Value) -> bool {
     let name = group["name"].as_str().unwrap_or("").to_lowercase();
     trim_core::protected::is_protected(&name)
 }
+
+/// Short label for the monogram badge of apps without a desktop icon.
+pub fn monogram(name: &str) -> String {
+    let lower = name.to_lowercase();
+    let known = [
+        ("node", "JS"),
+        ("python", "Py"),
+        ("systemd", "sd"),
+        ("pipewire", "PW"),
+        ("wireplumber", "PW"),
+        ("xdg-", "xdg"),
+        ("dbus", "db"),
+        ("kde", "K"),
+        ("gnome", "G"),
+        ("hypr", "H"),
+        ("kitty", "k"),
+        ("bash", "sh"),
+        ("zsh", "sh"),
+        ("fish", "sh"),
+        ("trim", "T"),
+    ];
+    for (prefix, label) in known {
+        if lower.starts_with(prefix) {
+            return label.to_string();
+        }
+    }
+    let mut chars = name.chars().filter(|c| c.is_alphanumeric());
+    match (chars.next(), chars.next()) {
+        (Some(a), Some(b)) => format!("{}{}", a.to_uppercase(), b.to_lowercase()),
+        (Some(a), None) => a.to_uppercase().to_string(),
+        _ => "?".to_string(),
+    }
+}
+
+/// App marker: the real desktop icon when one exists, otherwise a rounded
+/// badge in the app color with a short monogram.
+pub fn draw_app_marker(
+    ui: &mut Ui,
+    cell: Rect,
+    name: &str,
+    focused: bool,
+    theme: &crate::theme::Theme,
+    icons: &mut crate::icons::IconCache,
+) {
+    let size = 16.0;
+    let marker = Rect::from_center_size(cell.center(), egui::vec2(size, size));
+    if let Some(texture) = icons.texture(ui.ctx(), name) {
+        ui.painter().image(
+            texture.id(),
+            marker,
+            Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)),
+            Color32::WHITE,
+        );
+        return;
+    }
+    let color = if focused {
+        theme.text
+    } else {
+        theme.app_color(name, 0)
+    };
+    ui.painter().rect_filled(marker, 4.0, color);
+    let contrast = if 0.299 * color.r() as f32 + 0.587 * color.g() as f32 + 0.114 * color.b() as f32
+        > 140.0
+    {
+        Color32::from_rgb(0x11, 0x11, 0x13)
+    } else {
+        Color32::from_rgb(0xf2, 0xf2, 0xf3)
+    };
+    let label = monogram(name);
+    let font = if label.chars().count() > 1 {
+        FontId::proportional(10.0)
+    } else {
+        FontId::proportional(12.0)
+    };
+    ui.painter().text(
+        marker.center(),
+        Align2::CENTER_CENTER,
+        label,
+        font,
+        contrast,
+    );
+}
+
+#[cfg(test)]
+mod tests {
+    use super::monogram;
+
+    #[test]
+    fn monograms_are_short_and_recognizable() {
+        assert_eq!(monogram("node"), "JS");
+        assert_eq!(monogram("python3.14"), "Py");
+        assert_eq!(monogram("systemd-journal"), "sd");
+        assert_eq!(monogram("Zen Browser"), "Ze");
+        assert_eq!(monogram("opencode"), "Op");
+        assert_eq!(monogram(""), "?");
+    }
+}
