@@ -71,7 +71,7 @@ pub fn timeline(
     ui.add_space(12.0);
     markers(ui, journal, min_x, max_x, theme);
     ui.add_space(12.0);
-    legend(ui, &samples, theme);
+    legend(ui, &samples, theme, state);
 }
 
 fn range_chips(
@@ -537,7 +537,7 @@ fn markers(
     );
 }
 
-fn legend(ui: &mut Ui, samples: &[&Value], theme: &Theme) {
+fn legend(ui: &mut Ui, samples: &[&Value], theme: &Theme, state: &mut RowActionState) {
     ui.label(
         RichText::new("Apps in timeline")
             .size(13.0)
@@ -557,23 +557,43 @@ fn legend(ui: &mut Ui, samples: &[&Value], theme: &Theme) {
     ui.horizontal_wrapped(|ui| {
         for (name, values, color) in &series {
             let latest = values.last().copied().unwrap_or(0.0);
+            let key = format!("hidden:{name}");
+            let hidden = state.expanded.contains(&key);
             egui::Frame::default()
                 .fill(theme.raised)
                 .stroke(Stroke::new(1.0, theme.line))
                 .corner_radius(egui::CornerRadius::same(4))
                 .inner_margin(egui::Margin::symmetric(10, 6))
                 .show(ui, |ui| {
-                    ui.horizontal(|ui| {
-                        let (r, _) = ui.allocate_exact_size(Vec2::new(10.0, 10.0), Sense::hover());
-                        ui.painter().rect_filled(r, 2.0, *color);
-                        ui.label(RichText::new(name).size(13.0).color(theme.text));
-                        ui.label(
-                            RichText::new(mib(latest as u64))
-                                .size(13.0)
-                                .monospace()
-                                .color(theme.muted),
-                        );
-                    });
+                    let response = ui
+                        .horizontal(|ui| {
+                            let (r, _) = ui.allocate_exact_size(Vec2::new(10.0, 10.0), Sense::hover());
+                            ui.painter().rect_filled(
+                                r,
+                                2.0,
+                                if hidden { theme.muted } else { *color },
+                            );
+                            let text = if hidden {
+                                RichText::new(name).size(13.0).color(theme.muted)
+                            } else {
+                                RichText::new(name).size(13.0).color(theme.text)
+                            };
+                            ui.label(text);
+                            ui.label(
+                                RichText::new(mib(latest as u64))
+                                    .size(13.0)
+                                    .monospace()
+                                    .color(theme.muted),
+                            );
+                        })
+                        .response;
+                    if response.interact(Sense::click()).clicked() {
+                        if hidden {
+                            state.expanded.remove(&key);
+                        } else {
+                            state.expanded.insert(key.clone());
+                        }
+                    }
                 });
         }
     });
