@@ -41,10 +41,16 @@ i first built the window with web technology. it worked, but in btop i saw the w
  
 ## screenshots
 
-<div align="center">
-  <img src="assets/overview.png" alt="Trim overview" width="820">
-  <img src="assets/crashreports.png" alt="Trim crash reports" width="820">
-</div>
+<table align="center">
+  <tr>
+    <td align="center"><img src="assets/overview.png" alt="Trim overview" width="430"></td>
+    <td align="center"><img src="assets/crashreports.png" alt="Trim crash reports" width="430"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub><b>overview:</b> memory by app, the bar and the list</sub></td>
+    <td align="center"><sub><b>crash reports:</b> what the black box recorded before a shutdown</sub></td>
+  </tr>
+</table>
 
 ## what works today
  
