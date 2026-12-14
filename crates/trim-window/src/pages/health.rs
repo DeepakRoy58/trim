@@ -93,7 +93,9 @@ fn row(ui: &mut Ui, check: &Check, theme: &Theme) {
             egui::pos2(rect.max.x - 96.0, rect.min.y + 34.0),
             Vec2::new(96.0, 24.0),
         );
-        let response = ui.allocate_rect(btn_rect, Sense::click());
+        let response = ui
+            .allocate_rect(btn_rect, Sense::click())
+            .on_hover_cursor(egui::CursorIcon::PointingHand);
         let bg = if response.hovered() {
             theme.hover
         } else {

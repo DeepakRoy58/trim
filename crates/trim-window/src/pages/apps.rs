@@ -217,7 +217,9 @@ fn behavior_control(
         ),
         Vec2::new(w, 32.0),
     );
-    let response = ui.allocate_rect(rect, Sense::click());
+    let response = ui
+        .allocate_rect(rect, Sense::click())
+        .on_hover_cursor(egui::CursorIcon::PointingHand);
     let open = state.behavior_menu.as_deref() == Some(name);
     let bg = if response.hovered() || open {
         theme.hover
