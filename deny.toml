@@ -35,6 +35,8 @@ allow = [
     "OFL-1.1",
 ]
 confidence-threshold = 0.8
+# workspace crates are not published, so they do not need license metadata
+private = { ignore = true }
 exceptions = []
 
 [bans]
