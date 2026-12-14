@@ -32,7 +32,11 @@ impl App {
         let now = Instant::now();
         let logo_texture = Self::load_logo(&cc.egui_ctx);
         Self {
-            page: 0,
+            // dev hook: start on a page for screenshots, never shipped behavior change
+            page: std::env::var("TRIM_START_PAGE")
+                .ok()
+                .and_then(|s| s.parse().ok())
+                .unwrap_or(0),
             sample: None,
             history: Vec::new(),
             journal: Vec::new(),

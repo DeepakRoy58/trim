@@ -146,21 +146,32 @@ fn app_series(samples: &[&Value]) -> Vec<(String, Vec<f64>, Color32)> {
 fn stacked_memory(ui: &mut Ui, samples: &[&Value], min_x: f64, max_x: f64, theme: &Theme, state: &mut RowActionState) {
     let (rect, plot_rect) = card(ui, 240.0, theme);
     let painter = ui.painter_at(rect);
+    // history samples may carry only used_mb (black box); the live fields are
+    // used when present
     let total_kb = samples
-        .last()
-        .map(|s| s["mem"]["total_kb"].as_u64().unwrap_or(1))
-        .unwrap_or(1) as f64;
+        .iter()
+        .filter_map(|s| s["mem"]["total_kb"].as_u64())
+        .next()
+        .map(|t| t as f64)
+        .unwrap_or_else(|| {
+            samples
+                .iter()
+                .map(|s| s["used_mb"].as_f64().unwrap_or(0.0) * 1024.0)
+                .fold(1.0, f64::max)
+        });
     let plot = Plot { rect: plot_rect, min_x, max_x };
 
     let series = app_series(samples);
     let mut cumulative = vec![0.0_f64; samples.len()];
-    // system is whatever the apps do not account for
+    // used memory: live fields when present, otherwise the black box total
     let used: Vec<f64> = samples
         .iter()
-        .map(|s| {
-            let total = s["mem"]["total_kb"].as_u64().unwrap_or(0) as f64;
-            let avail = s["mem"]["available_kb"].as_u64().unwrap_or(total as u64) as f64;
-            total - avail
+        .map(|s| match s["mem"]["total_kb"].as_u64() {
+            Some(total) => {
+                let avail = s["mem"]["available_kb"].as_u64().unwrap_or(total);
+                (total - avail) as f64
+            }
+            None => s["used_mb"].as_f64().unwrap_or(0.0) * 1024.0,
         })
         .collect();
 
@@ -187,7 +198,8 @@ fn stacked_memory(ui: &mut Ui, samples: &[&Value], min_x: f64, max_x: f64, theme
             cumulative[i] += values[i];
         }
     }
-    // system band: used minus apps
+    // system band: used minus apps. when the history has no per-app groups
+    // this is the whole used area, which is still real data
     let sys_color = theme.system_segment;
     for i in 0..samples.len().saturating_sub(1) {
         let x0 = plot.x(samples[i]["ts"].as_f64().unwrap_or(0.0));
@@ -221,10 +233,15 @@ fn stacked_memory(ui: &mut Ui, samples: &[&Value], min_x: f64, max_x: f64, theme
             theme.muted,
         );
     }
+    let title = if series.is_empty() {
+        "Memory in use"
+    } else {
+        "Memory by app"
+    };
     painter.text(
         plot_rect.left_top(),
         Align2::LEFT_BOTTOM,
-        "Memory by app",
+        title,
         FontId::proportional(13.0),
         theme.muted,
     );
