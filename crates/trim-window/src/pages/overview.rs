@@ -358,11 +358,11 @@ fn row(
 ) {
     let name = group["name"].as_str().unwrap_or("");
     let focused = group["focused"].as_bool().unwrap_or(false);
-    let frozen = group["frozen"].as_bool().unwrap_or(false);
-    let protected = group["protected"].as_bool().unwrap_or(false);
-    let cap = group["cap_bytes"].as_u64();
+    let _frozen = group["frozen"].as_bool().unwrap_or(false);
+    let _protected = group["protected"].as_bool().unwrap_or(false);
+    let _cap = group["cap_bytes"].as_u64();
     let is_sys = is_system_service(group);
-    let group_id = group["group_id"].as_str().unwrap_or("").to_string();
+    let _group_id = group["group_id"].as_str().unwrap_or("").to_string();
 
     let (row_rect, _) = ui.allocate_exact_size(Vec2::new(width, OVERVIEW_ROW_HEIGHT), Sense::hover());
     // geometric hover: a child button taking the pointer must not hide the buttons
@@ -417,7 +417,7 @@ fn row(
             egui::pos2(row_rect.min.x + width - 220.0, row_rect.min.y),
             Vec2::new(220.0, OVERVIEW_ROW_HEIGHT),
         );
-        row_actions::draw_hover_actions(ui, row_rect, actions_rect, &group_id, focused, frozen, cap.is_some(), protected, theme, state);
+        row_actions::draw_hover_actions(ui, row_rect, actions_rect, group, theme, state);
     }
 }
 
