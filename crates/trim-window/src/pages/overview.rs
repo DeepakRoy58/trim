@@ -1,6 +1,6 @@
 // Overview: total line, properties, memory bar, marks, plan, app list.
 
-use egui::{Align2, FontId, Rect, RichText, Sense, Ui, Vec2};
+use egui::{Align2, Color32, FontId, Rect, RichText, Sense, Ui, Vec2};
 use serde_json::Value;
 
 use crate::columns::{overview_columns, Column, ColumnLayout, HEADER_HEIGHT, OVERVIEW_ROW_HEIGHT};
@@ -45,10 +45,10 @@ pub fn overview(ui: &mut Ui, sample: &Value, theme: &Theme, state: &mut RowActio
     properties_row(ui, sample, theme);
     ui.add_space(20.0);
 
-    memory_bar(ui, total, &groups, theme);
+    memory_bar(ui, total, &groups, theme, state);
     ui.add_space(8.0);
 
-    marks_row(ui, available, theme);
+    marks_row(ui, available, total, &groups, theme);
     ui.add_space(24.0);
 
     plan_block(ui, theme);
@@ -114,74 +114,111 @@ fn prop(ui: &mut Ui, label: &str, value: String, color: egui::Color32, theme: &T
     });
 }
 
-fn memory_bar(ui: &mut Ui, total: u64, groups: &[Value], theme: &Theme) {
+fn memory_bar(ui: &mut Ui, total: u64, groups: &[Value], theme: &Theme, state: &mut RowActionState) {
     let width = ui.available_width();
-    let (rect, _) = ui.allocate_exact_size(Vec2::new(width, 32.0), Sense::hover());
+    let (rect, response) = ui.allocate_exact_size(Vec2::new(width, 32.0), Sense::click());
     let painter = ui.painter_at(rect);
     painter.rect_filled(rect, 6.0, theme.raised);
     let scale = rect.width() / total.max(1) as f32;
-    let mut x = rect.min.x;
     const GAP: f32 = 2.0;
     const MIN_W: f32 = 3.0;
 
-    // focused app first
-    let focused = groups
-        .iter()
-        .find(|g| g["focused"].as_bool().unwrap_or(false));
-    if let Some(group) = focused {
-        let kb = group["pss_kb"].as_u64().unwrap_or(0);
-        let w = (kb as f32 * scale).max(MIN_W);
-        segment(
-            &painter,
-            rect,
-            x,
-            w,
-            theme.text,
-            group["name"].as_str().unwrap_or(""),
-        );
-        x += w + GAP;
+    // targets: focused first, then the largest named apps, then other apps
+    let mut targets: Vec<(String, u64, Color32, String)> = Vec::new();
+    if let Some(group) = groups.iter().find(|g| g["focused"].as_bool().unwrap_or(false)) {
+        let name = group["name"].as_str().unwrap_or("").to_string();
+        targets.push((name.clone(), group["pss_kb"].as_u64().unwrap_or(0), theme.text, state_text(group)));
     }
-
     let mut named: Vec<&Value> = groups
         .iter()
         .filter(|g| !g["focused"].as_bool().unwrap_or(false))
         .filter(|g| (g["pss_kb"].as_u64().unwrap_or(0) as f64 / total as f64) >= 0.012)
         .collect();
     named.sort_by_key(|g| std::cmp::Reverse(g["pss_kb"].as_u64().unwrap_or(0)));
-
     let named_count = named.len().min(9);
     let other_groups = &named[named_count..];
-    let other_kb: u64 = other_groups
-        .iter()
-        .map(|g| g["pss_kb"].as_u64().unwrap_or(0))
-        .sum();
-
-    for group in &named[..named_count] {
-        let kb = group["pss_kb"].as_u64().unwrap_or(0);
-        let w = (kb as f32 * scale).max(MIN_W);
-        let color = theme.app_color(group["name"].as_str().unwrap_or(""), 0);
-        segment(
-            &painter,
-            rect,
-            x,
-            w,
-            color,
-            group["name"].as_str().unwrap_or(""),
-        );
-        x += w + GAP;
+    let other_kb: u64 = other_groups.iter().map(|g| g["pss_kb"].as_u64().unwrap_or(0)).sum();
+    for (idx, group) in named[..named_count].iter().enumerate() {
+        let name = group["name"].as_str().unwrap_or("").to_string();
+        targets.push((
+            name.clone(),
+            group["pss_kb"].as_u64().unwrap_or(0),
+            theme.app_color(&name, idx),
+            state_text(group),
+        ));
+    }
+    if other_kb > 0 {
+        targets.push((
+            format!("Other apps ({})", other_groups.len()),
+            other_kb,
+            theme.other_apps,
+            String::new(),
+        ));
     }
 
-    if other_kb > 0 {
-        let w = (other_kb as f32 * scale).max(MIN_W);
-        let count = other_groups.len();
-        segment(
-            &painter,
-            rect,
-            x,
-            w,
-            theme.other_apps,
-            &format!("Other apps ({count})"),
-        );
+    // animate widths toward the targets over 500 ms
+    let now = std::time::Instant::now();
+    let dt = state.bar_last.map(|t| now.duration_since(t).as_secs_f32()).unwrap_or(1.0);
+    state.bar_last = Some(now);
+    let k = (dt / 0.5).clamp(0.0, 1.0);
+    let mut animating = false;
+    let mut draw: Vec<(String, f32, Color32, u64, String)> = Vec::new();
+    for (name, kb, color, st) in &targets {
+        let target = (*kb as f32 * scale).max(MIN_W);
+        let prev = state.bar_widths.get(name).copied().unwrap_or(target);
+        let w = prev + (target - prev) * k;
+        if (w - target).abs() > 0.5 {
+            animating = true;
+        }
+        state.bar_widths.insert(name.clone(), w);
+        draw.push((name.clone(), w, *color, *kb, st.clone()));
+    }
+    if animating {
+        ui.ctx().request_repaint();
+    }
+
+    // draw and detect hover per segment
+    let pointer = ui.ctx().pointer_latest_pos();
+    let mut x = rect.min.x;
+    let mut hovered_segment: Option<String> = None;
+    let mut clicked_segment: Option<String> = None;
+    for (name, w, color, kb, st) in &draw {
+        if x + w > rect.max.x {
+            break;
+        }
+        let part = Rect::from_min_size(egui::pos2(x, rect.min.y + 1.0), Vec2::new(*w, rect.height() - 2.0));
+        let dim = state
+            .hovered_app
+            .as_ref()
+            .map(|h| h != name)
+            .unwrap_or(false);
+        let fill = if dim {
+            Color32::from_rgba_unmultiplied(color.r(), color.g(), color.b(), 128)
+        } else {
+            *color
+        };
+        painter.rect_filled(part, 4.0, fill);
+        if part.width() > 90.0 {
+            painter.text(
+                part.center(),
+                Align2::CENTER_CENTER,
+                name,
+                FontId::proportional(13.0),
+                contrast_text(fill),
+            );
+        }
+        if pointer.map(|p| part.contains(p)).unwrap_or(false) {
+            hovered_segment = Some(name.clone());
+            if response.clicked() {
+                clicked_segment = Some(name.clone());
+            }
+            let lines = [
+                name.clone(),
+                format!("{} ({:.0}% of RAM)", mib(*kb), *kb as f64 / total as f64 * 100.0),
+                st.clone(),
+            ];
+            tooltip(&painter, rect, pointer.unwrap(), &lines, theme);
+        }
         x += w + GAP;
     }
 
@@ -197,31 +234,34 @@ fn memory_bar(ui: &mut Ui, total: u64, groups: &[Value], theme: &Theme) {
         egui::Stroke::new(1.0, theme.line),
         egui::StrokeKind::Middle,
     );
+
+    // row and segment highlight each other
+    if let Some(name) = clicked_segment {
+        state.scroll_to = Some(name);
+    }
+    state.hovered_app = hovered_segment;
 }
 
-fn segment(
-    painter: &egui::Painter,
-    rect: Rect,
-    x: f32,
-    width: f32,
-    color: egui::Color32,
-    name: &str,
-) {
-    if width <= 0.0 {
-        return;
-    }
-    let part = Rect::from_min_size(
-        egui::pos2(x, rect.min.y + 1.0),
-        Vec2::new(width, rect.height() - 2.0),
-    );
-    painter.rect_filled(part, 4.0, color);
-    if width > 90.0 {
+fn tooltip(painter: &egui::Painter, bar: Rect, pointer: egui::Pos2, lines: &[String], theme: &Theme) {
+    let font = FontId::proportional(13.0);
+    let widths: Vec<f32> = lines
+        .iter()
+        .map(|l| painter.layout_no_wrap(l.clone(), font.clone(), theme.text).size().x)
+        .collect();
+    let w = widths.iter().fold(0.0_f32, |a, b| a.max(*b)) + 20.0;
+    let h = lines.len() as f32 * 18.0 + 12.0;
+    let mut x = pointer.x - w / 2.0;
+    x = x.clamp(bar.min.x, (bar.max.x - w).max(bar.min.x));
+    let rect = Rect::from_min_size(egui::pos2(x, bar.min.y - h - 6.0), Vec2::new(w, h));
+    painter.rect_filled(rect, 8.0, theme.raised);
+    painter.rect_stroke(rect, 8.0, egui::Stroke::new(1.0, theme.line), egui::StrokeKind::Middle);
+    for (i, line) in lines.iter().enumerate() {
         painter.text(
-            part.center(),
-            Align2::CENTER_CENTER,
-            name,
-            FontId::proportional(13.0),
-            contrast_text(color),
+            egui::pos2(rect.min.x + 10.0, rect.min.y + 6.0 + i as f32 * 18.0),
+            Align2::LEFT_TOP,
+            line,
+            font.clone(),
+            theme.text,
         );
     }
 }
@@ -251,15 +291,49 @@ fn hatched(painter: &egui::Painter, rect: Rect, x: f32, width: f32, theme: &Them
     }
 }
 
-fn marks_row(ui: &mut Ui, available: u64, theme: &Theme) {
-    ui.horizontal(|ui| {
-        ui.add_space((ui.available_width() - 160.0).max(0.0));
-        ui.label(
-            RichText::new(format!("{} available", mib(available)))
-                .size(14.0)
-                .color(theme.muted),
+fn marks_row(ui: &mut Ui, available: u64, total: u64, groups: &[Value], theme: &Theme) {
+    let width = ui.available_width();
+    let (rect, _) = ui.allocate_exact_size(Vec2::new(width, 24.0), Sense::hover());
+    let painter = ui.painter_at(rect);
+    let scale = rect.width() / total.max(1) as f32;
+
+    // cap markers: 2px line in the text color plus a small label
+    let mut label_x = 0.0_f32;
+    for group in groups {
+        let Some(cap) = group["cap_bytes"].as_u64() else {
+            continue;
+        };
+        let x = rect.min.x + (cap / 1024) as f32 * scale;
+        if x > rect.max.x - 2.0 {
+            continue;
+        }
+        painter.line_segment(
+            [egui::pos2(x, rect.min.y), egui::pos2(x, rect.min.y + 10.0)],
+            egui::Stroke::new(2.0, theme.text),
         );
-    });
+        let label = format!(
+            "{} cap {}",
+            group["name"].as_str().unwrap_or(""),
+            mib(cap / 1024)
+        );
+        let lx = x.max(label_x);
+        painter.text(
+            egui::pos2(lx, rect.min.y + 12.0),
+            Align2::LEFT_TOP,
+            &label,
+            FontId::proportional(13.0),
+            theme.muted,
+        );
+        label_x = lx + label.len() as f32 * 7.0;
+    }
+
+    painter.text(
+        rect.right_center(),
+        Align2::RIGHT_CENTER,
+        format!("{} available", mib(available)),
+        FontId::proportional(14.0),
+        theme.muted,
+    );
 }
 
 fn plan_block(ui: &mut Ui, theme: &Theme) {

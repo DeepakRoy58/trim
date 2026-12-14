@@ -20,6 +20,13 @@ pub struct RowActionState {
     pub timeline_range: Option<(f64, f64)>,
     pub limit_pop: Option<LimitPopover>,
     pub freeze_pop: Option<FreezePopover>,
+    /// app hovered in a row or over a bar segment, they highlight each other
+    pub hovered_app: Option<String>,
+    /// row to scroll into view on the next frame
+    pub scroll_to: Option<String>,
+    /// animated bar segment widths by app name
+    pub bar_widths: std::collections::HashMap<String, f32>,
+    pub bar_last: Option<Instant>,
 }
 
 impl RowActionState {
