@@ -15,6 +15,8 @@ pub struct RowActionState {
     pub toast: Option<(String, Instant)>,
     pub icons: crate::icons::IconCache,
     pub behavior_menu: Option<String>,
+    /// visible time range on the timeline, unix ms
+    pub timeline_range: Option<(f64, f64)>,
 }
 
 impl RowActionState {
@@ -40,7 +42,12 @@ pub struct MenuState {
 fn pids_of(group: &Value) -> Vec<u32> {
     group["pids"]
         .as_array()
-        .map(|a| a.iter().filter_map(|p| p.as_u64()).map(|p| p as u32).collect())
+        .map(|a| {
+            a.iter()
+                .filter_map(|p| p.as_u64())
+                .map(|p| p as u32)
+                .collect()
+        })
         .unwrap_or_default()
 }
 
@@ -265,7 +272,9 @@ fn find_group(group_id: &str) -> Option<Value> {
 }
 
 fn current_pids(group_id: &str) -> Vec<u32> {
-    find_group(group_id).map(|g| pids_of(&g)).unwrap_or_default()
+    find_group(group_id)
+        .map(|g| pids_of(&g))
+        .unwrap_or_default()
 }
 
 fn copy_details(group_id: &str) {

@@ -24,12 +24,12 @@ impl ColumnAlign {
 pub struct Column {
     pub id: &'static str,
     pub header: &'static str,
-    pub width: f32,       // 0 = flex, >0 = exact/max width
+    pub width: f32, // 0 = flex, >0 = exact/max width
     pub min_width: f32,
-    pub priority: usize,  // Lower = higher priority
+    pub priority: usize, // Lower = higher priority
     pub align: ColumnAlign,
-    pub fixed: bool,      // Never hidden regardless of priority
-    pub flex: bool,       // Expands to fill remaining space
+    pub fixed: bool, // Never hidden regardless of priority
+    pub flex: bool,  // Expands to fill remaining space
 }
 
 impl Column {
@@ -232,12 +232,20 @@ mod tests {
 
         // no overlap, all inside the actions boundary, gutter respected
         for i in 0..rects.len() {
-            assert!(rects[i].width() >= cols[i].min_width - 0.01, "{} min width at {width}", cols[i].id);
+            assert!(
+                rects[i].width() >= cols[i].min_width - 0.01,
+                "{} min width at {width}",
+                cols[i].id
+            );
             if i + 1 < rects.len() {
                 let gap = rects[i + 1].min.x - rects[i].max.x;
                 assert!((gap - 16.0).abs() < 0.01, "gutter {} at {width}", gap);
             }
-            assert!(rects[i].max.x <= width - layout.actions_width + 0.01, "{} exceeds actions at {width}", cols[i].id);
+            assert!(
+                rects[i].max.x <= width - layout.actions_width + 0.01,
+                "{} exceeds actions at {width}",
+                cols[i].id
+            );
         }
 
         // name column stays at least 160 wide whenever shown
@@ -259,7 +267,19 @@ mod tests {
     fn apps_keeps_declared_order() {
         let layout = ColumnLayout::new(apps_columns());
         for w in WIDTHS {
-            check(&layout, w, &["swatch", "name", "behavior", "typical", "peak", "standby", "last_wake"]);
+            check(
+                &layout,
+                w,
+                &[
+                    "swatch",
+                    "name",
+                    "behavior",
+                    "typical",
+                    "peak",
+                    "standby",
+                    "last_wake",
+                ],
+            );
         }
     }
 
@@ -311,7 +331,18 @@ mod assertions {
         let layout = ColumnLayout::new(apps_columns());
         let (cols, rects) = layout.calculate(1920.0);
         let ids: Vec<&str> = cols.iter().map(|c| c.id).collect();
-        assert_eq!(ids, vec!["swatch", "name", "behavior", "typical", "peak", "standby", "last_wake"]);
+        assert_eq!(
+            ids,
+            vec![
+                "swatch",
+                "name",
+                "behavior",
+                "typical",
+                "peak",
+                "standby",
+                "last_wake"
+            ]
+        );
         for pair in rects.windows(2) {
             let gap = pair[1].min.x - pair[0].max.x;
             assert!((gap - 16.0).abs() < 0.01);

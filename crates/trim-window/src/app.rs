@@ -5,9 +5,9 @@ use std::time::{Duration, Instant};
 use trim_client::fetch;
 
 use crate::pages;
+use crate::settings::Settings;
 use crate::theme::{self, Theme};
 use crate::trace_replay::ReplayController;
-use crate::settings::Settings;
 use crate::ui::RowActionState;
 
 pub const PAGES: [&str; 5] = ["Overview", "Apps", "Timeline", "Crash reports", "Health"];
@@ -69,10 +69,8 @@ impl App {
         let image = image::load_from_memory(&bytes).ok()?;
         let rgba = image.to_rgba8();
         let (width, height) = rgba.dimensions();
-        let color_image = ColorImage::from_rgba_unmultiplied(
-            [width as usize, height as usize],
-            rgba.as_raw(),
-        );
+        let color_image =
+            ColorImage::from_rgba_unmultiplied([width as usize, height as usize], rgba.as_raw());
         Some(ctx.load_texture("trim-logo", color_image, egui::TextureOptions::default()))
     }
 
@@ -174,12 +172,16 @@ impl App {
                 let settings = egui::Button::new(RichText::new("Settings").size(13.0))
                     .stroke(Stroke::new(1.0, theme.line))
                     .fill(theme.sidebar);
-                if ui.add_sized([ui.available_width(), 36.0], settings).clicked() {
+                if ui
+                    .add_sized([ui.available_width(), 36.0], settings)
+                    .clicked()
+                {
                     self.settings_open = true;
                 }
 
-                ui.with_layout(egui::Layout::bottom_up(egui::Align::Center), |ui| {
-                    match &self.sample {
+                ui.with_layout(
+                    egui::Layout::bottom_up(egui::Align::Center),
+                    |ui| match &self.sample {
                         Some(sample) => {
                             let trim_kb: u64 = sample["app_groups"]
                                 .as_array()
@@ -205,11 +207,13 @@ impl App {
                         }
                         None => {
                             ui.label(
-                                RichText::new("Trim not running").size(13.0).color(theme.warning),
+                                RichText::new("Trim not running")
+                                    .size(13.0)
+                                    .color(theme.warning),
                             );
                         }
-                    }
-                });
+                    },
+                );
             });
     }
 
@@ -229,11 +233,7 @@ impl App {
             .frame(frame)
             .show(ui, |ui| {
                 ui.horizontal_centered(|ui| {
-                    ui.label(
-                        RichText::new(PAGES[self.page])
-                            .size(15.0)
-                            .color(theme.text),
-                    );
+                    ui.label(RichText::new(PAGES[self.page]).size(15.0).color(theme.text));
                 });
             });
     }
@@ -265,24 +265,30 @@ impl App {
                     pages::apps(ui, &sample, theme, &mut self.row_state, &mut self.filter);
                 }
                 2 => {
-                    egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
-                        let history = if self.live_history.len() >= 2 {
-                            &self.live_history
-                        } else {
-                            &self.history
-                        };
-                        pages::timeline(ui, history, &self.journal, theme, &mut self.row_state);
-                    });
+                    egui::ScrollArea::vertical()
+                        .auto_shrink([false, false])
+                        .show(ui, |ui| {
+                            let history = if self.live_history.len() >= 2 {
+                                &self.live_history
+                            } else {
+                                &self.history
+                            };
+                            pages::timeline(ui, history, &self.journal, theme, &mut self.row_state);
+                        });
                 }
                 3 => {
-                    egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
-                        pages::crash_reports(ui, theme);
-                    });
+                    egui::ScrollArea::vertical()
+                        .auto_shrink([false, false])
+                        .show(ui, |ui| {
+                            pages::crash_reports(ui, theme);
+                        });
                 }
                 _ => {
-                    egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
-                        pages::health(ui, &self.checks, theme);
-                    });
+                    egui::ScrollArea::vertical()
+                        .auto_shrink([false, false])
+                        .show(ui, |ui| {
+                            pages::health(ui, &self.checks, theme);
+                        });
                 }
             });
     }
@@ -294,7 +300,10 @@ impl eframe::App for App {
         self.refresh(ui.ctx());
         let theme = Theme::from_ctx(ui.ctx());
 
-        if ui.ctx().input(|i| i.key_pressed(egui::Key::K) && i.modifiers.ctrl) {
+        if ui
+            .ctx()
+            .input(|i| i.key_pressed(egui::Key::K) && i.modifiers.ctrl)
+        {
             self.command.open = !self.command.open;
         }
         if ui.ctx().input(|i| i.modifiers.ctrl) {
@@ -339,11 +348,19 @@ impl eframe::App for App {
                 pages::Command::GoTo(page) => self.page = page,
                 pages::Command::Pause => {
                     let ok = trim_client::fetch("pause").is_some();
-                    self.row_state.say(if ok { "Trim paused for 1 hour." } else { "Could not pause Trim: daemon not answering." });
+                    self.row_state.say(if ok {
+                        "Trim paused for 1 hour."
+                    } else {
+                        "Could not pause Trim: daemon not answering."
+                    });
                 }
                 pages::Command::Resume => {
                     let ok = trim_client::fetch("resume").is_some();
-                    self.row_state.say(if ok { "Trim resumed." } else { "Could not resume Trim: daemon not answering." });
+                    self.row_state.say(if ok {
+                        "Trim resumed."
+                    } else {
+                        "Could not resume Trim: daemon not answering."
+                    });
                 }
                 pages::Command::Settings => self.settings_open = true,
             }

@@ -117,9 +117,15 @@ pub fn command_menu(ui: &mut Ui, state: &mut CommandState, theme: &Theme) -> Opt
             ui.add_space(8.0);
             for (index, cmd) in matches.iter().enumerate() {
                 let selected = index == state.selected;
-                let text = egui::RichText::new(cmd.label()).size(14.0).color(theme.text);
+                let text = egui::RichText::new(cmd.label())
+                    .size(14.0)
+                    .color(theme.text);
                 let button = egui::Button::new(text)
-                    .fill(if selected { theme.hover } else { egui::Color32::TRANSPARENT })
+                    .fill(if selected {
+                        theme.hover
+                    } else {
+                        egui::Color32::TRANSPARENT
+                    })
                     .stroke(Stroke::NONE)
                     .corner_radius(egui::CornerRadius::same(6));
                 let response = ui.add_sized([width - 16.0, 36.0], button);

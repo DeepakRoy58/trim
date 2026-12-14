@@ -36,7 +36,13 @@ impl Plot {
     }
 }
 
-pub fn timeline(ui: &mut Ui, history: &[Value], journal: &[trim_core::journal::Entry], theme: &Theme, state: &mut RowActionState) {
+pub fn timeline(
+    ui: &mut Ui,
+    history: &[Value],
+    journal: &[trim_core::journal::Entry],
+    theme: &Theme,
+    state: &mut RowActionState,
+) {
     let samples: Vec<&Value> = history
         .iter()
         .filter(|s| s["ts"].as_f64().is_some() || s["ts_ms"].as_f64().is_some())
@@ -50,8 +56,14 @@ pub fn timeline(ui: &mut Ui, history: &[Value], journal: &[trim_core::journal::E
         return;
     }
 
-    let min_x = ts_of(samples.first().unwrap());
-    let max_x = ts_of(samples.last().unwrap()).max(min_x + 1.0);
+    let data_min = ts_of(samples.first().unwrap());
+    let data_max = ts_of(samples.last().unwrap()).max(data_min + 1.0);
+    let (min_x, max_x) = state
+        .timeline_range
+        .map(|(a, b)| (a.max(data_min), b.min(data_max)))
+        .unwrap_or((data_min, data_max));
+    range_chips(ui, data_min, data_max, state, theme);
+    ui.add_space(8.0);
 
     stalls(ui, &samples, min_x, max_x, theme);
     ui.add_space(16.0);
@@ -60,6 +72,102 @@ pub fn timeline(ui: &mut Ui, history: &[Value], journal: &[trim_core::journal::E
     markers(ui, journal, min_x, max_x, theme);
     ui.add_space(12.0);
     legend(ui, &samples, theme);
+}
+
+fn range_chips(
+    ui: &mut Ui,
+    data_min: f64,
+    data_max: f64,
+    state: &mut RowActionState,
+    theme: &Theme,
+) {
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = 8.0;
+        let span = (data_max - data_min).max(1.0);
+        for (label, secs) in [
+            ("5 min", 300.0),
+            ("15 min", 900.0),
+            ("1 hour", 3600.0),
+            ("6 hours", 21600.0),
+            ("24 hours", 86400.0),
+            ("7 days", 604800.0),
+        ] {
+            let selected = state
+                .timeline_range
+                .map(|(_, b)| (b - (b - span.min(secs * 1000.0))).is_finite())
+                .unwrap_or(false);
+            let _ = selected;
+            let chip = egui::Button::new(egui::RichText::new(label).size(13.0).color(theme.muted))
+                .fill(theme.raised)
+                .stroke(Stroke::new(1.0, theme.line))
+                .corner_radius(egui::CornerRadius::same(6));
+            if ui.add_sized([64.0, 24.0], chip).clicked() {
+                let width = (secs * 1000.0).min(data_max - data_min);
+                state.timeline_range = Some((data_max - width, data_max));
+            }
+        }
+        if state.timeline_range.is_some() {
+            let live = egui::Button::new(
+                egui::RichText::new("Back to live")
+                    .size(13.0)
+                    .color(theme.text),
+            )
+            .fill(theme.hover)
+            .stroke(Stroke::new(1.0, theme.line))
+            .corner_radius(egui::CornerRadius::same(6));
+            if ui.add_sized([96.0, 24.0], live).clicked() {
+                state.timeline_range = None;
+            }
+        }
+    });
+}
+
+/// Ctrl+wheel zooms around the pointer, drag pans, double click resets.
+fn handle_view_input(
+    response: &egui::Response,
+    plot: Rect,
+    data_min: f64,
+    data_max: f64,
+    state: &mut RowActionState,
+) {
+    if response.double_clicked() {
+        state.timeline_range = None;
+        return;
+    }
+    let (mut a, mut b) = state.timeline_range.unwrap_or((data_min, data_max));
+    let cur_span = b - a;
+    let min_span = 60_000.0;
+    let max_span = data_max - data_min;
+
+    let ctrl = response.ctx.input(|i| i.modifiers.ctrl);
+    let scroll = response.ctx.input(|i| i.smooth_scroll_delta.y);
+    if response.hovered() && ctrl && scroll.abs() > 0.1 {
+        if let Some(p) = response.hover_pos() {
+            let frac = ((p.x - plot.min.x) / plot.width()).clamp(0.0, 1.0) as f64;
+            let anchor = a + frac * cur_span;
+            let factor = if scroll > 0.0 { 0.8 } else { 1.25 };
+            let new_span = (cur_span * factor).clamp(min_span, max_span);
+            a = anchor - frac * new_span;
+            b = a + new_span;
+            state.timeline_range = Some((a, b));
+            return;
+        }
+    }
+    let drag = response.drag_delta().x as f64;
+    if drag.abs() > 0.0 {
+        let shift = -drag / plot.width() as f64 * cur_span;
+        a += shift;
+        b += shift;
+        state.timeline_range = Some((a, b));
+    }
+    // clamp panning to the data
+    if let Some((a, b)) = state.timeline_range {
+        let span = b - a;
+        let clamped_a = a.clamp(data_min, (data_max - span).max(data_min));
+        if clamped_a != a {
+            state.timeline_range = Some((clamped_a, clamped_a + span));
+        }
+    }
 }
 
 fn card(ui: &mut Ui, height: f32, theme: &Theme) -> (Rect, Rect) {
@@ -86,13 +194,20 @@ fn stalls(ui: &mut Ui, samples: &[&Value], min_x: f64, max_x: f64, theme: &Theme
         .iter()
         .map(|s| s["stall_s"].as_f64().unwrap_or(0.0))
         .fold(1.0_f64, f64::max);
-    let plot = Plot { rect: plot, min_x, max_x };
+    let plot = Plot {
+        rect: plot,
+        min_x,
+        max_x,
+    };
 
     let points: Vec<egui::Pos2> = samples
         .iter()
         .map(|s| {
             let t = ts_of(s);
-            egui::pos2(plot.x(t), plot.y(s["stall_s"].as_f64().unwrap_or(0.0), max_y))
+            egui::pos2(
+                plot.x(t),
+                plot.y(s["stall_s"].as_f64().unwrap_or(0.0), max_y),
+            )
         })
         .collect();
     for pair in points.windows(2) {
@@ -151,9 +266,24 @@ fn app_series(samples: &[&Value]) -> Vec<(String, Vec<f64>, Color32)> {
     out
 }
 
-fn stacked_memory(ui: &mut Ui, samples: &[&Value], min_x: f64, max_x: f64, theme: &Theme, state: &mut RowActionState) {
+fn stacked_memory(
+    ui: &mut Ui,
+    samples: &[&Value],
+    min_x: f64,
+    max_x: f64,
+    theme: &Theme,
+    state: &mut RowActionState,
+) {
     let (rect, plot_rect) = card(ui, 240.0, theme);
-    let painter = ui.painter_at(rect);
+    let response = ui.interact(
+        rect,
+        ui.auto_id_with("timeline-plot"),
+        Sense::click_and_drag(),
+    );
+    let data_min = samples.first().map(|s| ts_of(s)).unwrap_or(0.0);
+    let data_max = samples.last().map(|s| ts_of(s)).unwrap_or(1.0);
+    handle_view_input(&response, plot_rect, data_min, data_max, state);
+    let painter = ui.painter_at(plot_rect);
     // history samples may carry only used_mb (black box); the live fields are
     // used when present
     let total_kb = samples
@@ -167,7 +297,11 @@ fn stacked_memory(ui: &mut Ui, samples: &[&Value], min_x: f64, max_x: f64, theme
                 .map(|s| s["used_mb"].as_f64().unwrap_or(0.0) * 1024.0)
                 .fold(1.0, f64::max)
         });
-    let plot = Plot { rect: plot_rect, min_x, max_x };
+    let plot = Plot {
+        rect: plot_rect,
+        min_x,
+        max_x,
+    };
 
     let series = app_series(samples);
     let mut cumulative = vec![0.0_f64; samples.len()];
@@ -230,7 +364,10 @@ fn stacked_memory(ui: &mut Ui, samples: &[&Value], min_x: f64, max_x: f64, theme
         let value = total_kb * frac;
         let y = plot.y(value, total_kb);
         painter.line_segment(
-            [egui::pos2(plot_rect.min.x, y), egui::pos2(plot_rect.max.x, y)],
+            [
+                egui::pos2(plot_rect.min.x, y),
+                egui::pos2(plot_rect.max.x, y),
+            ],
             Stroke::new(1.0, theme.line),
         );
         painter.text(
@@ -269,7 +406,10 @@ fn stacked_memory(ui: &mut Ui, samples: &[&Value], min_x: f64, max_x: f64, theme
             let sample = samples[best];
             let x = plot.x(ts_of(sample));
             painter.line_segment(
-                [egui::pos2(x, plot_rect.min.y), egui::pos2(x, plot_rect.max.y)],
+                [
+                    egui::pos2(x, plot_rect.min.y),
+                    egui::pos2(x, plot_rect.max.y),
+                ],
                 Stroke::new(1.0, theme.muted),
             );
             let lines = tooltip_lines(sample, &series, best, total_kb);
@@ -279,7 +419,12 @@ fn stacked_memory(ui: &mut Ui, samples: &[&Value], min_x: f64, max_x: f64, theme
     let _ = draw_text; // keep the import used for future text cells
 }
 
-fn tooltip_lines(sample: &Value, series: &[(String, Vec<f64>, Color32)], idx: usize, total_kb: f64) -> Vec<String> {
+fn tooltip_lines(
+    sample: &Value,
+    series: &[(String, Vec<f64>, Color32)],
+    idx: usize,
+    total_kb: f64,
+) -> Vec<String> {
     let mut lines = Vec::new();
     let ts = ts_of(sample) as i64;
     let time = chrono::DateTime::from_timestamp_millis(ts)
@@ -301,11 +446,23 @@ fn tooltip_lines(sample: &Value, series: &[(String, Vec<f64>, Color32)], idx: us
     lines
 }
 
-fn draw_tooltip(ui: &Ui, painter: &egui::Painter, plot: Rect, pointer: egui::Pos2, lines: &[String], theme: &Theme) {
+fn draw_tooltip(
+    ui: &Ui,
+    painter: &egui::Painter,
+    plot: Rect,
+    pointer: egui::Pos2,
+    lines: &[String],
+    theme: &Theme,
+) {
     let font = FontId::monospace(13.0);
     let widths: Vec<f32> = lines
         .iter()
-        .map(|l| painter.layout_no_wrap(l.clone(), font.clone(), theme.text).size().x)
+        .map(|l| {
+            painter
+                .layout_no_wrap(l.clone(), font.clone(), theme.text)
+                .size()
+                .x
+        })
         .collect();
     let w = widths.iter().fold(0.0_f32, |a, b| a.max(*b)) + 20.0;
     let h = lines.len() as f32 * 18.0 + 12.0;
@@ -318,7 +475,12 @@ fn draw_tooltip(ui: &Ui, painter: &egui::Painter, plot: Rect, pointer: egui::Pos
     }
     let tooltip = Rect::from_min_size(pos, Vec2::new(w, h));
     painter.rect_filled(tooltip, 8.0, theme.ground);
-    painter.rect_stroke(tooltip, 8.0, Stroke::new(1.0, theme.line), egui::StrokeKind::Middle);
+    painter.rect_stroke(
+        tooltip,
+        8.0,
+        Stroke::new(1.0, theme.line),
+        egui::StrokeKind::Middle,
+    );
     for (i, line) in lines.iter().enumerate() {
         painter.text(
             egui::pos2(tooltip.min.x + 10.0, tooltip.min.y + 6.0 + i as f32 * 18.0),
@@ -331,13 +493,23 @@ fn draw_tooltip(ui: &Ui, painter: &egui::Painter, plot: Rect, pointer: egui::Pos
     let _ = ui;
 }
 
-fn markers(ui: &mut Ui, journal: &[trim_core::journal::Entry], min_x: f64, max_x: f64, theme: &Theme) {
+fn markers(
+    ui: &mut Ui,
+    journal: &[trim_core::journal::Entry],
+    min_x: f64,
+    max_x: f64,
+    theme: &Theme,
+) {
     if journal.is_empty() {
         return;
     }
     let (rect, plot_rect) = card(ui, 32.0, theme);
     let painter = ui.painter_at(rect);
-    let plot = Plot { rect: plot_rect, min_x, max_x };
+    let plot = Plot {
+        rect: plot_rect,
+        min_x,
+        max_x,
+    };
     for entry in journal {
         let t = (entry.ts as f64) * 1000.0;
         if t < min_x || t > max_x {
@@ -366,7 +538,12 @@ fn markers(ui: &mut Ui, journal: &[trim_core::journal::Entry], min_x: f64, max_x
 }
 
 fn legend(ui: &mut Ui, samples: &[&Value], theme: &Theme) {
-    ui.label(RichText::new("Apps in timeline").size(13.0).strong().color(theme.muted));
+    ui.label(
+        RichText::new("Apps in timeline")
+            .size(13.0)
+            .strong()
+            .color(theme.muted),
+    );
     ui.add_space(4.0);
     let series = app_series(samples);
     if series.is_empty() {

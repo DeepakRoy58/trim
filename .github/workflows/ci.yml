@@ -1,4 +1,4 @@
-# CI workflow for trim
+# CI for trim: format, lint, test, security, size and commit checks.
 name: CI
 
 on:
@@ -7,105 +7,138 @@ on:
   pull_request:
     branches: [main]
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
 env:
   CARGO_TERM_COLOR: always
+  RUSTFLAGS: ""
+
+defaults:
+  run:
+    shell: bash
 
 jobs:
-  check:
-    name: Check (fmt, clippy, build)
+  fmt:
+    name: Formatting
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Install build dependencies
-        run: sudo apt-get update && sudo apt-get install -y build-essential mold pkg-config libssl-dev libdbus-1-dev libgtk-3-dev libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
         with:
-          components: rustfmt, clippy
+          components: rustfmt
+      - name: cargo fmt
+        run: cargo fmt --all -- --check
+
+  clippy:
+    name: Clippy
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential mold pkg-config libssl-dev \
+            libdbus-1-dev libgtk-3-dev libwebkit2gtk-4.1-dev \
+            libayatana-appindicator3-dev librsvg2-dev
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
       - name: Cache cargo
         uses: Swatinem/rust-cache@v2
-      - name: Check formatting
-        run: cargo fmt --all -- --check
-      - name: Check clippy
-        run: cargo clippy --workspace -- -D warnings
-      - name: Build
-        run: cargo build --workspace --locked
+      - name: cargo clippy
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
 
   test:
-    name: Test (unit + replay)
+    name: Tests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - name: Install build dependencies
-        run: sudo apt-get update && sudo apt-get install -y build-essential mold pkg-config libssl-dev libdbus-1-dev libgtk-3-dev libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential mold pkg-config libssl-dev \
+            libdbus-1-dev libgtk-3-dev libwebkit2gtk-4.1-dev \
+            libayatana-appindicator3-dev librsvg2-dev
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
       - name: Cache cargo
         uses: Swatinem/rust-cache@v2
-      - name: Configure systemd user delegation for cgroup controllers
+      - name: Delegate cgroup controllers to the user session
         run: |
           sudo mkdir -p /etc/systemd/system/user@.service.d
-          sudo tee /etc/systemd/system/user@.service.d/delegate.conf > /dev/null <<'EOF'
+          sudo tee /etc/systemd/system/user@.service.d/delegate.conf >/dev/null <<'EOF'
           [Service]
           Delegate=cpu cpuset io memory pids
           EOF
-          # Start user session to pick up delegation
-          loginctl enable-linger $USER
-          sudo machinectl shell $USER@ --systemd-run --user --scope true &
+          loginctl enable-linger "$USER"
+          sudo machinectl shell "$USER@" --systemd-run --user --scope true &
           sleep 3
           systemctl --user daemon-reload
-      - name: Verify cgroup delegation
-        run: |
-          ./check-cgroup.sh || echo "Delegation check completed (some controllers may not be delegated in CI)"
-      - name: Run tests
+      - name: Check what this machine allows
+        run: ./check-cgroup.sh || true
+      - name: cargo test
         run: cargo test --workspace --locked -- --test-threads=1
 
-  budget:
-    name: Budget check
+  build:
+    name: Release build and size budget
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - name: Install build dependencies
-        run: sudo apt-get update && sudo apt-get install -y build-essential mold pkg-config libssl-dev libdbus-1-dev libgtk-3-dev libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential mold pkg-config libssl-dev \
+            libdbus-1-dev libgtk-3-dev libwebkit2gtk-4.1-dev \
+            libayatana-appindicator3-dev librsvg2-dev
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
       - name: Cache cargo
         uses: Swatinem/rust-cache@v2
-      - name: Configure systemd user delegation for cgroup controllers
-        run: |
-          sudo mkdir -p /etc/systemd/system/user@.service.d
-          sudo tee /etc/systemd/system/user@.service.d/delegate.conf > /dev/null <<'EOF'
-          [Service]
-          Delegate=cpu cpuset io memory pids
-          EOF
-          # Start user session to pick up delegation
-          loginctl enable-linger $USER
-          sudo machinectl shell $USER@ --systemd-run --user --scope true &
-          sleep 3
-          systemctl --user daemon-reload
-      - name: Verify cgroup delegation
-        run: |
-          ./check-cgroup.sh || echo "Delegation check completed (some controllers may not be delegated in CI)"
       - name: Build release
         run: cargo build --workspace --release --locked
-      - name: Check binary sizes
+      - name: Report binary sizes
         run: |
-          echo "Binary sizes:"
-          ls -lh target/release/trim*
-          echo "---"
-          echo "Checking budget..."
-          # trimd: target 12 MiB
-          # trim: target 8 MiB
-          # trim-gui: target 60 MiB
-          # We'll just warn for now, not fail
-          for f in target/release/trim*; do
-            size=$(stat -c%s "$f" 2>/dev/null || stat -f%z "$f" 2>/dev/null)
-            mb=$((size / 1024 / 1024))
-            echo "$f: ${mb} MiB"
+          echo "Binary sizes (budgets: trimd 14 MiB, trim 9 MiB, trim-tui 9 MiB, trim-window 66 MiB):"
+          ls -lh target/release/trim target/release/trimd target/release/trim-tui target/release/trim-window target/release/trim-apply 2>/dev/null || true
+          fail=0
+          for spec in trim:9 trimd:14 trim-tui:9 trim-window:66; do
+            bin="${spec%%:*}"; budget="${spec##*:}"
+            path="target/release/$bin"
+            [ -x "$path" ] || continue
+            mib=$(( $(stat -c%s "$path") / 1024 / 1024 ))
+            echo "$bin: ${mib} MiB (budget ${budget})"
+            if [ "$mib" -gt "$budget" ]; then fail=1; fi
           done
+          exit "$fail"
 
-  check-commits:
-    name: Commit message check
+  deny:
+    name: Dependencies (cargo-deny)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          command: check advisories bans sources licenses
+          manifest-path: ./Cargo.toml
+
+  audit:
+    name: Security advisories
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: rustsec/audit-check@v2.0.0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+  commit-lint:
+    name: Commit messages
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -113,10 +146,18 @@ jobs:
           fetch-depth: 0
       - name: Check commit messages
         run: |
-          ./scripts/check-commits.sh
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            range="origin/${{ github.base_ref }}..HEAD"
+          else
+            range="${{ github.event.before }}..${{ github.event.after }}"
+            if [ -z "$range" ] || [ "${range%%..*}" = "0000000000000000000000000000000000000000" ]; then
+              range="HEAD~1..HEAD"
+            fi
+          fi
+          ./scripts/check-commits.sh "$range"
 
   repo-size:
-    name: Repository size check
+    name: Repository size
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -125,20 +166,9 @@ jobs:
       - name: Check repo size
         run: |
           git count-objects -vH
-          SIZE=$(git count-objects -vH | grep "size-pack" | awk '{print $2}')
-          echo "Repo size: $SIZE"
-          # Fail if over 20 MiB
-          if [ "$SIZE" -gt 20000 ]; then
-            echo "Repo too large (>20 MiB)"
+          size=$(git count-objects -vH | awk '/size-pack/ {gsub("KiB","",$2); print int($2)}')
+          echo "packed size: ${size} KiB"
+          if [ "$size" -gt 20480 ]; then
+            echo "Repository is larger than 20 MiB"
             exit 1
           fi
-
-  language-bar:
-    name: Language check
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: Check language stats
-        run: |
-          # This would need a GitHub token to check the API
-          echo "Language check - run manually: gh api repos/DeepakRoy58/trim/languages"

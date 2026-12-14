@@ -92,9 +92,7 @@ fn resolve_icon(icon: &str) -> Option<PathBuf> {
             for size in sizes {
                 for cat in cats {
                     for ext in ["png", "xpm"] {
-                        let p = PathBuf::from(format!(
-                            "{root}/{theme}/{size}/{cat}/{icon}.{ext}"
-                        ));
+                        let p = PathBuf::from(format!("{root}/{theme}/{size}/{cat}/{icon}.{ext}"));
                         if p.exists() {
                             return Some(p);
                         }

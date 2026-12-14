@@ -16,7 +16,8 @@ pub fn overview(ui: &mut Ui, sample: &Value, theme: &Theme, state: &mut RowActio
     let groups = sample["app_groups"].as_array().cloned().unwrap_or_default();
 
     // total line: both texts share one baseline
-    let (line_rect, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 44.0), Sense::hover());
+    let (line_rect, _) =
+        ui.allocate_exact_size(Vec2::new(ui.available_width(), 44.0), Sense::hover());
     let painter = ui.painter();
     let big = painter.layout_no_wrap(mib(used), FontId::proportional(40.0), theme.text);
     let small = painter.layout_no_wrap(
@@ -32,7 +33,10 @@ pub fn overview(ui: &mut Ui, sample: &Value, theme: &Theme, state: &mut RowActio
         theme.text,
     );
     painter.galley(
-        egui::pos2(line_rect.min.x + big.size().x + 8.0, baseline - small.size().y * 0.8),
+        egui::pos2(
+            line_rect.min.x + big.size().x + 8.0,
+            baseline - small.size().y * 0.8,
+        ),
         small,
         theme.muted,
     );
@@ -121,11 +125,20 @@ fn memory_bar(ui: &mut Ui, total: u64, groups: &[Value], theme: &Theme) {
     const MIN_W: f32 = 3.0;
 
     // focused app first
-    let focused = groups.iter().find(|g| g["focused"].as_bool().unwrap_or(false));
+    let focused = groups
+        .iter()
+        .find(|g| g["focused"].as_bool().unwrap_or(false));
     if let Some(group) = focused {
         let kb = group["pss_kb"].as_u64().unwrap_or(0);
         let w = (kb as f32 * scale).max(MIN_W);
-        segment(&painter, rect, x, w, theme.text, group["name"].as_str().unwrap_or(""));
+        segment(
+            &painter,
+            rect,
+            x,
+            w,
+            theme.text,
+            group["name"].as_str().unwrap_or(""),
+        );
         x += w + GAP;
     }
 
@@ -138,20 +151,37 @@ fn memory_bar(ui: &mut Ui, total: u64, groups: &[Value], theme: &Theme) {
 
     let named_count = named.len().min(9);
     let other_groups = &named[named_count..];
-    let other_kb: u64 = other_groups.iter().map(|g| g["pss_kb"].as_u64().unwrap_or(0)).sum();
+    let other_kb: u64 = other_groups
+        .iter()
+        .map(|g| g["pss_kb"].as_u64().unwrap_or(0))
+        .sum();
 
     for group in &named[..named_count] {
         let kb = group["pss_kb"].as_u64().unwrap_or(0);
         let w = (kb as f32 * scale).max(MIN_W);
         let color = theme.app_color(group["name"].as_str().unwrap_or(""), 0);
-        segment(&painter, rect, x, w, color, group["name"].as_str().unwrap_or(""));
+        segment(
+            &painter,
+            rect,
+            x,
+            w,
+            color,
+            group["name"].as_str().unwrap_or(""),
+        );
         x += w + GAP;
     }
 
     if other_kb > 0 {
         let w = (other_kb as f32 * scale).max(MIN_W);
         let count = other_groups.len();
-        segment(&painter, rect, x, w, theme.other_apps, &format!("Other apps ({count})"));
+        segment(
+            &painter,
+            rect,
+            x,
+            w,
+            theme.other_apps,
+            &format!("Other apps ({count})"),
+        );
         x += w + GAP;
     }
 
@@ -169,11 +199,21 @@ fn memory_bar(ui: &mut Ui, total: u64, groups: &[Value], theme: &Theme) {
     );
 }
 
-fn segment(painter: &egui::Painter, rect: Rect, x: f32, width: f32, color: egui::Color32, name: &str) {
+fn segment(
+    painter: &egui::Painter,
+    rect: Rect,
+    x: f32,
+    width: f32,
+    color: egui::Color32,
+    name: &str,
+) {
     if width <= 0.0 {
         return;
     }
-    let part = Rect::from_min_size(egui::pos2(x, rect.min.y + 1.0), Vec2::new(width, rect.height() - 2.0));
+    let part = Rect::from_min_size(
+        egui::pos2(x, rect.min.y + 1.0),
+        Vec2::new(width, rect.height() - 2.0),
+    );
     painter.rect_filled(part, 4.0, color);
     if width > 90.0 {
         painter.text(
@@ -196,7 +236,10 @@ fn contrast_text(bg: egui::Color32) -> egui::Color32 {
 }
 
 fn hatched(painter: &egui::Painter, rect: Rect, x: f32, width: f32, theme: &Theme) {
-    let part = Rect::from_min_size(egui::pos2(x, rect.min.y + 1.0), Vec2::new(width, rect.height() - 2.0));
+    let part = Rect::from_min_size(
+        egui::pos2(x, rect.min.y + 1.0),
+        Vec2::new(width, rect.height() - 2.0),
+    );
     let stroke = egui::Stroke::new(1.0, theme.line);
     let spacing = 8.0;
     let mut cx = part.min.x - part.height();
@@ -220,7 +263,12 @@ fn marks_row(ui: &mut Ui, available: u64, theme: &Theme) {
 }
 
 fn plan_block(ui: &mut Ui, theme: &Theme) {
-    ui.label(RichText::new("If memory gets tight").size(15.0).strong().color(theme.text));
+    ui.label(
+        RichText::new("If memory gets tight")
+            .size(15.0)
+            .strong()
+            .color(theme.text),
+    );
     ui.add_space(4.0);
     ui.label(
         RichText::new("Nothing needed right now.")
@@ -244,23 +292,23 @@ fn group_header(ui: &mut Ui, title: &str, theme: &Theme) {
 }
 
 fn app_list(ui: &mut Ui, groups: &[Value], theme: &Theme, state: &mut RowActionState) {
-    let total_kb: u64 = groups.iter().map(|g| g["pss_kb"].as_u64().unwrap_or(0)).sum::<u64>().max(1);
+    let total_kb: u64 = groups
+        .iter()
+        .map(|g| g["pss_kb"].as_u64().unwrap_or(0))
+        .sum::<u64>()
+        .max(1);
 
     let mut focused = Vec::new();
     let mut standby = Vec::new();
     let mut throttled = Vec::new();
     let mut background = Vec::new();
     for group in groups {
-        let kb = group["pss_kb"].as_u64().unwrap_or(0);
-        let pct = kb as f64 / total_kb as f64;
         if group["focused"].as_bool().unwrap_or(false) {
             focused.push(group.clone());
         } else if group["frozen"].as_bool().unwrap_or(false) {
             standby.push(group.clone());
         } else if group["cap_bytes"].as_u64().is_some() {
             throttled.push(group.clone());
-        } else if pct < 0.012 || is_system_service(group) {
-            background.push(group.clone());
         } else {
             background.push(group.clone());
         }
@@ -275,7 +323,10 @@ fn app_list(ui: &mut Ui, groups: &[Value], theme: &Theme, state: &mut RowActionS
         })
         .collect();
     let other_count = other.len();
-    let other_kb: u64 = other.iter().map(|g| g["pss_kb"].as_u64().unwrap_or(0)).sum();
+    let other_kb: u64 = other
+        .iter()
+        .map(|g| g["pss_kb"].as_u64().unwrap_or(0))
+        .sum();
     let background: Vec<Value> = background
         .into_iter()
         .filter(|g| {
@@ -302,9 +353,36 @@ fn app_list(ui: &mut Ui, groups: &[Value], theme: &Theme, state: &mut RowActionS
     }
 
     render_group(ui, "In focus", &focused, &cols, &rects, width, theme, state);
-    render_group(ui, "On standby", &standby, &cols, &rects, width, theme, state);
-    render_group(ui, "Throttled", &throttled, &cols, &rects, width, theme, state);
-    render_group(ui, "Background", &background, &cols, &rects, width, theme, state);
+    render_group(
+        ui,
+        "On standby",
+        &standby,
+        &cols,
+        &rects,
+        width,
+        theme,
+        state,
+    );
+    render_group(
+        ui,
+        "Throttled",
+        &throttled,
+        &cols,
+        &rects,
+        width,
+        theme,
+        state,
+    );
+    render_group(
+        ui,
+        "Background",
+        &background,
+        &cols,
+        &rects,
+        width,
+        theme,
+        state,
+    );
 }
 
 fn layout(ui: &mut Ui) -> (Vec<Column>, Vec<Rect>) {
@@ -314,13 +392,23 @@ fn layout(ui: &mut Ui) -> (Vec<Column>, Vec<Rect>) {
 fn header(ui: &mut Ui, cols: &[Column], rects: &[Rect], width: f32, theme: &Theme) {
     let (header_rect, _) = ui.allocate_exact_size(Vec2::new(width, HEADER_HEIGHT), Sense::hover());
     for (col, rect) in cols.iter().zip(rects.iter()) {
-        let cell = Rect::from_min_size(egui::pos2(header_rect.min.x + rect.min.x, header_rect.min.y), Vec2::new(rect.width(), HEADER_HEIGHT));
+        let cell = Rect::from_min_size(
+            egui::pos2(header_rect.min.x + rect.min.x, header_rect.min.y),
+            Vec2::new(rect.width(), HEADER_HEIGHT),
+        );
         let align = match col.align {
             crate::columns::ColumnAlign::Left => Align2::LEFT_CENTER,
             crate::columns::ColumnAlign::Right => Align2::RIGHT_CENTER,
             crate::columns::ColumnAlign::Center => Align2::CENTER_CENTER,
         };
-        draw_text(ui, col.header, cell, align, FontId::proportional(13.0), theme.muted);
+        draw_text(
+            ui,
+            col.header,
+            cell,
+            align,
+            FontId::proportional(13.0),
+            theme.muted,
+        );
     }
 }
 
@@ -340,7 +428,10 @@ fn render_group(
     }
     group_header(ui, title, theme);
     for group in groups {
-        let other = group["name"].as_str().unwrap_or("").starts_with("Other apps");
+        let other = group["name"]
+            .as_str()
+            .unwrap_or("")
+            .starts_with("Other apps");
         row(ui, group, cols, rects, width, theme, other, state);
     }
 }
@@ -364,7 +455,8 @@ fn row(
     let is_sys = is_system_service(group);
     let _group_id = group["group_id"].as_str().unwrap_or("").to_string();
 
-    let (row_rect, _) = ui.allocate_exact_size(Vec2::new(width, OVERVIEW_ROW_HEIGHT), Sense::hover());
+    let (row_rect, _) =
+        ui.allocate_exact_size(Vec2::new(width, OVERVIEW_ROW_HEIGHT), Sense::hover());
     // geometric hover: a child button taking the pointer must not hide the buttons
     let hovered = ui.rect_contains_pointer(row_rect);
     if hovered {
@@ -386,24 +478,58 @@ fn row(
     }
 
     for (col, rect) in cols.iter().zip(rects.iter()) {
-        let cell = Rect::from_min_size(egui::pos2(row_rect.min.x + rect.min.x, row_rect.min.y), Vec2::new(rect.width(), OVERVIEW_ROW_HEIGHT));
+        let cell = Rect::from_min_size(
+            egui::pos2(row_rect.min.x + rect.min.x, row_rect.min.y),
+            Vec2::new(rect.width(), OVERVIEW_ROW_HEIGHT),
+        );
         match col.id {
             "swatch" => {
                 super::draw_app_marker(ui, cell, name, focused, theme, &mut state.icons);
             }
             "name" => {
-                let text_cell = Rect::from_min_size(egui::pos2(cell.min.x + 12.0, cell.min.y), Vec2::new((cell.width() - 12.0).max(0.0), cell.height()));
-                draw_text(ui, name, text_cell, Align2::LEFT_CENTER, FontId::proportional(15.0), theme.text);
+                let text_cell = Rect::from_min_size(
+                    egui::pos2(cell.min.x + 12.0, cell.min.y),
+                    Vec2::new((cell.width() - 12.0).max(0.0), cell.height()),
+                );
+                draw_text(
+                    ui,
+                    name,
+                    text_cell,
+                    Align2::LEFT_CENTER,
+                    FontId::proportional(15.0),
+                    theme.text,
+                );
             }
             "state" => {
-                draw_text(ui, &state_text(group), cell, Align2::LEFT_CENTER, FontId::proportional(13.0), theme.muted);
+                draw_text(
+                    ui,
+                    &state_text(group),
+                    cell,
+                    Align2::LEFT_CENTER,
+                    FontId::proportional(13.0),
+                    theme.muted,
+                );
             }
             "memory" => {
-                draw_text(ui, &mib(group["pss_kb"].as_u64().unwrap_or(0)), cell, Align2::RIGHT_CENTER, FontId::monospace(13.0), theme.text);
+                draw_text(
+                    ui,
+                    &mib(group["pss_kb"].as_u64().unwrap_or(0)),
+                    cell,
+                    Align2::RIGHT_CENTER,
+                    FontId::monospace(13.0),
+                    theme.text,
+                );
             }
             "cpu" => {
                 let cpu = group["cpu_percent"].as_f64().unwrap_or(0.0);
-                draw_text(ui, &format!("{cpu:.0}%"), cell, Align2::RIGHT_CENTER, FontId::monospace(13.0), theme.muted);
+                draw_text(
+                    ui,
+                    &format!("{cpu:.0}%"),
+                    cell,
+                    Align2::RIGHT_CENTER,
+                    FontId::monospace(13.0),
+                    theme.muted,
+                );
             }
             _ => {}
         }
@@ -430,7 +556,8 @@ pub fn state_text(group: &Value) -> String {
     if let Some(cap) = group["cap_bytes"].as_u64() {
         state.push(format!("Capped at {}", mib(cap)));
     }
-    if group["protected"].as_bool().unwrap_or(false) && !group["focused"].as_bool().unwrap_or(false) {
+    if group["protected"].as_bool().unwrap_or(false) && !group["focused"].as_bool().unwrap_or(false)
+    {
         state.push("Protected".to_string());
     }
     if state.is_empty() {
@@ -439,4 +566,3 @@ pub fn state_text(group: &Value) -> String {
         state.join(", ")
     }
 }
-

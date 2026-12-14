@@ -54,11 +54,19 @@ pub fn crash_reports(ui: &mut Ui, theme: &Theme) {
 fn cause(sample: &Sample) -> (&'static str, egui::Color32, &'static str) {
     // placeholder theme colors are replaced by the caller
     if sample.temp_c > 90.0 {
-        ("Thermal", egui::Color32::TRANSPARENT, "Shut down at high temperature")
+        (
+            "Thermal",
+            egui::Color32::TRANSPARENT,
+            "Shut down at high temperature",
+        )
     } else if sample.oom {
         ("Memory", egui::Color32::TRANSPARENT, "Ran out of memory")
     } else {
-        ("Pressure", egui::Color32::TRANSPARENT, "Memory pressure was high")
+        (
+            "Pressure",
+            egui::Color32::TRANSPARENT,
+            "Memory pressure was high",
+        )
     }
 }
 
@@ -124,7 +132,12 @@ fn row(ui: &mut Ui, sample: &Sample, theme: &Theme) {
 }
 
 fn detail(ui: &mut Ui, at: &Sample, samples: &[Sample], theme: &Theme) {
-    ui.label(RichText::new("Last minute before it").size(15.0).strong().color(theme.text));
+    ui.label(
+        RichText::new("Last minute before it")
+            .size(15.0)
+            .strong()
+            .color(theme.text),
+    );
     ui.add_space(4.0);
 
     // one chart surface: memory (top) and temperature (bottom), shared x
@@ -150,7 +163,10 @@ fn detail(ui: &mut Ui, at: &Sample, samples: &[Sample], theme: &Theme) {
     let min_x = window.first().unwrap().ts as f64;
     let max_x = window.last().unwrap().ts as f64;
     let span_x = (max_x - min_x).max(1.0);
-    let max_mem = window.iter().map(|s| s.used_mb as f64).fold(1.0_f64, f64::max);
+    let max_mem = window
+        .iter()
+        .map(|s| s.used_mb as f64)
+        .fold(1.0_f64, f64::max);
 
     let plot = Rect::from_min_max(
         egui::pos2(rect.min.x + 56.0, rect.min.y + 12.0),
@@ -208,8 +224,17 @@ fn detail(ui: &mut Ui, at: &Sample, samples: &[Sample], theme: &Theme) {
     );
 
     ui.add_space(8.0);
-    ui.label(RichText::new("Top processes at that time").size(13.0).strong().color(theme.text));
+    ui.label(
+        RichText::new("Top processes at that time")
+            .size(13.0)
+            .strong()
+            .color(theme.text),
+    );
     for name in &at.top_names {
-        ui.label(RichText::new(format!("  {name}")).size(13.0).color(theme.muted));
+        ui.label(
+            RichText::new(format!("  {name}"))
+                .size(13.0)
+                .color(theme.muted),
+        );
     }
 }

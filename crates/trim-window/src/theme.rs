@@ -165,17 +165,19 @@ pub const APP_COLORS_LIGHT: [Color32; 14] = [
 pub fn install_fonts(ctx: &Context) {
     let mut fonts = egui::FontDefinitions::default();
     if let Some((name, data)) = system_font("Inter") {
-        fonts
-            .font_data
-            .insert(name.clone(), std::sync::Arc::new(egui::FontData::from_owned(data)));
+        fonts.font_data.insert(
+            name.clone(),
+            std::sync::Arc::new(egui::FontData::from_owned(data)),
+        );
         if let Some(list) = fonts.families.get_mut(&egui::FontFamily::Proportional) {
             list.insert(0, name);
         }
     }
     if let Some((name, data)) = system_font("JetBrains Mono") {
-        fonts
-            .font_data
-            .insert(name.clone(), std::sync::Arc::new(egui::FontData::from_owned(data)));
+        fonts.font_data.insert(
+            name.clone(),
+            std::sync::Arc::new(egui::FontData::from_owned(data)),
+        );
         if let Some(list) = fonts.families.get_mut(&egui::FontFamily::Monospace) {
             list.insert(0, name);
         }
@@ -205,7 +207,7 @@ pub fn apply(ctx: &egui::Context, scale: f32) {
     let theme = Theme::from_ctx(ctx);
     let mut style = (*ctx.style_of(egui::Theme::Dark)).clone();
     let mut visuals = Visuals::dark();
-    
+
     visuals.panel_fill = theme.ground;
     visuals.window_fill = theme.raised;
     visuals.extreme_bg_color = theme.raised;
@@ -228,7 +230,7 @@ pub fn apply(ctx: &egui::Context, scale: f32) {
     visuals.widgets.inactive.corner_radius = egui::CornerRadius::same(6);
     visuals.widgets.hovered.corner_radius = egui::CornerRadius::same(6);
     visuals.widgets.active.corner_radius = egui::CornerRadius::same(6);
-    
+
     style.visuals = visuals;
 
     // Typography - Inter with tabular figures, fallback to system.
@@ -241,14 +243,14 @@ pub fn apply(ctx: &egui::Context, scale: f32) {
         (TextStyle::Small, FontId::proportional(s(13.0))),
         (TextStyle::Monospace, FontId::monospace(s(13.0))),
     ]);
-    
+
     style.spacing.item_spacing = egui::vec2(12.0, 10.0);
     style.spacing.button_padding = egui::vec2(12.0, 8.0);
     style.spacing.window_margin = egui::Margin::same(0);
     style.visuals.widgets.inactive.bg_fill = theme.hover;
     style.visuals.widgets.hovered.bg_fill = theme.hover;
     style.visuals.widgets.active.bg_fill = theme.success;
-    
+
     ctx.set_style_of(egui::Theme::Dark, style.clone());
     ctx.set_style_of(egui::Theme::Light, style);
 }
