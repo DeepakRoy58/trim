@@ -201,7 +201,7 @@ fn system_font(query: &str) -> Option<(String, Vec<u8>)> {
 }
 
 /// Apply theme to context
-pub fn apply(ctx: &egui::Context) {
+pub fn apply(ctx: &egui::Context, scale: f32) {
     let theme = Theme::from_ctx(ctx);
     let mut style = (*ctx.style_of(egui::Theme::Dark)).clone();
     let mut visuals = Visuals::dark();
@@ -231,13 +231,15 @@ pub fn apply(ctx: &egui::Context) {
     
     style.visuals = visuals;
 
-    // Typography - Inter with tabular figures, fallback to system
+    // Typography - Inter with tabular figures, fallback to system.
+    // The text scale multiplies every size; nothing goes below 13.
+    let s = |size: f32| (size * scale).max(13.0);
     style.text_styles = BTreeMap::from([
-        (TextStyle::Heading, FontId::proportional(15.0)),
-        (TextStyle::Body, FontId::proportional(15.0)),
-        (TextStyle::Button, FontId::proportional(13.0)),
-        (TextStyle::Small, FontId::proportional(13.0)),
-        (TextStyle::Monospace, FontId::monospace(13.0)),
+        (TextStyle::Heading, FontId::proportional(s(15.0))),
+        (TextStyle::Body, FontId::proportional(s(15.0))),
+        (TextStyle::Button, FontId::proportional(s(13.0))),
+        (TextStyle::Small, FontId::proportional(s(13.0))),
+        (TextStyle::Monospace, FontId::monospace(s(13.0))),
     ]);
     
     style.spacing.item_spacing = egui::vec2(12.0, 10.0);

@@ -7,6 +7,7 @@ use trim_client::fetch;
 use crate::pages;
 use crate::theme::{self, Theme};
 use crate::trace_replay::ReplayController;
+use crate::settings::Settings;
 use crate::ui::RowActionState;
 
 pub const PAGES: [&str; 5] = ["Overview", "Apps", "Timeline", "Crash reports", "Health"];
@@ -27,6 +28,7 @@ pub struct App {
     pub row_state: RowActionState,
     pub filter: String,
     pub command: pages::CommandState,
+    pub settings: Settings,
     /// full samples seen while the window is open, for the timeline layers
     pub live_history: Vec<serde_json::Value>,
 }
@@ -55,6 +57,7 @@ impl App {
             row_state: RowActionState::default(),
             filter: String::new(),
             command: pages::CommandState::default(),
+            settings: Settings::load(),
             live_history: Vec::new(),
         }
     }
@@ -287,12 +290,28 @@ impl App {
 
 impl eframe::App for App {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
-        theme::apply(ui.ctx());
+        theme::apply(ui.ctx(), self.settings.scale());
         self.refresh(ui.ctx());
         let theme = Theme::from_ctx(ui.ctx());
 
         if ui.ctx().input(|i| i.key_pressed(egui::Key::K) && i.modifiers.ctrl) {
             self.command.open = !self.command.open;
+        }
+        if ui.ctx().input(|i| i.modifiers.ctrl) {
+            let (plus, minus, zero) = ui.ctx().input(|i| {
+                (
+                    i.key_pressed(egui::Key::Plus) || i.key_pressed(egui::Key::Equals),
+                    i.key_pressed(egui::Key::Minus),
+                    i.key_pressed(egui::Key::Num0),
+                )
+            });
+            if plus {
+                self.settings.step_up();
+            } else if minus {
+                self.settings.step_down();
+            } else if zero {
+                self.settings.reset();
+            }
         }
 
         let window_width = ui.ctx().content_rect().width();
@@ -312,7 +331,7 @@ impl eframe::App for App {
         self.content(ui, &theme, padding);
 
         if self.settings_open {
-            pages::settings_dialog(ui, &mut self.settings_open, &theme);
+            pages::settings_dialog(ui, &mut self.settings_open, &theme, &mut self.settings);
         }
 
         if let Some(command) = pages::command_menu(ui, &mut self.command, &theme) {

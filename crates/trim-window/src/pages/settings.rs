@@ -1,9 +1,10 @@
 // Settings dialog.
 
 use egui::{RichText, Ui};
+use crate::settings::Settings;
 use crate::theme::Theme;
 
-pub fn settings_dialog(ui: &mut Ui, open: &mut bool, theme: &Theme) {
+pub fn settings_dialog(ui: &mut Ui, open: &mut bool, theme: &Theme, settings: &mut Settings) {
     if !*open {
         return;
     }
@@ -35,8 +36,19 @@ pub fn settings_dialog(ui: &mut Ui, open: &mut bool, theme: &Theme) {
 
             ui.label(RichText::new("Text size").size(15.0).strong().color(theme.text));
             ui.add_space(4.0);
-            let mut text_size = 100;
-            ui.add(egui::Slider::new(&mut text_size, 80..=150).suffix("%"));
+            let mut text_size = settings.text_scale;
+            if ui
+                .add(egui::Slider::new(&mut text_size, 80..=150).step_by(10.0).suffix("%"))
+                .changed()
+            {
+                settings.text_scale = text_size;
+                settings.save();
+            }
+            ui.label(
+                RichText::new("Ctrl plus, Ctrl minus, Ctrl 0")
+                    .size(13.0)
+                    .color(theme.muted),
+            );
             ui.add_space(16.0);
 
             ui.separator();

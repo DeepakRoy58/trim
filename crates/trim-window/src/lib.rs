@@ -4,6 +4,7 @@ pub mod app;
 pub mod columns;
 pub mod instruments;
 pub mod pages;
+pub mod settings;
 pub mod theme;
 pub mod trace_replay;
 pub mod ui;
