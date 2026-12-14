@@ -43,4 +43,3 @@ the format is based on [keep a changelog](https://keepachangelog.com/en/1.0.0/),
 
 ### added
 - initial commit: trim-proto, trim-core, trim-policy, trim-store, trim-control, trimd, trim-cli, trim-apply, trim-tui, trim-gui (egui)
-- phase 0-3 implementation

@@ -1,28 +1,94 @@
 # UI contract
 
-Source of truth for the Trim UI. Copied from the build brief sections 8 and 9.
+The design rules the window follows. Every rectangle is snapped to whole
+device pixels, and nothing is positioned by measuring text.
 
-## 8. UI specification
+## Tokens
 
-### 8.1 Tokens
-Dark theme: ground #0f0f10, sidebar #0b0b0c, raised #161617, hover #1d1d1f, line #262628, text #f2f2f3, muted #9a9a9f. Primary button fill #f2f2f3 with label #0f0f10. Success #5fbf7f, warning #e5a24a, danger #e5645a. System segment #5a5d63, other-apps segment #8f9299.
-Light theme: ground #ffffff, sidebar #f6f6f7, raised #f2f2f3, hover #ebebed, line #e3e3e6, text #111113, muted #5f5f66. Primary button fill #111113 with label #ffffff. Success #2f8f55, warning #b7791f, danger #c9372c. System segment #a9acb3, other-apps segment #7b7e86.
-App data colors (nine, in order): #e59c4a, #d9788b, #7cc49a, #c3cf6a, #d6b68d, #e5815a, #a8a560, #c4675a, #e5b86a. Hash app id, pick next unused color. Focused app uses text color token.
+Dark: ground `#0f0f10`, sidebar `#0b0b0c`, raised `#161617`, hover `#1d1d1f`,
+line `#262628`, text `#f2f2f3`, muted `#9a9a9f`, success `#5fbf7f`,
+warning `#e5a24a`, danger `#e5645a`, system segment `#4a4d53`, other apps
+`#8f9299`.
 
-### 8.2 Type scale
-Font: Inter, tabular figures, weights 400 and 500 (600 only for big total). Body 15px/22px. Secondary 14px/20px muted. Small 13px/18px. Page title 15px weight 500. Group headers 14px weight 500 muted. Big total 40px/44px weight 600. Buttons 14px weight 500, 36px tall, 14px horizontal padding, 6px radius. Sidebar items 15px, 36px tall. List rows 48px tall. Header bar 48px tall. Nothing below 13px.
+Light: ground `#ffffff`, sidebar `#f6f6f7`, raised `#f2f2f3`, hover `#ebebed`,
+line `#e3e3e6`, text `#111113`, muted `#5f5f66`, success `#2f8f55`,
+warning `#b7791f`, danger `#c9372c`, system segment `#b4b7be`, other apps
+`#7b8087`.
 
-### 8.3 Shell
-Sidebar 240px. Logo mark 20px plus "Trim" 15px weight 500. Search button 36px tall. Nav items: Overview, Profiles, Crash reports, Setup. "Your profiles" group below nav only when profiles exist. Sidebar footer empty unless attention needed.
+The theme follows the system. App data colors are a fixed 14-color palette per
+theme; an app keeps its color by hashing its name. The focused app uses the
+text color. No blue, no orange, no accent color anywhere.
 
-### 8.4 Memory bar
-Height 32px. Full width. Radius 6px. 2px gaps. Segments: focused (text color), apps above 1.2% (data colors), Other apps, System, free (hatched). Width = memory/total as flex-basis %. Animate 500ms ease-out. Every segment at least 3px. role="img" with aria-label. Each segment has data-seg and data-bytes.
+## Type
 
-### 8.5 Overview
-Total line: used at 40px weight 600 + " of {total} GiB in use" at 15px muted. Properties row: Free, Memory pressure, Swap, CPU, Temperature. Memory bar. Forecast callout when memory low. App list grouped by state.
+One sans family (Inter from the system when present), mono for number columns.
+Body 15, secondary 14 muted, small 13, page title 15, group headers 14 muted,
+big total 40 weight 600, buttons 13. Nothing below 13. Text scale 80 to 150
+percent (Ctrl plus, Ctrl minus, Ctrl 0; saved in `~/.config/trim/ui.toml`).
 
-### 8.6 Profiles, Crash reports, Setup, Command menu, Tray
-See brief section 8.5-8.9.
+## Shell
 
-## 9. Verification contract
-See brief section 9 for the 12 automated tests.
+- Window minimum 900 by 600. The layout holds down to 600 wide: columns drop by
+  priority, never overlap, never clip without an ellipsis.
+- Sidebar 240 (200 under 1100 window width), 1px right border, 16 padding.
+  Top: app icon 24px next to "Trim" 15px in the text color. Search button 36px
+  with a 1px border, then the nav (Overview, Apps, Timeline, Crash reports,
+  Health) as 36px items. Selected item: hover background, text color, weight
+  500. Bottom: Settings button 36px, above it "Trim uses" 13 muted over the PSS
+  value 15 with a per-process tooltip.
+- Header bar 48px, 1px bottom border, the page title once, left edge equal to
+  the content's left edge.
+- Content padding 32 (24 under 1100), 24 top.
+
+## Tables
+
+One column engine returns the visible columns and their rectangles; the header
+and every row call it with the same width. Gutter 16. Name column never below
+160. Actions area reserved 220 at the right, always, so buttons appearing on
+hover move nothing.
+
+- Overview row 48: marker 22, name, state 200 left, memory 96 right, cpu 64
+  right. Priority to hide: CPU, State.
+- Apps row 44: marker 22, name, behavior 168 (control 144 by 32), typical 96
+  right, peak 96 right, standby 104 right, last wake 112 left.
+- Header 32, group header 32.
+
+Cells are clipped to their rectangle; text that does not fit ends in an
+ellipsis. Numbers are right aligned with units, and the header is aligned the
+same way as its column. No wrapping inside a row.
+
+## Rows and buttons
+
+- Marker: the app's real desktop icon at 16px, otherwise a rounded badge in
+  the app color with a short monogram (JS, Py, sd, PW).
+- Hover changes only the row background and the visibility of buttons inside
+  the reserved actions area. A test asserts no other rectangle moves.
+- Row buttons: 28 high, 12 padding, 1px border in the line color, 13px text,
+  transparent fill, hover background, sentence case, pointing hand cursor.
+- Buttons by state: background app: Limit, Freeze, Close, More. Capped:
+  Remove cap, Freeze, Close, More. Frozen: Wake, Close, More. Focused or
+  protected: More only. A button that cannot work is not drawn.
+- More opens a menu (no layout shift): Show processes, Force quit now,
+  Copy details.
+
+## Pages
+
+- Overview: total line, properties row, memory bar 32px with labeled segments,
+  marks row ("n GiB available"), plan block, grouped app list with one Other
+  apps row at the end of Background.
+- Apps: filter input (36 high, 1px border, raised background, placeholder
+  "Filter apps"), the Apps columns, Behavior control, Learning for Typical and
+  Peak until enough samples.
+- Timeline: stall strip, stacked memory chart with a shared x axis and y
+  labels, crosshair tooltip, action markers, range chips, legend.
+- Crash reports: cause rows and the last-minute chart with top processes.
+- Health: one 64px row per check with an OK / Needs attention / Unavailable
+  tag, the fix hint and Copy fix.
+- Command menu (Ctrl K): filter input and real commands (go to page, pause,
+  resume, settings).
+- Settings: text size.
+
+## Motion
+
+Only answers an action: 500 ms bar resize, 180 ms panels, 100 ms hover, all off
+under reduced motion.
