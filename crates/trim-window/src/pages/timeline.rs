@@ -11,6 +11,14 @@ use crate::ui::RowActionState;
 const GUTTER: f32 = 56.0;
 const RIGHT: f32 = 8.0;
 
+/// Live daemon samples use ts_ms, the on-disk history uses ts.
+fn ts_of(sample: &Value) -> f64 {
+    sample["ts"]
+        .as_f64()
+        .or_else(|| sample["ts_ms"].as_f64())
+        .unwrap_or(0.0)
+}
+
 struct Plot {
     rect: Rect,
     min_x: f64,
@@ -31,7 +39,7 @@ impl Plot {
 pub fn timeline(ui: &mut Ui, history: &[Value], journal: &[trim_core::journal::Entry], theme: &Theme, state: &mut RowActionState) {
     let samples: Vec<&Value> = history
         .iter()
-        .filter(|s| s["ts"].as_f64().is_some())
+        .filter(|s| s["ts"].as_f64().is_some() || s["ts_ms"].as_f64().is_some())
         .collect();
     if samples.len() < 2 {
         ui.label(
@@ -42,8 +50,8 @@ pub fn timeline(ui: &mut Ui, history: &[Value], journal: &[trim_core::journal::E
         return;
     }
 
-    let min_x = samples.first().unwrap()["ts"].as_f64().unwrap_or(0.0);
-    let max_x = samples.last().unwrap()["ts"].as_f64().unwrap_or(1.0);
+    let min_x = ts_of(samples.first().unwrap());
+    let max_x = ts_of(samples.last().unwrap()).max(min_x + 1.0);
 
     stalls(ui, &samples, min_x, max_x, theme);
     ui.add_space(16.0);
@@ -83,7 +91,7 @@ fn stalls(ui: &mut Ui, samples: &[&Value], min_x: f64, max_x: f64, theme: &Theme
     let points: Vec<egui::Pos2> = samples
         .iter()
         .map(|s| {
-            let t = s["ts"].as_f64().unwrap_or(0.0);
+            let t = ts_of(s);
             egui::pos2(plot.x(t), plot.y(s["stall_s"].as_f64().unwrap_or(0.0), max_y))
         })
         .collect();
@@ -180,8 +188,8 @@ fn stacked_memory(ui: &mut Ui, samples: &[&Value], min_x: f64, max_x: f64, theme
             continue;
         }
         for i in 0..samples.len().saturating_sub(1) {
-            let x0 = plot.x(samples[i]["ts"].as_f64().unwrap_or(0.0));
-            let x1 = plot.x(samples[i + 1]["ts"].as_f64().unwrap_or(0.0));
+            let x0 = plot.x(ts_of(samples[i]));
+            let x1 = plot.x(ts_of(samples[i + 1]));
             let b0 = cumulative[i];
             let b1 = cumulative[i + 1];
             let t0 = b0 + values[i];
@@ -202,8 +210,8 @@ fn stacked_memory(ui: &mut Ui, samples: &[&Value], min_x: f64, max_x: f64, theme
     // this is the whole used area, which is still real data
     let sys_color = theme.system_segment;
     for i in 0..samples.len().saturating_sub(1) {
-        let x0 = plot.x(samples[i]["ts"].as_f64().unwrap_or(0.0));
-        let x1 = plot.x(samples[i + 1]["ts"].as_f64().unwrap_or(0.0));
+        let x0 = plot.x(ts_of(samples[i]));
+        let x1 = plot.x(ts_of(samples[i + 1]));
         let b0 = cumulative[i];
         let b1 = cumulative[i + 1];
         let t0 = used[i].max(b0);
@@ -252,14 +260,14 @@ fn stacked_memory(ui: &mut Ui, samples: &[&Value], min_x: f64, max_x: f64, theme
             let mut best = 0;
             let mut best_d = f32::MAX;
             for (i, s) in samples.iter().enumerate() {
-                let d = (plot.x(s["ts"].as_f64().unwrap_or(0.0)) - pointer.x).abs();
+                let d = (plot.x(ts_of(s)) - pointer.x).abs();
                 if d < best_d {
                     best_d = d;
                     best = i;
                 }
             }
             let sample = samples[best];
-            let x = plot.x(sample["ts"].as_f64().unwrap_or(0.0));
+            let x = plot.x(ts_of(sample));
             painter.line_segment(
                 [egui::pos2(x, plot_rect.min.y), egui::pos2(x, plot_rect.max.y)],
                 Stroke::new(1.0, theme.muted),
@@ -273,7 +281,7 @@ fn stacked_memory(ui: &mut Ui, samples: &[&Value], min_x: f64, max_x: f64, theme
 
 fn tooltip_lines(sample: &Value, series: &[(String, Vec<f64>, Color32)], idx: usize, total_kb: f64) -> Vec<String> {
     let mut lines = Vec::new();
-    let ts = sample["ts"].as_f64().unwrap_or(0.0) as i64;
+    let ts = ts_of(sample) as i64;
     let time = chrono::DateTime::from_timestamp_millis(ts)
         .map(|d| d.format("%H:%M:%S").to_string())
         .unwrap_or_default();
