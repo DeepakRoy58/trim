@@ -225,6 +225,8 @@ pub fn apply(ctx: &egui::Context, scale: f32) {
     visuals.hyperlink_color = theme.success;
     visuals.error_fg_color = theme.danger;
     visuals.warn_fg_color = theme.warning;
+    // pointing hand on every interactive widget, everywhere
+    visuals.interact_cursor = Some(egui::CursorIcon::PointingHand);
     visuals.window_corner_radius = egui::CornerRadius::same(8);
     visuals.widgets.noninteractive.corner_radius = egui::CornerRadius::same(6);
     visuals.widgets.inactive.corner_radius = egui::CornerRadius::same(6);
