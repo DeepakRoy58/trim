@@ -119,10 +119,20 @@ pub fn timeline(
     range_chips(ui, data_min, data_max, state, theme);
     ui.add_space(8.0);
 
+    caption(ui, "Stalls per minute", theme);
     stalls(ui, &samples, min_x, max_x, theme);
     ui.add_space(16.0);
+    let series_names = app_series(&samples).len();
+    caption(
+        ui,
+        if series_names == 0 { "Memory in use" } else { "Memory by app" },
+        theme,
+    );
     stacked_memory(ui, &samples, min_x, max_x, theme, state);
     ui.add_space(12.0);
+    if !journal.is_empty() {
+        caption(ui, "Trim actions", theme);
+    }
     markers(ui, journal, min_x, max_x, theme);
     ui.add_space(12.0);
     legend(ui, &samples, theme);
@@ -207,6 +217,16 @@ fn handle_view_input(
     }
 }
 
+fn caption(ui: &mut Ui, text: &str, theme: &Theme) {
+    ui.add_space(2.0);
+    ui.label(
+        RichText::new(text)
+            .size(13.0)
+            .color(theme.muted),
+    );
+    ui.add_space(2.0);
+}
+
 fn card(ui: &mut Ui, height: f32, theme: &Theme) -> (Rect, Rect) {
     let width = ui.available_width();
     let (rect, _) = ui.allocate_exact_size(Vec2::new(width, height), Sense::hover());
@@ -241,13 +261,6 @@ fn stalls(ui: &mut Ui, samples: &[&Point], min_x: f64, max_x: f64, theme: &Theme
         egui::pos2(rect.min.x + 8.0, plot.rect.min.y),
         Align2::LEFT_TOP,
         format!("{max_y:.0} s"),
-        FontId::proportional(13.0),
-        theme.muted,
-    );
-    painter.text(
-        plot.rect.left_top(),
-        Align2::LEFT_BOTTOM,
-        "Stalls per minute",
         FontId::proportional(13.0),
         theme.muted,
     );
@@ -359,18 +372,6 @@ fn stacked_memory(
             theme.muted,
         );
     }
-    let title = if series.is_empty() {
-        "Memory in use"
-    } else {
-        "Memory by app"
-    };
-    painter.text(
-        plot_rect.right_top(),
-        Align2::RIGHT_BOTTOM,
-        title,
-        FontId::proportional(13.0),
-        theme.muted,
-    );
 
     // crosshair snapped to the nearest sample
     if let Some(pointer) = ui.ctx().pointer_latest_pos() {
@@ -477,13 +478,6 @@ fn markers(
             color,
         );
     }
-    painter.text(
-        plot_rect.left_top(),
-        Align2::LEFT_BOTTOM,
-        "Trim actions",
-        FontId::proportional(13.0),
-        theme.muted,
-    );
 }
 
 fn legend(ui: &mut Ui, samples: &[&Point], theme: &Theme) {
