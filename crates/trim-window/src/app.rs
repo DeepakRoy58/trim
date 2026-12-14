@@ -268,6 +268,7 @@ impl App {
             .show(ui, |ui| match self.page {
                 0 => {
                     egui::ScrollArea::vertical()
+                        .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden)
                         .auto_shrink([false, false])
                         .show(ui, |ui| match self.current_sample() {
                             Some(sample) => {
@@ -285,6 +286,7 @@ impl App {
                 1 => {
                     let sample = self.current_sample().unwrap_or(serde_json::Value::Null);
                     egui::ScrollArea::vertical()
+                        .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden)
                         .auto_shrink([false, false])
                         .show(ui, |ui| {
                             pages::apps(
@@ -298,6 +300,7 @@ impl App {
                 }
                 2 => {
                     egui::ScrollArea::vertical()
+                        .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden)
                         .auto_shrink([false, false])
                         .show(ui, |ui| {
                             let history = if self.live_history.len() >= 2 {
@@ -310,6 +313,7 @@ impl App {
                 }
                 3 => {
                     egui::ScrollArea::vertical()
+                        .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden)
                         .auto_shrink([false, false])
                         .show(ui, |ui| {
                             pages::crash_reports(ui, theme);
@@ -317,6 +321,7 @@ impl App {
                 }
                 _ => {
                     egui::ScrollArea::vertical()
+                        .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden)
                         .auto_shrink([false, false])
                         .show(ui, |ui| {
                             pages::health(ui, &self.checks, theme);
