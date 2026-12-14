@@ -215,9 +215,7 @@ impl App {
                                     .size(15.0)
                                     .color(theme.text),
                             )
-                            .on_hover_text(format!(
-                                "Memory of every Trim process (PSS)\n{detail}"
-                            ));
+                            .on_hover_text(format!("Memory of every Trim process (PSS)\n{detail}"));
                             ui.label(RichText::new("Trim uses").size(13.0).color(theme.muted))
                                 .on_hover_text("All Trim processes together, not just this window");
                         }
@@ -289,13 +287,7 @@ impl App {
                         .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden)
                         .auto_shrink([false, false])
                         .show(ui, |ui| {
-                            pages::apps(
-                                ui,
-                                &sample,
-                                theme,
-                                &mut self.row_state,
-                                &mut self.filter,
-                            );
+                            pages::apps(ui, &sample, theme, &mut self.row_state, &mut self.filter);
                         });
                 }
                 2 => {

@@ -82,6 +82,7 @@ pub const PROTECTED: &[&str] = &[
     "trim",
     "trimd",
     "trim-gui",
+    "trim-window",
     "trim-tui",
     "trim-apply",
     // Display/GPU
