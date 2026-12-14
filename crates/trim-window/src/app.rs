@@ -279,5 +279,22 @@ impl eframe::App for App {
         if self.settings_open {
             pages::settings_dialog(ui, &mut self.settings_open, &theme);
         }
+
+        if let Some(msg) = self.row_state.live_toast().map(str::to_string) {
+            egui::Area::new(ui.make_persistent_id("toast"))
+                .anchor(egui::Align2::RIGHT_BOTTOM, egui::vec2(-24.0, -24.0))
+                .order(egui::Order::Foreground)
+                .show(ui.ctx(), |ui| {
+                    egui::Frame::default()
+                        .fill(theme.raised)
+                        .stroke(Stroke::new(1.0, theme.line))
+                        .corner_radius(egui::CornerRadius::same(8))
+                        .inner_margin(egui::Margin::symmetric(16, 12))
+                        .show(ui, |ui| {
+                            ui.set_max_width(360.0);
+                            ui.label(RichText::new(msg).size(13.0).color(theme.text));
+                        });
+                });
+        }
     }
 }
