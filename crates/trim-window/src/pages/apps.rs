@@ -5,11 +5,11 @@ use serde_json::Value;
 
 use crate::columns::{apps_columns, Column, ColumnLayout, APPS_ROW_HEIGHT, HEADER_HEIGHT};
 use crate::theme::Theme;
-use crate::ui as row_actions;
+use crate::ui::{self as row_actions, RowActionState};
 
 use super::{draw_text, is_system_service};
 
-pub fn apps(ui: &mut Ui, sample: &Value, theme: &Theme) {
+pub fn apps(ui: &mut Ui, sample: &Value, theme: &Theme, state: &mut RowActionState) {
     let groups = sample["app_groups"].as_array().cloned().unwrap_or_default();
 
     // filter input
@@ -40,7 +40,7 @@ pub fn apps(ui: &mut Ui, sample: &Value, theme: &Theme) {
     ui.add_space(4.0);
 
     for group in groups {
-        row(ui, &group, &cols, &rects, width, theme);
+        row(ui, &group, &cols, &rects, width, theme, state);
     }
 }
 
@@ -60,7 +60,7 @@ fn header(ui: &mut Ui, cols: &[Column], rects: &[Rect], width: f32, theme: &Them
     }
 }
 
-fn row(ui: &mut Ui, group: &Value, cols: &[Column], rects: &[Rect], width: f32, theme: &Theme) {
+fn row(ui: &mut Ui, group: &Value, cols: &[Column], rects: &[Rect], width: f32, theme: &Theme, state: &mut RowActionState) {
     let name = group["name"].as_str().unwrap_or("");
     let focused = group["focused"].as_bool().unwrap_or(false);
     let protected = group["protected"].as_bool().unwrap_or(false);
@@ -117,7 +117,7 @@ fn row(ui: &mut Ui, group: &Value, cols: &[Column], rects: &[Rect], width: f32, 
             Vec2::new(220.0, APPS_ROW_HEIGHT),
         );
         row_actions::draw_hover_actions(
-            ui, row_rect, actions_rect, &group_id, focused, frozen, cap.is_some(), protected, theme,
+            ui, row_rect, actions_rect, &group_id, focused, frozen, cap.is_some(), protected, theme, state,
         );
     }
 }
