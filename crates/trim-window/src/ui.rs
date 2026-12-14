@@ -1,4 +1,6 @@
-// Row action buttons, drawn inside the reserved actions rectangle.
+// Row action buttons and their popovers, drawn inside the reserved actions
+// rectangle. Limit and Freeze open a popover with live numbers; every click is
+// logged as click / request / reply.
 
 use egui::{Align2, FontId, Rect, Sense, Stroke, Ui, Vec2};
 use serde_json::Value;
@@ -6,8 +8,7 @@ use std::time::Instant;
 
 use crate::theme::Theme;
 
-/// Per-window UI state that outlives a frame: the open More menu, the rows
-/// whose processes drawer is expanded, and the last toast.
+/// Per-window UI state that outlives a frame.
 #[derive(Default)]
 pub struct RowActionState {
     pub menu: Option<MenuState>,
@@ -17,6 +18,8 @@ pub struct RowActionState {
     pub behavior_menu: Option<String>,
     /// visible time range on the timeline, unix ms
     pub timeline_range: Option<(f64, f64)>,
+    pub limit_pop: Option<LimitPopover>,
+    pub freeze_pop: Option<FreezePopover>,
 }
 
 impl RowActionState {
@@ -39,6 +42,26 @@ pub struct MenuState {
     pub protected: bool,
 }
 
+#[derive(Clone)]
+pub struct LimitPopover {
+    pub group_id: String,
+    pub name: String,
+    pub anchor: Rect,
+    pub current_kb: u64,
+    pub total_kb: u64,
+    pub slider_kb: u64,
+    pub text: String,
+}
+
+#[derive(Clone)]
+pub struct FreezePopover {
+    pub group_id: String,
+    pub name: String,
+    pub anchor: Rect,
+    pub pids: Vec<u32>,
+    pub pressure: f64,
+}
+
 fn pids_of(group: &Value) -> Vec<u32> {
     group["pids"]
         .as_array()
@@ -51,9 +74,22 @@ fn pids_of(group: &Value) -> Vec<u32> {
         .unwrap_or_default()
 }
 
+/// Live memory numbers for a popover, from the daemon once at open time.
+fn memory_now() -> (u64, f64) {
+    let sample = trim_client::fetch("sample").unwrap_or(Value::Null);
+    let total = sample["mem"]["total_kb"].as_u64().unwrap_or(0);
+    let pressure = sample["pressure"]["some_avg10"].as_f64().unwrap_or(0.0);
+    (total, pressure)
+}
+
+fn log_click(label: &str, request: &str, group_id: &str, reply: &str, ms: u128) {
+    eprintln!("click {label}");
+    eprintln!("request {request} {group_id}");
+    eprintln!("reply {reply} ({ms}ms)");
+}
+
 /// Draw the buttons for a row. The rectangle is reserved in every row, so
-/// nothing moves when the buttons appear. Actions call the trim-control
-/// effectors directly; the result sentence goes to the toast.
+/// nothing moves when the buttons appear.
 pub fn draw_hover_actions(
     ui: &mut Ui,
     row_rect: Rect,
@@ -68,8 +104,9 @@ pub fn draw_hover_actions(
     let frozen = group["frozen"].as_bool().unwrap_or(false);
     let protected = group["protected"].as_bool().unwrap_or(false);
     let has_cap = group["cap_bytes"].as_u64().is_some();
-    let is_sys = trim_core::protected::is_protected(name);
+    let current_kb = group["pss_kb"].as_u64().unwrap_or(0);
     let pids = pids_of(group);
+    let is_sys = trim_core::protected::is_protected(name);
 
     let btn_height = 28.0;
     let padding = 12.0;
@@ -124,9 +161,7 @@ pub fn draw_hover_actions(
             break;
         }
         let btn_rect = Rect::from_min_size(egui::pos2(x, y), Vec2::new(btn_width, btn_height));
-        let response = ui
-            .allocate_rect(btn_rect, Sense::click())
-            .on_hover_cursor(egui::CursorIcon::PointingHand);
+        let response = ui.allocate_rect(btn_rect, Sense::click());
 
         let bg = if response.hovered() || (matches!(act, Act::More) && menu_open) {
             theme.hover
@@ -149,39 +184,82 @@ pub fn draw_hover_actions(
             theme.text,
         );
         if response.clicked() {
-            let root = pids.first().copied().unwrap_or(0);
-            let sentence = match act {
-                Act::Wake => match trim_control::resume(&group_id) {
-                    Ok(()) => format!("Woke {name}."),
-                    Err(e) => format!("{name} would not wake: {e}"),
-                },
-                Act::Freeze => match trim_control::freeze(&group_id, &pids) {
-                    Ok(()) => format!("Froze {name}."),
-                    Err(e) => format!("{name} would not freeze: {e}"),
-                },
-                Act::Close => match trim_control::quit(&group_id, root, &pids) {
-                    Ok(()) => format!("Closed {name}."),
-                    Err(e) => format!("{name} would not close: {e}"),
-                },
-                Act::Limit => match trim_control::limit(&group_id, &pids, 2 * 1024 * 1024 * 1024) {
-                    Ok(bytes) => format!("Capped {name} at {}.", crate::pages::mib(bytes / 1024)),
-                    Err(e) => format!("{name} could not be capped: {e}"),
-                },
-                Act::Uncap => match trim_control::remove_limit(&group_id) {
-                    Ok(()) => format!("Removed the cap on {name}."),
-                    Err(e) => format!("{name} cap could not be removed: {e}"),
-                },
+            match act {
                 Act::More => {
                     state.menu = Some(MenuState {
                         group_id: group_id.clone(),
                         anchor: btn_rect,
                         protected,
                     });
-                    String::new()
                 }
-            };
-            if !sentence.is_empty() {
-                state.say(sentence);
+                Act::Limit => {
+                    let (total_kb, _) = memory_now();
+                    let ceiling = (current_kb * 3 / 2).max(256 * 1024);
+                    let floor = (current_kb / 4).max(256 * 1024);
+                    let start = current_kb.clamp(floor, ceiling);
+                    state.limit_pop = Some(LimitPopover {
+                        group_id: group_id.clone(),
+                        name: name.to_string(),
+                        anchor: btn_rect,
+                        current_kb,
+                        total_kb,
+                        slider_kb: start,
+                        text: crate::pages::mib(start),
+                    });
+                }
+                Act::Freeze => {
+                    let (_, pressure) = memory_now();
+                    state.freeze_pop = Some(FreezePopover {
+                        group_id: group_id.clone(),
+                        name: name.to_string(),
+                        anchor: btn_rect,
+                        pids: pids.clone(),
+                        pressure,
+                    });
+                }
+                Act::Wake => {
+                    let started = Instant::now();
+                    let reply = match trim_control::resume(&group_id) {
+                        Ok(()) => {
+                            state.say(format!("Woke {name}."));
+                            "ok".to_string()
+                        }
+                        Err(e) => {
+                            state.say(format!("{name} would not wake: {e}"));
+                            format!("error {e}")
+                        }
+                    };
+                    log_click(label, "wake", &group_id, &reply, started.elapsed().as_millis());
+                }
+                Act::Close => {
+                    let started = Instant::now();
+                    let root = pids.first().copied().unwrap_or(0);
+                    let reply = match trim_control::quit(&group_id, root, &pids) {
+                        Ok(()) => {
+                            state.say(format!("Closed {name}."));
+                            "ok".to_string()
+                        }
+                        Err(e) => {
+                            state.say(format!("{name} would not close: {e}"));
+                            format!("error {e}")
+                        }
+                    };
+                    log_click(label, "close", &group_id, &reply, started.elapsed().as_millis());
+                }
+                Act::Uncap => {
+                    let started = Instant::now();
+                    let reply = match trim_control::remove_limit(&group_id) {
+                        Ok(()) => {
+                            state.say(format!("Removed the cap on {name}."));
+                            "ok".to_string()
+                        }
+                        Err(e) => {
+                            state.say(format!("{name} cap could not be removed: {e}"));
+                            format!("error {e}")
+                        }
+                    };
+                    log_click(label, "unwrap", &group_id, &reply, started.elapsed().as_millis());
+                }
             }
             ui.ctx().request_repaint();
         }
@@ -191,10 +269,297 @@ pub fn draw_hover_actions(
     if menu_open {
         draw_more_menu(ui, state, theme);
     }
+    if state.limit_pop.is_some() {
+        draw_limit_popover(ui, state, theme);
+    }
+    if state.freeze_pop.is_some() {
+        draw_freeze_popover(ui, state, theme);
+    }
 
     if state.expanded.contains(&group_id) {
         draw_processes(ui, &group_id, theme);
     }
+}
+
+
+fn draw_limit_popover(ui: &mut Ui, state: &mut RowActionState, theme: &Theme) {
+    let Some(mut pop) = state.limit_pop.take() else {
+        return;
+    };
+    let mut apply = false;
+    let mut cancel = false;
+
+    egui::Area::new(ui.make_persistent_id(("limit-pop", pop.group_id.clone())))
+        .fixed_pos(egui::pos2(pop.anchor.min.x.min(ui.ctx().content_rect().max.x - 330.0), pop.anchor.max.y + 4.0))
+        .order(egui::Order::Foreground)
+        .show(ui.ctx(), |ui| {
+            let frame = egui::Frame::default()
+                .fill(theme.raised)
+                .stroke(Stroke::new(1.0, theme.line))
+                .corner_radius(egui::CornerRadius::same(8))
+                .inner_margin(egui::Margin::same(12));
+            frame.show(ui, |ui| {
+                ui.set_min_width(300.0);
+                ui.set_max_width(320.0);
+                ui.label(
+                    egui::RichText::new(format!(
+                        "{} uses {} now.",
+                        pop.name,
+                        crate::pages::mib(pop.current_kb)
+                    ))
+                    .size(14.0)
+                    .color(theme.text),
+                );
+                if pop.total_kb > 0 {
+                    ui.label(
+                        egui::RichText::new(format!(
+                            "That is {:.0}% of all memory.",
+                            pop.current_kb as f64 / pop.total_kb as f64 * 100.0
+                        ))
+                        .size(13.0)
+                        .color(theme.muted),
+                    );
+                }
+                ui.add_space(8.0);
+
+                let floor = (pop.current_kb / 4).max(256 * 1024);
+                let ceiling = (pop.current_kb * 3 / 2).max(floor + 1);
+                ui.horizontal(|ui| {
+                    for (label, target) in [
+                        ("Hold", pop.current_kb),
+                        ("Trim 20%", pop.current_kb * 8 / 10),
+                        ("Trim 40%", pop.current_kb * 6 / 10),
+                    ] {
+                        let target = target.clamp(floor, ceiling);
+                        let chip = egui::Button::new(
+                            egui::RichText::new(format!("{label} {}", crate::pages::mib(target)))
+                                .size(13.0)
+                                .color(theme.text),
+                        )
+                        .fill(theme.ground)
+                        .stroke(Stroke::new(1.0, theme.line))
+                        .corner_radius(egui::CornerRadius::same(6));
+                        if ui.add(chip).clicked() {
+                            pop.slider_kb = target;
+                            pop.text = crate::pages::mib(target);
+                        }
+                    }
+                });
+                ui.add_space(8.0);
+                ui.add(
+                    egui::Slider::new(&mut pop.slider_kb, floor..=ceiling)
+                        .custom_formatter(|v, _| crate::pages::mib(v as u64)),
+                );
+                ui.add_space(4.0);
+                ui.horizontal(|ui| {
+                    ui.label(egui::RichText::new("Custom").size(13.0).color(theme.muted));
+                    ui.add_sized(
+                        [120.0, 24.0],
+                        egui::TextEdit::singleline(&mut pop.text).hint_text("1.5 GiB"),
+                    );
+                });
+                ui.add_space(4.0);
+                let moved = pop.current_kb.saturating_sub(pop.slider_kb);
+                ui.label(
+                    egui::RichText::new(format!(
+                        "Trim will move about {} of {}'s idle memory to compressed swap.",
+                        crate::pages::mib(moved),
+                        pop.name
+                    ))
+                    .size(13.0)
+                    .color(theme.muted),
+                );
+                ui.add_space(8.0);
+                ui.horizontal(|ui| {
+                    let primary = egui::Button::new(
+                        egui::RichText::new(format!("Limit {}", pop.name))
+                            .size(13.0)
+                            .color(theme.ground),
+                    )
+                    .fill(theme.text)
+                    .stroke(Stroke::NONE)
+                    .corner_radius(egui::CornerRadius::same(6));
+                    if ui.add(primary).clicked() {
+                        apply = true;
+                    }
+                    let secondary = egui::Button::new(
+                        egui::RichText::new("Cancel").size(13.0).color(theme.text),
+                    )
+                    .fill(egui::Color32::TRANSPARENT)
+                    .stroke(Stroke::new(1.0, theme.line))
+                    .corner_radius(egui::CornerRadius::same(6));
+                    if ui.add(secondary).clicked() {
+                        cancel = true;
+                    }
+                });
+            });
+        });
+
+    if apply {
+        let parsed = parse_size(&pop.text).unwrap_or(pop.slider_kb);
+        let size = parsed.max(64 * 1024);
+        let started = Instant::now();
+        let pids = current_pids(&pop.group_id);
+        let reply = match trim_control::limit(&pop.group_id, &pids, size * 1024) {
+            Ok(bytes) => {
+                state.say(format!(
+                    "Limited {} to {}.",
+                    pop.name,
+                    crate::pages::mib(bytes / 1024)
+                ));
+                "ok".to_string()
+            }
+            Err(e) => {
+                state.say(format!("{} could not be capped: {e}", pop.name));
+                format!("error {e}")
+            }
+        };
+        log_click("Limit", "limit", &pop.group_id, &reply, started.elapsed().as_millis());
+        return;
+    }
+    if !cancel {
+        state.limit_pop = Some(pop);
+    }
+}
+
+fn draw_freeze_popover(ui: &mut Ui, state: &mut RowActionState, theme: &Theme) {
+    let Some(pop) = state.freeze_pop.take() else {
+        return;
+    };
+    let mut choice: Option<bool> = None; // true = also reclaim
+    let mut cancel = false;
+    let reclaim_available = true;
+    let recommend_reclaim = pop.pressure >= 5.0;
+
+    egui::Area::new(ui.make_persistent_id(("freeze-pop", pop.group_id.clone())))
+        .fixed_pos(egui::pos2(pop.anchor.min.x.min(ui.ctx().content_rect().max.x - 330.0), pop.anchor.max.y + 4.0))
+        .order(egui::Order::Foreground)
+        .show(ui.ctx(), |ui| {
+            egui::Frame::default()
+                .fill(theme.raised)
+                .stroke(Stroke::new(1.0, theme.line))
+                .corner_radius(egui::CornerRadius::same(8))
+                .inner_margin(egui::Margin::same(12))
+                .show(ui, |ui| {
+                    ui.set_min_width(300.0);
+                    ui.set_max_width(320.0);
+                    ui.label(
+                        egui::RichText::new(format!("Freeze {}", pop.name))
+                            .size(14.0)
+                            .color(theme.text),
+                    );
+                    ui.label(
+                        egui::RichText::new(format!(
+                            "Memory pressure is {:.1}%.",
+                            pop.pressure
+                        ))
+                        .size(13.0)
+                        .color(theme.muted),
+                    );
+                    ui.add_space(8.0);
+                    if reclaim_available {
+                        let label = if recommend_reclaim {
+                            "Freeze and free memory (recommended)"
+                        } else {
+                            "Freeze and free memory"
+                        };
+                        let primary = egui::Button::new(
+                            egui::RichText::new(label).size(13.0).color(theme.ground),
+                        )
+                        .fill(theme.text)
+                        .stroke(Stroke::NONE)
+                        .corner_radius(egui::CornerRadius::same(6));
+                        if ui.add_sized([ui.available_width(), 28.0], primary).clicked() {
+                            choice = Some(true);
+                        }
+                    }
+                    let label = if recommend_reclaim {
+                        "Freeze only"
+                    } else {
+                        "Freeze only (recommended)"
+                    };
+                    let secondary = egui::Button::new(
+                        egui::RichText::new(label).size(13.0).color(theme.text),
+                    )
+                    .fill(egui::Color32::TRANSPARENT)
+                    .stroke(Stroke::new(1.0, theme.line))
+                    .corner_radius(egui::CornerRadius::same(6));
+                    if ui.add_sized([ui.available_width(), 28.0], secondary).clicked() {
+                        choice = Some(false);
+                    }
+                    ui.add_space(4.0);
+                    ui.label(
+                        egui::RichText::new("Stays frozen until you press Wake.")
+                            .size(13.0)
+                            .color(theme.muted),
+                    );
+                    let cancel_btn = egui::Button::new(
+                        egui::RichText::new("Cancel").size(13.0).color(theme.text),
+                    )
+                    .fill(egui::Color32::TRANSPARENT)
+                    .stroke(Stroke::new(1.0, theme.line))
+                    .corner_radius(egui::CornerRadius::same(6));
+                    if ui.add_sized([ui.available_width(), 28.0], cancel_btn).clicked() {
+                        cancel = true;
+                    }
+                });
+        });
+
+    if let Some(reclaim) = choice {
+        let started = Instant::now();
+        let before: u64 = available_kb();
+        let reply = match trim_control::freeze(&pop.group_id, &pop.pids) {
+            Ok(()) => {
+                if reclaim {
+                    let target = pop.pids.iter().count() as u64 * 64 * 1024 * 1024;
+                    let _ = trim_core::actions::freeze_reclaim(
+                        &pop.group_id,
+                        &pop.name,
+                        &pop.pids,
+                        target,
+                    );
+                }
+                let after: u64 = available_kb();
+                let freed = after.saturating_sub(before);
+                state.say(format!(
+                    "Froze {}.{}",
+                    pop.name,
+                    if reclaim {
+                        format!(" Freed {}.", crate::pages::mib(freed))
+                    } else {
+                        String::new()
+                    }
+                ));
+                "ok".to_string()
+            }
+            Err(e) => {
+                state.say(format!("{} would not freeze: {e}", pop.name));
+                format!("error {e}")
+            }
+        };
+        log_click("Freeze", "freeze", &pop.group_id, &reply, started.elapsed().as_millis());
+        return;
+    }
+    if !cancel {
+        state.freeze_pop = Some(pop);
+    }
+}
+
+fn available_kb() -> u64 {
+    let sample = trim_client::fetch("sample").unwrap_or(Value::Null);
+    sample["mem"]["available_kb"].as_u64().unwrap_or(0)
+}
+
+fn parse_size(text: &str) -> Option<u64> {
+    let text = text.trim();
+    let lower = text.to_lowercase();
+    if let Some(n) = lower.strip_suffix("gib") {
+        return n.trim().parse::<f64>().ok().map(|v| (v * 1024.0 * 1024.0) as u64);
+    }
+    if let Some(n) = lower.strip_suffix("mib") {
+        return n.trim().parse::<f64>().ok().map(|v| (v * 1024.0) as u64);
+    }
+    lower.parse::<f64>().ok().map(|v| (v * 1024.0 * 1024.0) as u64)
 }
 
 fn draw_more_menu(ui: &mut Ui, state: &mut RowActionState, theme: &Theme) {
@@ -227,11 +592,18 @@ fn draw_more_menu(ui: &mut Ui, state: &mut RowActionState, theme: &Theme) {
                     if item(ui, "Force quit now", theme).clicked() {
                         let pids = current_pids(&gid);
                         let root = pids.first().copied().unwrap_or(0);
-                        let sentence = match trim_control::quit(&gid, root, &pids) {
-                            Ok(()) => "Force quit done.".to_string(),
-                            Err(e) => format!("Force quit failed: {e}"),
+                        let started = Instant::now();
+                        let reply = match trim_control::quit(&gid, root, &pids) {
+                            Ok(()) => {
+                                state.say("Force quit done.");
+                                "ok".to_string()
+                            }
+                            Err(e) => {
+                                state.say(format!("Force quit failed: {e}"));
+                                format!("error {e}")
+                            }
                         };
-                        state.say(sentence);
+                        log_click("Force quit now", "close", &gid, &reply, started.elapsed().as_millis());
                         close = true;
                     }
                     if item(ui, "Copy details", theme).clicked() {
@@ -274,9 +646,7 @@ fn find_group(group_id: &str) -> Option<Value> {
 }
 
 fn current_pids(group_id: &str) -> Vec<u32> {
-    find_group(group_id)
-        .map(|g| pids_of(&g))
-        .unwrap_or_default()
+    find_group(group_id).map(|g| pids_of(&g)).unwrap_or_default()
 }
 
 fn copy_details(group_id: &str) {
