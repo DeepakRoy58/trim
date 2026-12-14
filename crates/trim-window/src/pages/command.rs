@@ -143,5 +143,15 @@ pub fn command_menu(ui: &mut Ui, state: &mut CommandState, theme: &Theme) -> Opt
         state.filter.clear();
         return Some(cmd);
     }
+
+    // a click outside the card closes it
+    if ui.ctx().input(|i| i.pointer.any_click()) {
+        if let Some(pos) = ui.ctx().pointer_latest_pos() {
+            if !card.contains(pos) {
+                state.open = false;
+                state.filter.clear();
+            }
+        }
+    }
     None
 }
