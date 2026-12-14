@@ -112,18 +112,15 @@ impl Theme {
         Self::new(ThemeMode::from_system(ctx))
     }
 
-    /// App color for a name. Stable per name, distinct by index within a view.
+    /// App color for a name. The assignment is stored in ui.toml so an app
+    /// keeps its color across runs; index only breaks ties for new names.
     pub fn app_color(&self, app_id: &str, index: usize) -> Color32 {
         let colors = match self.mode {
             ThemeMode::Dark => &APP_COLORS_DARK[..],
             ThemeMode::Light => &APP_COLORS_LIGHT[..],
         };
-        // hash the app id so the same app keeps its color; index breaks ties.
-        let mut hash: usize = 5381;
-        for b in app_id.bytes() {
-            hash = hash.wrapping_mul(33).wrapping_add(b as usize);
-        }
-        colors[(hash + index) % colors.len()]
+        let slot = persisted_color(app_id, index);
+        colors[slot % colors.len()]
     }
 }
 
@@ -265,4 +262,87 @@ pub fn mib(kb: u64) -> String {
     } else {
         format!("{:.0} MiB", m.round())
     }
+}
+
+
+// App color assignments, persisted in ~/.config/trim/ui.toml under [colors].
+use std::collections::HashMap;
+use std::sync::{Mutex, OnceLock};
+
+static COLOR_MAP: OnceLock<Mutex<HashMap<String, usize>>> = OnceLock::new();
+
+fn ui_toml_path() -> std::path::PathBuf {
+    let home = std::env::var("HOME").unwrap_or_default();
+    std::path::PathBuf::from(home).join(".config/trim/ui.toml")
+}
+
+fn load_colors() -> HashMap<String, usize> {
+    let mut map = HashMap::new();
+    let Ok(text) = std::fs::read_to_string(ui_toml_path()) else {
+        return map;
+    };
+    let mut in_colors = false;
+    for line in text.lines() {
+        let line = line.trim();
+        if line.starts_with('[') {
+            in_colors = line == "[colors]";
+            continue;
+        }
+        if !in_colors || line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        if let Some((name, value)) = line.split_once('=') {
+            if let Ok(index) = value.trim().parse::<usize>() {
+                map.insert(name.trim().to_string(), index);
+            }
+        }
+    }
+    map
+}
+
+fn save_colors(map: &HashMap<String, usize>) {
+    let path = ui_toml_path();
+    if let Some(parent) = path.parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    // keep the other settings
+    let existing = std::fs::read_to_string(&path).unwrap_or_default();
+    let mut out = String::new();
+    let mut in_colors = false;
+    for line in existing.lines() {
+        let trimmed = line.trim();
+        if trimmed.starts_with('[') {
+            in_colors = trimmed == "[colors]";
+        }
+        if in_colors {
+            continue;
+        }
+        out.push_str(line);
+        out.push('\n');
+    }
+    let mut entries: Vec<(&String, &usize)> = map.iter().collect();
+    entries.sort_by_key(|(_, index)| **index);
+    out.push_str("[colors]\n");
+    for (name, index) in entries {
+        out.push_str(&format!("{name} = {index}\n"));
+    }
+    let _ = std::fs::write(path, out);
+}
+
+fn persisted_color(name: &str, fallback: usize) -> usize {
+    let map = COLOR_MAP.get_or_init(|| Mutex::new(load_colors()));
+    let Ok(mut guard) = map.lock() else {
+        return fallback;
+    };
+    if let Some(index) = guard.get(name) {
+        return *index;
+    }
+    // first time: the smallest unused slot
+    let mut index = 0;
+    while guard.values().any(|v| *v == index) {
+        index += 1;
+    }
+    guard.insert(name.to_string(), index);
+    save_colors(&guard);
+    index
 }
