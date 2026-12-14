@@ -13,7 +13,7 @@ use crate::theme::Theme;
 pub struct RowActionState {
     pub menu: Option<MenuState>,
     pub expanded: std::collections::HashSet<String>,
-    pub toast: Option<(String, Instant)>,
+    pub toast: Option<Toast>,
     pub icons: crate::icons::IconCache,
     pub behavior_menu: Option<String>,
     /// visible time range on the timeline, unix ms
@@ -31,15 +31,33 @@ pub struct RowActionState {
 
 impl RowActionState {
     pub fn say(&mut self, message: impl Into<String>) {
-        self.toast = Some((message.into(), Instant::now()));
+        self.toast = Some(Toast {
+            message: message.into(),
+            at: Instant::now(),
+            undo: false,
+        });
     }
 
-    pub fn live_toast(&self) -> Option<&str> {
+    /// A toast for an action the undo journal can reverse.
+    pub fn say_undoable(&mut self, message: impl Into<String>) {
+        self.toast = Some(Toast {
+            message: message.into(),
+            at: Instant::now(),
+            undo: true,
+        });
+    }
+
+    pub fn live_toast(&self) -> Option<&Toast> {
         self.toast
             .as_ref()
-            .filter(|(_, at)| at.elapsed().as_secs() < 10)
-            .map(|(m, _)| m.as_str())
+            .filter(|t| t.at.elapsed().as_secs() < 10)
     }
+}
+
+pub struct Toast {
+    pub message: String,
+    pub at: Instant,
+    pub undo: bool,
 }
 
 #[derive(Clone)]
@@ -47,6 +65,7 @@ pub struct MenuState {
     pub group_id: String,
     pub anchor: Rect,
     pub protected: bool,
+    pub priority_open: bool,
 }
 
 #[derive(Clone)]
@@ -67,6 +86,17 @@ pub struct FreezePopover {
     pub anchor: Rect,
     pub pids: Vec<u32>,
     pub pressure: f64,
+}
+
+/// Terminals get the child program list in the Close tooltip.
+fn is_terminal(name: &str) -> bool {
+    let lower = name.to_lowercase();
+    [
+        "kitty", "foot", "alacritty", "wezterm", "konsole", "ghostty", "xterm",
+        "terminal", "term",
+    ]
+    .iter()
+    .any(|t| lower.contains(t))
 }
 
 fn pids_of(group: &Value) -> Vec<u32> {
@@ -168,7 +198,7 @@ pub fn draw_hover_actions(
             break;
         }
         let btn_rect = Rect::from_min_size(egui::pos2(x, y), Vec2::new(btn_width, btn_height));
-        let response = ui.allocate_rect(btn_rect, Sense::click());
+        let mut response = ui.allocate_rect(btn_rect, Sense::click());
 
         let bg = if response.hovered() || (matches!(act, Act::More) && menu_open) {
             theme.hover
@@ -190,6 +220,30 @@ pub fn draw_hover_actions(
             FontId::proportional(13.0),
             theme.text,
         );
+        if label == "Close" {
+            let mut tip = format!(
+                "Closes {name}. It is killed after 3 seconds if it does not close. Unsaved work is lost."
+            );
+            if is_terminal(name) {
+                let children: Vec<String> = group["members"]
+                    .as_array()
+                    .map(|m| {
+                        m.iter()
+                            .filter_map(|x| x["name"].as_str())
+                            .filter(|n| !n.eq_ignore_ascii_case(name))
+                            .map(str::to_string)
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                if !children.is_empty() {
+                    tip.push_str(&format!(
+                        "\nChild programs that end with it: {}",
+                        children.join(", ")
+                    ));
+                }
+            }
+            response = response.on_hover_text(tip);
+        }
         if response.clicked() {
             match act {
                 Act::More => {
@@ -197,6 +251,7 @@ pub fn draw_hover_actions(
                         group_id: group_id.clone(),
                         anchor: btn_rect,
                         protected,
+                        priority_open: false,
                     });
                 }
                 Act::Limit => {
@@ -429,7 +484,7 @@ fn draw_limit_popover(ui: &mut Ui, state: &mut RowActionState, theme: &Theme) {
         let pids = current_pids(&pop.group_id);
         let reply = match trim_control::limit(&pop.group_id, &pids, size * 1024) {
             Ok(bytes) => {
-                state.say(format!(
+                state.say_undoable(format!(
                     "Limited {} to {}.",
                     pop.name,
                     crate::pages::mib(bytes / 1024)
@@ -562,7 +617,7 @@ fn draw_freeze_popover(ui: &mut Ui, state: &mut RowActionState, theme: &Theme) {
                 }
                 let after: u64 = available_kb();
                 let freed = after.saturating_sub(before);
-                state.say(format!(
+                state.say_undoable(format!(
                     "Froze {}.{}",
                     pop.name,
                     if reclaim {
@@ -635,6 +690,58 @@ fn draw_more_menu(ui: &mut Ui, state: &mut RowActionState, theme: &Theme) {
                 .inner_margin(egui::Margin::same(6))
                 .show(ui, |ui| {
                     ui.set_min_width(200.0);
+                    if item(ui, "Lower CPU priority", theme).clicked() {
+                        if let Some(menu) = state.menu.as_mut() {
+                            menu.priority_open = !menu.priority_open;
+                        }
+                    }
+                    if state.menu.as_ref().map(|m| m.priority_open).unwrap_or(false) {
+                        ui.horizontal(|ui| {
+                            for (label, weight) in
+                                [("Low", 25u64), ("Normal", 100), ("High", 400)]
+                            {
+                                let button = egui::Button::new(
+                                    egui::RichText::new(label).size(13.0).color(theme.text),
+                                )
+                                .fill(theme.ground)
+                                .stroke(Stroke::new(1.0, theme.line))
+                                .corner_radius(egui::CornerRadius::same(6));
+                                if ui.add(button).clicked() {
+                                    let pids = current_pids(&gid);
+                                    let app = find_group(&gid)
+                                        .and_then(|g| g["name"].as_str().map(str::to_string))
+                                        .unwrap_or_else(|| gid.clone());
+                                    let started = Instant::now();
+                                    let reply = match trim_core::actions::set_cpu_priority(
+                                        &gid,
+                                        &app,
+                                        &pids,
+                                        weight,
+                                    ) {
+                                        Ok(w) => {
+                                            state.say(format!(
+                                                "CPU priority for {app}: {label} (weight {w}). Applies to {} processes.",
+                                                pids.len()
+                                            ));
+                                            "ok".to_string()
+                                        }
+                                        Err(e) => {
+                                            state.say(format!("CPU priority failed: {e}"));
+                                            format!("error {e}")
+                                        }
+                                    };
+                                    log_click(
+                                        "Lower CPU priority",
+                                        "cpu.weight",
+                                        &gid,
+                                        &reply,
+                                        started.elapsed().as_millis(),
+                                    );
+                                    close = true;
+                                }
+                            }
+                        });
+                    }
                     if item(ui, "Show processes", theme).clicked() {
                         if state.expanded.contains(&gid) {
                             state.expanded.remove(&gid);
