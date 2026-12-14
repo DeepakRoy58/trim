@@ -281,3 +281,40 @@ mod tests {
         assert!((rects[name].width() - expected).abs() < 0.01);
     }
 }
+
+#[cfg(test)]
+mod assertions {
+    use super::*;
+
+    #[test]
+    fn all_columns_stay_out_of_actions_area() {
+        for w in [700.0, 900.0, 1000.0, 1280.0, 1920.0] {
+            let layout = ColumnLayout::new(overview_columns());
+            let (_, rects) = layout.calculate(w);
+            let actions_x = w - 220.0;
+            for r in &rects {
+                assert!(r.max.x <= actions_x + 0.01, "column exceeds actions at {w}");
+                assert!(r.min.x >= 0.0);
+            }
+        }
+    }
+
+    #[test]
+    fn row_heights_match_contract() {
+        assert_eq!(HEADER_HEIGHT, 32.0);
+        assert_eq!(OVERVIEW_ROW_HEIGHT, 48.0);
+        assert_eq!(APPS_ROW_HEIGHT, 44.0);
+    }
+
+    #[test]
+    fn apps_columns_fit_at_wide_width() {
+        let layout = ColumnLayout::new(apps_columns());
+        let (cols, rects) = layout.calculate(1920.0);
+        let ids: Vec<&str> = cols.iter().map(|c| c.id).collect();
+        assert_eq!(ids, vec!["swatch", "name", "behavior", "typical", "peak", "standby", "last_wake"]);
+        for pair in rects.windows(2) {
+            let gap = pair[1].min.x - pair[0].max.x;
+            assert!((gap - 16.0).abs() < 0.01);
+        }
+    }
+}
