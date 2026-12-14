@@ -182,7 +182,8 @@ impl App {
                     egui::Layout::bottom_up(egui::Align::Center),
                     |ui| match &self.sample {
                         Some(sample) => {
-                            let trim_kb: u64 = sample["app_groups"]
+                            // every Trim process, biggest first, for the tooltip
+                            let mut parts: Vec<(String, u64)> = sample["app_groups"]
                                 .as_array()
                                 .map(|groups| {
                                     groups
@@ -192,17 +193,33 @@ impl App {
                                                 g["name"].as_str().unwrap_or("").to_lowercase();
                                             name.starts_with("trim")
                                         })
-                                        .map(|g| g["pss_kb"].as_u64().unwrap_or(0))
-                                        .sum()
+                                        .map(|g| {
+                                            (
+                                                g["name"].as_str().unwrap_or("?").to_string(),
+                                                g["pss_kb"].as_u64().unwrap_or(0),
+                                            )
+                                        })
+                                        .collect()
                                 })
-                                .unwrap_or(0);
+                                .unwrap_or_default();
+                            parts.sort_by_key(|(_, kb)| std::cmp::Reverse(*kb));
+                            let trim_kb: u64 = parts.iter().map(|(_, kb)| kb).sum();
+                            let detail = parts
+                                .iter()
+                                .map(|(name, kb)| format!("{name}: {}", theme::mib(*kb)))
+                                .collect::<Vec<_>>()
+                                .join("\n");
                             ui.label(
                                 RichText::new(theme::mib(trim_kb))
                                     .strong()
                                     .size(15.0)
                                     .color(theme.text),
-                            );
-                            ui.label(RichText::new("Trim uses").size(13.0).color(theme.muted));
+                            )
+                            .on_hover_text(format!(
+                                "Memory of every Trim process (PSS)\n{detail}"
+                            ));
+                            ui.label(RichText::new("Trim uses").size(13.0).color(theme.muted))
+                                .on_hover_text("All Trim processes together, not just this window");
                         }
                         None => {
                             ui.label(
