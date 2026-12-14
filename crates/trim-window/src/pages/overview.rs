@@ -283,23 +283,23 @@ fn app_list(ui: &mut Ui, groups: &[Value], theme: &Theme) {
     let width = ui.available_width();
     header(ui, &cols, &rects, width, theme);
 
-    render_group(ui, "In focus", &focused, &cols, &rects, width, theme);
-    render_group(ui, "On standby", &standby, &cols, &rects, width, theme);
-    render_group(ui, "Throttled", &throttled, &cols, &rects, width, theme);
-    render_group(ui, "Background", &background, &cols, &rects, width, theme);
-
+    // Other apps is the last row of Background, never a second group header.
+    let mut background = background;
     if other_count > 0 {
-        group_header(ui, "Background", theme);
-        let synthetic = serde_json::json!({
+        background.push(serde_json::json!({
             "name": format!("Other apps ({other_count})"),
             "pss_kb": other_kb,
             "focused": false,
             "frozen": false,
             "protected": true,
             "cpu_percent": 0.0,
-        });
-        row(ui, &synthetic, &cols, &rects, width, theme, true);
+        }));
     }
+
+    render_group(ui, "In focus", &focused, &cols, &rects, width, theme);
+    render_group(ui, "On standby", &standby, &cols, &rects, width, theme);
+    render_group(ui, "Throttled", &throttled, &cols, &rects, width, theme);
+    render_group(ui, "Background", &background, &cols, &rects, width, theme);
 }
 
 fn layout(ui: &mut Ui) -> (Vec<Column>, Vec<Rect>) {
@@ -309,7 +309,7 @@ fn layout(ui: &mut Ui) -> (Vec<Column>, Vec<Rect>) {
 fn header(ui: &mut Ui, cols: &[Column], rects: &[Rect], width: f32, theme: &Theme) {
     let (header_rect, _) = ui.allocate_exact_size(Vec2::new(width, HEADER_HEIGHT), Sense::hover());
     for (col, rect) in cols.iter().zip(rects.iter()) {
-        let cell = Rect::from_min_size(egui::pos2(rect.min.x, header_rect.min.y), Vec2::new(rect.width(), HEADER_HEIGHT));
+        let cell = Rect::from_min_size(egui::pos2(header_rect.min.x + rect.min.x, header_rect.min.y), Vec2::new(rect.width(), HEADER_HEIGHT));
         let align = match col.align {
             crate::columns::ColumnAlign::Left => Align2::LEFT_CENTER,
             crate::columns::ColumnAlign::Right => Align2::RIGHT_CENTER,
@@ -334,7 +334,8 @@ fn render_group(
     }
     group_header(ui, title, theme);
     for group in groups {
-        row(ui, group, cols, rects, width, theme, false);
+        let other = group["name"].as_str().unwrap_or("").starts_with("Other apps");
+        row(ui, group, cols, rects, width, theme, other);
     }
 }
 
@@ -357,13 +358,28 @@ fn row(
     let group_id = group["group_id"].as_str().unwrap_or("").to_string();
 
     let (row_rect, _) = ui.allocate_exact_size(Vec2::new(width, OVERVIEW_ROW_HEIGHT), Sense::hover());
-    let response = ui.interact(row_rect, ui.auto_id_with(group_id.clone()), Sense::hover());
-    if response.hovered() {
+    // geometric hover: a child button taking the pointer must not hide the buttons
+    let hovered = ui.rect_contains_pointer(row_rect);
+    if hovered {
         ui.painter().rect_filled(row_rect, 0.0, theme.hover);
     }
 
+    if std::env::var("TRIM_LAYOUT_DEBUG").is_ok() {
+        let cells: Vec<String> = cols
+            .iter()
+            .zip(rects.iter())
+            .map(|(c, r)| format!("{}={:.0}..{:.0}", c.id, r.min.x, r.max.x))
+            .collect();
+        eprintln!(
+            "row name={name:?} focused={focused} rect={:.0}..{:.0} {}",
+            row_rect.min.x,
+            row_rect.max.x,
+            cells.join(" ")
+        );
+    }
+
     for (col, rect) in cols.iter().zip(rects.iter()) {
-        let cell = Rect::from_min_size(egui::pos2(rect.min.x, row_rect.min.y), Vec2::new(rect.width(), OVERVIEW_ROW_HEIGHT));
+        let cell = Rect::from_min_size(egui::pos2(row_rect.min.x + rect.min.x, row_rect.min.y), Vec2::new(rect.width(), OVERVIEW_ROW_HEIGHT));
         match col.id {
             "swatch" => {
                 let swatch = Rect::from_min_size(egui::pos2(cell.min.x, cell.center().y - 5.0), Vec2::new(10.0, 10.0));
@@ -389,9 +405,9 @@ fn row(
     }
 
     // actions in the reserved rectangle, only on hover
-    if response.hovered() && !other && !is_sys {
+    if hovered && !other && !is_sys {
         let actions_rect = Rect::from_min_size(
-            egui::pos2(width - 220.0, row_rect.min.y),
+            egui::pos2(row_rect.min.x + width - 220.0, row_rect.min.y),
             Vec2::new(220.0, OVERVIEW_ROW_HEIGHT),
         );
         row_actions::draw_hover_actions(ui, row_rect, actions_rect, &group_id, focused, frozen, cap.is_some(), protected, theme);
