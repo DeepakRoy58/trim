@@ -198,7 +198,9 @@ pub fn draw_hover_actions(
             break;
         }
         let btn_rect = Rect::from_min_size(egui::pos2(x, y), Vec2::new(btn_width, btn_height));
-        let mut response = ui.allocate_rect(btn_rect, Sense::click());
+        let mut response = ui
+            .allocate_rect(btn_rect, Sense::click())
+            .on_hover_cursor(egui::CursorIcon::PointingHand);
 
         let bg = if response.hovered() || (matches!(act, Act::More) && menu_open) {
             theme.hover
