@@ -1,10 +1,23 @@
 // Row action buttons, drawn inside the reserved actions rectangle.
 
-use egui::{Align2, FontId, Rect, Sense, Stroke, Ui};
+use egui::{Align2, FontId, Rect, Sense, Stroke, Ui, Vec2};
 
 use crate::theme::Theme;
 
-type ActionItem<'a> = (&'a str, Box<dyn FnOnce()>);
+/// Per-window UI state that outlives a frame: the open More menu and the
+/// rows whose processes drawer is expanded.
+#[derive(Default)]
+pub struct RowActionState {
+    pub menu: Option<MenuState>,
+    pub expanded: std::collections::HashSet<String>,
+}
+
+#[derive(Clone)]
+pub struct MenuState {
+    pub group_id: String,
+    pub anchor: Rect,
+    pub protected: bool,
+}
 
 /// Draw the buttons for a row. The rectangle is reserved in every row, so
 /// nothing moves when the buttons appear.
@@ -19,6 +32,7 @@ pub fn draw_hover_actions(
     has_cap: bool,
     protected: bool,
     theme: &Theme,
+    state: &mut RowActionState,
 ) {
     let btn_height = 28.0;
     let padding = 12.0;
@@ -40,7 +54,13 @@ pub fn draw_hover_actions(
         }
     };
 
-    let mut actions: Vec<ActionItem> = Vec::new();
+    let menu_open = state
+        .menu
+        .as_ref()
+        .map(|m| m.group_id == group_id)
+        .unwrap_or(false);
+
+    let mut actions: Vec<(&str, Box<dyn FnOnce()>)> = Vec::new();
     if focused || protected {
         actions.push(("More", Box::new(|| {})));
     } else if frozen {
@@ -69,10 +89,10 @@ pub fn draw_hover_actions(
         if x + btn_width > actions_rect.max.x {
             break;
         }
-        let btn_rect = Rect::from_min_size(egui::pos2(x, y), egui::vec2(btn_width, btn_height));
+        let btn_rect = Rect::from_min_size(egui::pos2(x, y), Vec2::new(btn_width, btn_height));
         let response = ui.allocate_rect(btn_rect, Sense::click());
 
-        let bg = if response.hovered() {
+        let bg = if response.hovered() || (label == "More" && menu_open) {
             theme.hover
         } else {
             egui::Color32::TRANSPARENT
@@ -92,9 +112,147 @@ pub fn draw_hover_actions(
             theme.text,
         );
         if response.clicked() {
-            on_click();
+            if label == "More" {
+                state.menu = Some(MenuState {
+                    group_id: group_id.to_string(),
+                    anchor: btn_rect,
+                    protected,
+                });
+            } else {
+                on_click();
+            }
             ui.ctx().request_repaint();
         }
         x += btn_width + gap;
+    }
+
+    if menu_open {
+        draw_more_menu(ui, state, theme);
+    }
+
+    if state.expanded.contains(group_id) {
+        draw_processes(ui, group_id, theme);
+    }
+}
+
+fn draw_more_menu(ui: &mut Ui, state: &mut RowActionState, theme: &Theme) {
+    let Some(menu) = state.menu.clone() else {
+        return;
+    };
+    let gid = menu.group_id.clone();
+    let anchor = menu.anchor;
+    let mut close = false;
+
+    egui::Area::new(egui::Id::new(("more-menu", &gid)))
+        .fixed_pos(egui::pos2(anchor.min.x, anchor.max.y + 4.0))
+        .order(egui::Order::Foreground)
+        .show(ui.ctx(), |ui| {
+            egui::Frame::default()
+                .fill(theme.raised)
+                .stroke(Stroke::new(1.0, theme.line))
+                .corner_radius(egui::CornerRadius::same(8))
+                .inner_margin(egui::Margin::same(6))
+                .show(ui, |ui| {
+                    ui.set_min_width(200.0);
+                    if item(ui, "Show processes", theme).clicked() {
+                        if state.expanded.contains(&gid) {
+                            state.expanded.remove(&gid);
+                        } else {
+                            state.expanded.insert(gid.clone());
+                        }
+                        close = true;
+                    }
+                    if item(ui, "Force quit now", theme).clicked() {
+                        let _ = std::process::Command::new("trim")
+                            .args(["close", &gid])
+                            .status();
+                        close = true;
+                    }
+                    if item(ui, "Copy details", theme).clicked() {
+                        copy_details(&gid);
+                        close = true;
+                    }
+                    if item(ui, "Always protect", theme).clicked() {
+                        run_trim(&["protect", &gid]);
+                        close = true;
+                    }
+                    if item(ui, "Never touch", theme).clicked() {
+                        run_trim(&["never-touch", &gid]);
+                        close = true;
+                    }
+                });
+        });
+
+    // click outside or Escape closes the menu
+    let clicked_elsewhere = ui.ctx().input(|i| i.pointer.any_click()) && !ui.rect_contains_pointer(anchor);
+    let escape = ui.ctx().input(|i| i.key_pressed(egui::Key::Escape));
+    if close || escape || clicked_elsewhere {
+        state.menu = None;
+    }
+}
+
+fn item(ui: &mut Ui, label: &str, theme: &Theme) -> egui::Response {
+    let response = ui.add_sized(
+        [ui.available_width(), 28.0],
+        egui::Button::new(egui::RichText::new(label).size(13.0).color(theme.text))
+            .fill(egui::Color32::TRANSPARENT)
+            .stroke(Stroke::NONE)
+            .corner_radius(egui::CornerRadius::same(6)),
+    );
+    response
+}
+
+fn run_trim(args: &[&str]) {
+    let _ = std::process::Command::new("trim").args(args).status();
+}
+
+fn copy_details(group_id: &str) {
+    let Some(sample) = trim_client::fetch("sample") else {
+        return;
+    };
+    let Some(group) = sample["app_groups"]
+        .as_array()
+        .and_then(|groups| groups.iter().find(|g| g["group_id"].as_str() == Some(group_id)))
+    else {
+        return;
+    };
+    let text = serde_json::to_string_pretty(group).unwrap_or_default();
+    if let Ok(mut child) = std::process::Command::new("wl-copy")
+        .stdin(std::process::Stdio::piped())
+        .spawn()
+    {
+        use std::io::Write;
+        if let Some(stdin) = child.stdin.as_mut() {
+            let _ = stdin.write_all(text.as_bytes());
+        }
+        let _ = child.wait();
+    }
+}
+
+fn draw_processes(ui: &mut Ui, group_id: &str, theme: &Theme) {
+    let Some(sample) = trim_client::fetch("sample") else {
+        return;
+    };
+    let Some(group) = sample["app_groups"]
+        .as_array()
+        .and_then(|groups| groups.iter().find(|g| g["group_id"].as_str() == Some(group_id)))
+    else {
+        return;
+    };
+    let Some(members) = group["members"].as_array() else {
+        return;
+    };
+    for member in members {
+        let name = member["name"].as_str().unwrap_or("");
+        let pid = member["pid"].as_u64().unwrap_or(0);
+        let pss = member["pss_kb"].as_u64().unwrap_or(0);
+        ui.horizontal(|ui| {
+            ui.add_space(38.0);
+            ui.label(
+                egui::RichText::new(format!("{name}  pid {pid}  {}", crate::pages::mib(pss)))
+                    .size(13.0)
+                    .color(theme.muted),
+            );
+        });
     }
 }

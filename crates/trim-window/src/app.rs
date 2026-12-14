@@ -7,6 +7,7 @@ use trim_client::fetch;
 use crate::pages;
 use crate::theme::{self, Theme};
 use crate::trace_replay::ReplayController;
+use crate::ui::RowActionState;
 
 pub const PAGES: [&str; 5] = ["Overview", "Apps", "Timeline", "Crash reports", "Health"];
 
@@ -23,6 +24,7 @@ pub struct App {
     pub last_history: Instant,
     pub last_journal: Instant,
     pub logo_texture: Option<TextureHandle>,
+    pub row_state: RowActionState,
 }
 
 impl App {
@@ -42,6 +44,7 @@ impl App {
             last_history: now - Duration::from_secs(5),
             last_journal: now - Duration::from_secs(5),
             logo_texture,
+            row_state: RowActionState::default(),
         }
     }
 
@@ -208,7 +211,7 @@ impl App {
             .frame(frame)
             .show(ui, |ui| match self.page {
                 0 => match self.current_sample() {
-                    Some(sample) => pages::overview(ui, &sample, theme),
+                    Some(sample) => pages::overview(ui, &sample, theme, &mut self.row_state),
                     None => {
                         ui.label(
                             RichText::new("Waiting for trimd to answer.")
@@ -219,7 +222,7 @@ impl App {
                 },
                 1 => {
                     let sample = self.current_sample().unwrap_or(serde_json::Value::Null);
-                    pages::apps(ui, &sample, theme);
+                    pages::apps(ui, &sample, theme, &mut self.row_state);
                 }
                 _ => {
                     ui.label(

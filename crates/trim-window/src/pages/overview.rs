@@ -5,11 +5,11 @@ use serde_json::Value;
 
 use crate::columns::{overview_columns, Column, ColumnLayout, HEADER_HEIGHT, OVERVIEW_ROW_HEIGHT};
 use crate::theme::Theme;
-use crate::ui as row_actions;
+use crate::ui::{self as row_actions, RowActionState};
 
 use super::{draw_text, is_system_service, mib};
 
-pub fn overview(ui: &mut Ui, sample: &Value, theme: &Theme) {
+pub fn overview(ui: &mut Ui, sample: &Value, theme: &Theme, state: &mut RowActionState) {
     let total = sample["mem"]["total_kb"].as_u64().unwrap_or(0);
     let available = sample["mem"]["available_kb"].as_u64().unwrap_or(0);
     let used = total.saturating_sub(available);
@@ -45,7 +45,7 @@ pub fn overview(ui: &mut Ui, sample: &Value, theme: &Theme) {
     plan_block(ui, theme);
     ui.add_space(24.0);
 
-    app_list(ui, &groups, theme);
+    app_list(ui, &groups, theme, state);
 }
 
 fn properties_row(ui: &mut Ui, sample: &Value, theme: &Theme) {
@@ -238,7 +238,7 @@ fn group_header(ui: &mut Ui, title: &str, theme: &Theme) {
     );
 }
 
-fn app_list(ui: &mut Ui, groups: &[Value], theme: &Theme) {
+fn app_list(ui: &mut Ui, groups: &[Value], theme: &Theme, state: &mut RowActionState) {
     let total_kb: u64 = groups.iter().map(|g| g["pss_kb"].as_u64().unwrap_or(0)).sum::<u64>().max(1);
 
     let mut focused = Vec::new();
@@ -296,10 +296,10 @@ fn app_list(ui: &mut Ui, groups: &[Value], theme: &Theme) {
         }));
     }
 
-    render_group(ui, "In focus", &focused, &cols, &rects, width, theme);
-    render_group(ui, "On standby", &standby, &cols, &rects, width, theme);
-    render_group(ui, "Throttled", &throttled, &cols, &rects, width, theme);
-    render_group(ui, "Background", &background, &cols, &rects, width, theme);
+    render_group(ui, "In focus", &focused, &cols, &rects, width, theme, state);
+    render_group(ui, "On standby", &standby, &cols, &rects, width, theme, state);
+    render_group(ui, "Throttled", &throttled, &cols, &rects, width, theme, state);
+    render_group(ui, "Background", &background, &cols, &rects, width, theme, state);
 }
 
 fn layout(ui: &mut Ui) -> (Vec<Column>, Vec<Rect>) {
@@ -328,6 +328,7 @@ fn render_group(
     rects: &[Rect],
     width: f32,
     theme: &Theme,
+    state: &mut RowActionState,
 ) {
     if groups.is_empty() {
         return;
@@ -335,7 +336,7 @@ fn render_group(
     group_header(ui, title, theme);
     for group in groups {
         let other = group["name"].as_str().unwrap_or("").starts_with("Other apps");
-        row(ui, group, cols, rects, width, theme, other);
+        row(ui, group, cols, rects, width, theme, other, state);
     }
 }
 
@@ -348,6 +349,7 @@ fn row(
     width: f32,
     theme: &Theme,
     other: bool,
+    state: &mut RowActionState,
 ) {
     let name = group["name"].as_str().unwrap_or("");
     let focused = group["focused"].as_bool().unwrap_or(false);
@@ -410,7 +412,7 @@ fn row(
             egui::pos2(row_rect.min.x + width - 220.0, row_rect.min.y),
             Vec2::new(220.0, OVERVIEW_ROW_HEIGHT),
         );
-        row_actions::draw_hover_actions(ui, row_rect, actions_rect, &group_id, focused, frozen, cap.is_some(), protected, theme);
+        row_actions::draw_hover_actions(ui, row_rect, actions_rect, &group_id, focused, frozen, cap.is_some(), protected, theme, state);
     }
 }
 
