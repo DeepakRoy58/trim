@@ -428,7 +428,12 @@ impl eframe::App for App {
             }
         }
 
-        if let Some(msg) = self.row_state.live_toast().map(str::to_string) {
+        let toast = self
+            .row_state
+            .live_toast()
+            .map(|t| (t.message.clone(), t.undo));
+        if let Some((msg, undo)) = toast {
+            let mut undone = false;
             egui::Area::new(ui.make_persistent_id("toast"))
                 .anchor(egui::Align2::RIGHT_BOTTOM, egui::vec2(-24.0, -24.0))
                 .order(egui::Order::Foreground)
@@ -439,10 +444,30 @@ impl eframe::App for App {
                         .corner_radius(egui::CornerRadius::same(8))
                         .inner_margin(egui::Margin::symmetric(16, 12))
                         .show(ui, |ui| {
-                            ui.set_max_width(360.0);
-                            ui.label(RichText::new(msg).size(13.0).color(theme.text));
+                            ui.horizontal(|ui| {
+                                ui.set_max_width(360.0);
+                                ui.label(RichText::new(msg).size(13.0).color(theme.text));
+                                if undo {
+                                    let button = egui::Button::new(
+                                        RichText::new("Undo").size(13.0).color(theme.text),
+                                    )
+                                    .fill(egui::Color32::TRANSPARENT)
+                                    .stroke(Stroke::new(1.0, theme.line))
+                                    .corner_radius(egui::CornerRadius::same(6));
+                                    if ui.add(button).clicked() {
+                                        undone = true;
+                                    }
+                                }
+                            });
                         });
                 });
+            if undone {
+                match trim_control::undo_last() {
+                    Ok(Some(sentence)) => self.row_state.say(sentence),
+                    Ok(None) => self.row_state.say("There was nothing to undo."),
+                    Err(e) => self.row_state.say(format!("Cannot undo: {e}")),
+                }
+            }
         }
     }
 }
