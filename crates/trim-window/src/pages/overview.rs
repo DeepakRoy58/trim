@@ -308,7 +308,7 @@ fn marks_row(ui: &mut Ui, available: u64, total: u64, groups: &[Value], theme: &
             continue;
         }
         painter.line_segment(
-            [egui::pos2(x, rect.min.y), egui::pos2(x, rect.min.y + 10.0)],
+            [egui::pos2(x, rect.min.y), egui::pos2(x, rect.max.y)],
             egui::Stroke::new(2.0, theme.text),
         );
         let label = format!(
@@ -316,15 +316,19 @@ fn marks_row(ui: &mut Ui, available: u64, total: u64, groups: &[Value], theme: &
             group["name"].as_str().unwrap_or(""),
             mib(cap / 1024)
         );
-        let lx = x.max(label_x);
-        painter.text(
-            egui::pos2(lx, rect.min.y + 12.0),
-            Align2::LEFT_TOP,
-            &label,
-            FontId::proportional(13.0),
-            theme.muted,
-        );
-        label_x = lx + label.len() as f32 * 7.0;
+        // beside the marker, vertically centered: the row is too short for
+        // a label underneath and it used to be clipped
+        let lx = (x + 4.0).max(label_x);
+        if lx + 140.0 < rect.max.x - 150.0 {
+            painter.text(
+                egui::pos2(lx, rect.center().y),
+                Align2::LEFT_CENTER,
+                &label,
+                FontId::proportional(13.0),
+                theme.muted,
+            );
+            label_x = lx + label.len() as f32 * 7.0;
+        }
     }
 
     painter.text(
