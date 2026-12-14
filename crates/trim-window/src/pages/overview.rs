@@ -15,22 +15,27 @@ pub fn overview(ui: &mut Ui, sample: &Value, theme: &Theme, state: &mut RowActio
     let used = total.saturating_sub(available);
     let groups = sample["app_groups"].as_array().cloned().unwrap_or_default();
 
-    // total line
-    ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing.x = 8.0;
-        ui.label(
-            RichText::new(mib(used))
-                .size(40.0)
-                .strong()
-                .color(theme.text),
-        );
-        ui.add_space(4.0);
-        ui.label(
-            RichText::new(format!("of {} in use", mib(total)))
-                .size(15.0)
-                .color(theme.muted),
-        );
-    });
+    // total line: both texts share one baseline
+    let (line_rect, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 44.0), Sense::hover());
+    let painter = ui.painter();
+    let big = painter.layout_no_wrap(mib(used), FontId::proportional(40.0), theme.text);
+    let small = painter.layout_no_wrap(
+        format!("of {} in use", mib(total)),
+        FontId::proportional(15.0),
+        theme.muted,
+    );
+    // ascent is roughly 80 percent of the line box for both sizes
+    let baseline = line_rect.min.y + big.size().y * 0.8;
+    painter.galley(
+        egui::pos2(line_rect.min.x, baseline - big.size().y * 0.8),
+        big.clone(),
+        theme.text,
+    );
+    painter.galley(
+        egui::pos2(line_rect.min.x + big.size().x + 8.0, baseline - small.size().y * 0.8),
+        small,
+        theme.muted,
+    );
     ui.add_space(8.0);
 
     properties_row(ui, sample, theme);

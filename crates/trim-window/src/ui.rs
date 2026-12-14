@@ -38,7 +38,8 @@ pub fn draw_hover_actions(
     let padding = 12.0;
     let gap = 8.0;
     let y = row_rect.center().y - btn_height / 2.0;
-    let mut x = actions_rect.min.x;
+    // 8px breathing room between the last data column and the buttons
+    let mut x = actions_rect.min.x + 8.0;
 
     let gid = group_id.to_string();
     let run = |args: &[&str]| {
@@ -104,8 +105,10 @@ pub fn draw_hover_actions(
             Stroke::new(1.0, theme.line),
             egui::StrokeKind::Middle,
         );
+        // nudge down so capital letters look vertically centered: the galley
+        // box includes descender space the labels rarely use
         ui.painter().text(
-            btn_rect.center(),
+            btn_rect.center() + egui::vec2(0.0, 1.0),
             Align2::CENTER_CENTER,
             label,
             FontId::proportional(13.0),
@@ -143,7 +146,7 @@ fn draw_more_menu(ui: &mut Ui, state: &mut RowActionState, theme: &Theme) {
     let anchor = menu.anchor;
     let mut close = false;
 
-    egui::Area::new(egui::Id::new(("more-menu", &gid)))
+    egui::Area::new(ui.make_persistent_id(("more-menu", gid.clone())))
         .fixed_pos(egui::pos2(anchor.min.x, anchor.max.y + 4.0))
         .order(egui::Order::Foreground)
         .show(ui.ctx(), |ui| {
