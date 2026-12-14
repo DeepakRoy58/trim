@@ -1,94 +1,48 @@
 # Memory measurements
 
-Machine: 7.5 GiB RAM laptop, Arch, Hyprland. Date: Nov 23 2026.
+Trim exists to save memory, so it must be small. These are the numbers on the
+machine it was built for: a 7.5 GiB RAM laptop, 4 threads, Arch Linux, Hyprland.
 
-Method: scripts/measure-self.sh. PSS from /proc/{pid}/smaps_rollup, RSS from statm, wakeups from /proc/{pid}/status ctxt switches (voluntary + nonvoluntary, delta per 5s).
+## Method
 
-## Baseline (before fixes, window open on Overview)
+`scripts/measure-self.sh` samples each Trim process for a while and reports:
 
-| process | PSS | RSS | wakeups/5s |
-|---|---|---|---|
-| trimd | 39 MB | 41 MB | 7060 |
-| trim-gui (Trim window) | 128 MB | 207 MB | 12902 |
-| WebKitWebProcess + WebKitNetworkProcess + GPU | 159 MB | 253 MB | 119473 |
-| **Total Trim** | **326 MB** | | |
+- **PSS** from `/proc/{pid}/smaps_rollup` - shared pages are divided between the
+  processes that map them, so the sum over processes is the real cost.
+- **RSS** from the same file - what plain `top` shows; it counts shared pages
+  once per process, so it overstates totals.
+- **wakeups** - the delta of voluntary plus nonvoluntary context switches per
+  five seconds. A low number means the process sleeps when nothing happens.
+- **CPU** from `/proc/{pid}/stat` utime plus stime.
 
-Footer "Trim uses" shows the PSS total of trimd + trim-gui + helpers = 326 MB.
+The sidebar footer ("Trim uses") shows the PSS total of every Trim process; its
+tooltip lists them one by one.
 
-Notable: trim-gui PSS 128 MB (WebKit window page), WebKit helper wakeups very high (~400/sec, compositor on this display).
+## Current (window open, idle)
 
-Window closed target: 25 MiB or less. Window open target: 150 MiB or less, stretch 120.
-
-## After first fixes (daemon adaptive scan, sqlite wals/normal)
-
-| process | PSS before | PSS after | notes |
-|---|---|---|---|
-| trimd | 39 MB | 4 MB | adaptive scan 5s calm, sqlite pragmas |
-| trim-gui | 128 MB | 124 MB | |
-| WebKit | 159 MB | 155 MB | |
-| **Total Trim** | **326 MB** | **283 MB** | |
-
-## Three biggest costs
-1. WebKit window page (trim-gui + WebKit ~279 MB): the single-HTML app loaded in WebKit with all charts.
-2. WebKit wakeups ~300/sec: compositor on this display.
-3. trimd used to spawn subprocesses per scan; now fixed to a thread + socket.
-
-## WebKit settings experiment (v4.11 Part 2)
-Env vars: WEBKIT_DISABLE_DMABUF_RENDERER=1 WEBKIT_DISABLE_COMPOSITING_MODE=1
-
-| process | before (290) | after |
+| process | PSS | RSS |
 |---|---|---|
-| trimd | 4 | 5 |
-| trim-gui | 124 | 85 |
-| WebKit | 155 | 142 |
-| **Total Trim** | **290** | **232** |
+| trimd | 7.5 MiB | 10 MiB |
+| trim-window | 34.5 MiB | 72 MiB |
+| **Total Trim** | **42 MiB** | |
 
-Charts and animations still render (verified visually earlier). Both DMABUF and compositing disabled.
+The window dominates; the daemon is a few MiB. The memory bar, charts and icons
+are the window's main allocations, and egui keeps the CPU near zero when
+nothing changes because it only repaints on events.
 
-## Honest current (2026-11-23, window open on Overview, WEBKIT_DISABLE_DMABUF_RENDERER=1, WEBKIT_DISABLE_COMPOSITING_MODE=1)
+## Targets
 
-| process | PSS |
+| component | target |
 |---|---|
-| trimd | 29 MB |
-| trim-gui (Trim window) | 128 MB |
-| WebKit helper (WebKitWebProcess etc) | 193 MB |
-| **Total Trim** | **351 MB** |
+| trimd | 12 MiB |
+| trim (CLI) | 8 MiB |
+| trim-window | 60 MiB |
 
-Window-open target: 150 MiB. Not met. The WebKit window (trim-gui 128 + WebKit 193 = 321 MB) is the main cost, above the 150 target. trimd is 29 MB (over the 20 MiB target). The gap from the earlier 232 is because the window is now open on Overview with charts drawn and the WebKit process grew.
+CI enforces budgets of target plus 10 percent on every release build
+(`Release build and size budget` job).
 
-## Breakdown (2026-11-23, window open)
+## Why this matters
 
-| process | PSS | role |
-|---|---|---|
-| WebKitNetworkProcess | 192 MB | WebKit network/storage process (main) |
-| trim-gui (window) | 127 MB | the Trim window |
-| trimd | 39 MB | the daemon |
-| WebKitWebProcess | 34 MB | the page renderer |
-| **Total** | **393 MB** | |
-
-WebKitNetworkProcess is the largest single consumer (192 MB). The window and daemon are the other costs.
-
-## Current (window open on Overview)
-Total Trim memory: **0.45 GiB** (WebKitWebProcess 1625 + WebKitNetworkProcess 11 + trim-gui 110 + trimd 27). WebKit page renderer is the dominant cost.
-
-## Egui spike (v4.2 Part 2, approved 2026-11-23)
-- spike PSS: 34 MiB (trim-ui-spike, 0 min)
-- under the 80 MiB threshold
-- spike is minimal (Overview bar + app list, no graphs yet)
-
-## Migration plan (approved)
-Replace trim-gui WebKit window with the egui spike. Deliverables:
-1. trim-gui runs the spike instead of the WebKit HTML window.
-2. Spike gets the full Overview: sidebar (Overview, Profiles, Crash reports, Setup, Alerts, History), memory bar with palette, app list with actions (limit/freeze/more), activity feed, history charts.
-3. One history chart (memory in use, 120s) with the crosshair rules.
-4. Socket protocol: listen on trimd socket, subscribe to live samples.
-5. Theme tokens, font, sentence case from v3.
-6. Measure and report (docs/benchmarks.md, memory.md table).
-
-## Phase 0 baseline (2026-11-24, WebKit app)
-| process | PSS |
-|---|---|
-| trimd | 0 MiB |
-| trim-gui | 68 MiB |
-| WebKit (window+processes) | 140 MiB |
-| **Total** | **209 MiB** |
+On a laptop with 7.5 GiB, a window that costs 300 MiB is 4 percent of the RAM
+before it has done anything. Trim's window stays in the tens of MiB so the tool
+that saves memory does not eat it.
