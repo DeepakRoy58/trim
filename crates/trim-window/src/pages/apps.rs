@@ -9,20 +9,43 @@ use crate::ui::{self as row_actions, RowActionState};
 
 use super::{draw_text, is_system_service};
 
-pub fn apps(ui: &mut Ui, sample: &Value, theme: &Theme, state: &mut RowActionState) {
+pub fn apps(ui: &mut Ui, sample: &Value, theme: &Theme, state: &mut RowActionState, filter: &mut String) {
     let groups = sample["app_groups"].as_array().cloned().unwrap_or_default();
 
-    // filter input
+    // filter input: the text lives in the app state so it survives frames
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 8.0;
         ui.label(RichText::new("Filter").size(13.0).color(theme.muted));
-        let mut text = String::new();
-        let edit = egui::TextEdit::singleline(&mut text)
+        let edit = egui::TextEdit::singleline(filter)
             .hint_text("Filter apps")
             .desired_width(240.0);
         let _ = ui.add_sized([240.0, 36.0], edit);
+        if !filter.is_empty() && ui.button("Clear").clicked() {
+            filter.clear();
+        }
     });
     ui.add_space(16.0);
+
+    let needle = filter.trim().to_lowercase();
+    let groups: Vec<Value> = groups
+        .into_iter()
+        .filter(|g| {
+            needle.is_empty()
+                || g["name"]
+                    .as_str()
+                    .unwrap_or("")
+                    .to_lowercase()
+                    .contains(&needle)
+        })
+        .collect();
+    if groups.is_empty() {
+        ui.label(
+            RichText::new("No apps match that filter.")
+                .size(14.0)
+                .color(theme.muted),
+        );
+        return;
+    }
 
     if groups.is_empty() {
         ui.label(

@@ -239,8 +239,8 @@ fn stacked_memory(ui: &mut Ui, samples: &[&Value], min_x: f64, max_x: f64, theme
         "Memory by app"
     };
     painter.text(
-        plot_rect.left_top(),
-        Align2::LEFT_BOTTOM,
+        plot_rect.right_top(),
+        Align2::RIGHT_BOTTOM,
         title,
         FontId::proportional(13.0),
         theme.muted,
@@ -278,7 +278,11 @@ fn tooltip_lines(sample: &Value, series: &[(String, Vec<f64>, Color32)], idx: us
         .map(|d| d.format("%H:%M:%S").to_string())
         .unwrap_or_default();
     lines.push(time);
-    let total: f64 = series.iter().map(|(_, v, _)| v[idx]).sum();
+    let total: f64 = if series.is_empty() {
+        sample["used_mb"].as_f64().unwrap_or(0.0) * 1024.0
+    } else {
+        series.iter().map(|(_, v, _)| v[idx]).sum()
+    };
     lines.push(format!("Total {}", mib(total as u64)));
     for (name, values, _) in series {
         if values[idx] > 0.0 {
@@ -357,6 +361,14 @@ fn legend(ui: &mut Ui, samples: &[&Value], theme: &Theme) {
     ui.label(RichText::new("Apps in timeline").size(13.0).strong().color(theme.muted));
     ui.add_space(4.0);
     let series = app_series(samples);
+    if series.is_empty() {
+        ui.label(
+            RichText::new("The history stores totals only, so no per-app layers yet.")
+                .size(13.0)
+                .color(theme.muted),
+        );
+        return;
+    }
     ui.horizontal_wrapped(|ui| {
         for (name, values, color) in &series {
             let latest = values.last().copied().unwrap_or(0.0);

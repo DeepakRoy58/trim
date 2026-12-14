@@ -25,6 +25,7 @@ pub struct App {
     pub last_journal: Instant,
     pub logo_texture: Option<TextureHandle>,
     pub row_state: RowActionState,
+    pub filter: String,
 }
 
 impl App {
@@ -49,6 +50,7 @@ impl App {
             last_journal: now - Duration::from_secs(5),
             logo_texture,
             row_state: RowActionState::default(),
+            filter: String::new(),
         }
     }
 
@@ -245,7 +247,7 @@ impl App {
                 },
                 1 => {
                     let sample = self.current_sample().unwrap_or(serde_json::Value::Null);
-                    pages::apps(ui, &sample, theme, &mut self.row_state);
+                    pages::apps(ui, &sample, theme, &mut self.row_state, &mut self.filter);
                 }
                 2 => {
                     egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
