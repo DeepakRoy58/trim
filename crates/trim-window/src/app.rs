@@ -249,19 +249,35 @@ impl App {
         egui::CentralPanel::default()
             .frame(frame)
             .show(ui, |ui| match self.page {
-                0 => match self.current_sample() {
-                    Some(sample) => pages::overview(ui, &sample, theme, &mut self.row_state),
-                    None => {
-                        ui.label(
-                            RichText::new("Waiting for trimd to answer.")
-                                .size(14.0)
-                                .color(theme.muted),
-                        );
-                    }
-                },
+                0 => {
+                    egui::ScrollArea::vertical()
+                        .auto_shrink([false, false])
+                        .show(ui, |ui| match self.current_sample() {
+                            Some(sample) => {
+                                pages::overview(ui, &sample, theme, &mut self.row_state)
+                            }
+                            None => {
+                                ui.label(
+                                    RichText::new("Waiting for trimd to answer.")
+                                        .size(14.0)
+                                        .color(theme.muted),
+                                );
+                            }
+                        });
+                }
                 1 => {
                     let sample = self.current_sample().unwrap_or(serde_json::Value::Null);
-                    pages::apps(ui, &sample, theme, &mut self.row_state, &mut self.filter);
+                    egui::ScrollArea::vertical()
+                        .auto_shrink([false, false])
+                        .show(ui, |ui| {
+                            pages::apps(
+                                ui,
+                                &sample,
+                                theme,
+                                &mut self.row_state,
+                                &mut self.filter,
+                            );
+                        });
                 }
                 2 => {
                     egui::ScrollArea::vertical()
