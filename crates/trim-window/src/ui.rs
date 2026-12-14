@@ -172,14 +172,6 @@ fn draw_more_menu(ui: &mut Ui, state: &mut RowActionState, theme: &Theme) {
                         copy_details(&gid);
                         close = true;
                     }
-                    if item(ui, "Always protect", theme).clicked() {
-                        run_trim(&["protect", &gid]);
-                        close = true;
-                    }
-                    if item(ui, "Never touch", theme).clicked() {
-                        run_trim(&["never-touch", &gid]);
-                        close = true;
-                    }
                 });
         });
 
@@ -200,10 +192,6 @@ fn item(ui: &mut Ui, label: &str, theme: &Theme) -> egui::Response {
             .corner_radius(egui::CornerRadius::same(6)),
     );
     response
-}
-
-fn run_trim(args: &[&str]) {
-    let _ = std::process::Command::new("trim").args(args).status();
 }
 
 fn copy_details(group_id: &str) {
