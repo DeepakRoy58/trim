@@ -1,6 +1,6 @@
 // App state and the window shell: sidebar, header bar, content area.
 
-use eframe::egui::{self, ColorImage, Image, RichText, Stroke, TextureHandle};
+use eframe::egui::{self, ColorImage, RichText, Stroke, TextureHandle};
 use std::time::{Duration, Instant};
 use trim_client::fetch;
 
@@ -98,13 +98,32 @@ impl App {
             .resizable(false)
             .frame(frame)
             .show(ui, |ui| {
-                ui.horizontal(|ui| {
-                    if let Some(logo) = &self.logo_texture {
-                        ui.add(Image::new(logo).fit_to_exact_size(egui::Vec2::new(24.0, 24.0)));
-                        ui.add_space(8.0);
-                    }
-                    ui.label(RichText::new("Trim").size(15.0).strong().color(theme.text));
-                });
+                // icon and wordmark share one 24px band and one vertical center
+                let (brand_rect, _) = ui.allocate_exact_size(
+                    egui::vec2(ui.available_width(), 24.0),
+                    egui::Sense::hover(),
+                );
+                let mut brand_x = brand_rect.min.x;
+                if let Some(logo) = &self.logo_texture {
+                    let icon_rect = egui::Rect::from_min_size(
+                        egui::pos2(brand_x, brand_rect.min.y),
+                        egui::vec2(24.0, 24.0),
+                    );
+                    ui.painter().image(
+                        logo.id(),
+                        icon_rect,
+                        egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)),
+                        egui::Color32::WHITE,
+                    );
+                    brand_x += 24.0 + 8.0;
+                }
+                ui.painter().text(
+                    egui::pos2(brand_x, brand_rect.center().y + 1.0),
+                    egui::Align2::LEFT_CENTER,
+                    "Trim",
+                    egui::FontId::proportional(15.0),
+                    theme.text,
+                );
                 ui.add_space(20.0);
 
                 let search = egui::Button::new(RichText::new("Search").size(13.0))
