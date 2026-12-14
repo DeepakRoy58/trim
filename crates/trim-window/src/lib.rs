@@ -2,6 +2,7 @@
 
 pub mod app;
 pub mod columns;
+pub mod icons;
 pub mod instruments;
 pub mod pages;
 pub mod settings;
