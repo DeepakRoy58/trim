@@ -4,4 +4,5 @@ ignore = [
     "RUSTSEC-2026-0370", # zvariant unmaintained (via zbus 4). Tray and notifications; no drop-in replacement yet.
     "RUSTSEC-2026-0543", # chrono unmaintained. Used for timestamps only; replacing it is tracked.
     "RUSTSEC-2026-0459", # SQLite CVE in sqlx's bundled sqlite. Trim only opens its own database under the user state dir.
+    "RUSTSEC-2023-0071", # rsa via an optional transitive dep; not linked, no fixed version, no RSA use.
 ]
