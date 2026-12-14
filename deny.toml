@@ -12,6 +12,7 @@ ignore = [
     { id = "RUSTSEC-2026-0370", reason = "zvariant unmaintained via zbus 4; tray and notifications; no drop-in replacement yet" },
     { id = "RUSTSEC-2026-0543", reason = "chrono unmaintained; timestamps only; replacement tracked" },
     { id = "RUSTSEC-2026-0459", reason = "SQLite CVE in sqlx bundled sqlite; Trim only opens its own database in the user state dir" },
+    { id = "RUSTSEC-2023-0071", reason = "rsa via an optional transitive dep; not linked, no fixed version, no RSA use" },
 ]
 
 [licenses]
