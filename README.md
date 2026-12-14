@@ -132,9 +132,14 @@ this license lets you use, modify, and share trim freely. it requires that you g
 you can read the full text at <https://blueoakcouncil.org/license/1.0.0>.
  
 ## build and run
- 
+
 ```bash
-# build everything
+# install the window as one file (AppImage, no build needed)
+curl -L -o Trim.AppImage https://github.com/DeepakRoy58/trim/releases/latest/download/Trim-x86_64.AppImage
+chmod +x Trim.AppImage
+./Trim.AppImage
+
+# or build everything
 cargo build --workspace --release
  
 # run the daemon (usually as a systemd user service)
@@ -144,7 +149,7 @@ cargo build --workspace --release
 ./target/release/trim
  
 # open the window
-./target/release/trim-gui
+./target/release/trim-window
  
 # quick commands
 ./target/release/trim status
