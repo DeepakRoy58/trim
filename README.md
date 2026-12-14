@@ -134,10 +134,8 @@ you can read the full text at <https://blueoakcouncil.org/license/1.0.0>.
 ## build and run
 
 ```bash
-# install the window as one file (AppImage, no build needed)
+# download the window as one file (AppImage, no build needed)
 curl -L -o Trim.AppImage https://github.com/DeepakRoy58/trim/releases/latest/download/Trim-x86_64.AppImage
-chmod +x Trim.AppImage
-./Trim.AppImage
 
 # or build everything
 cargo build --workspace --release
