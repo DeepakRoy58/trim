@@ -229,7 +229,13 @@ pub fn draw_hover_actions(
                             format!("error {e}")
                         }
                     };
-                    log_click(label, "wake", &group_id, &reply, started.elapsed().as_millis());
+                    log_click(
+                        label,
+                        "wake",
+                        &group_id,
+                        &reply,
+                        started.elapsed().as_millis(),
+                    );
                 }
                 Act::Close => {
                     let started = Instant::now();
@@ -244,7 +250,13 @@ pub fn draw_hover_actions(
                             format!("error {e}")
                         }
                     };
-                    log_click(label, "close", &group_id, &reply, started.elapsed().as_millis());
+                    log_click(
+                        label,
+                        "close",
+                        &group_id,
+                        &reply,
+                        started.elapsed().as_millis(),
+                    );
                 }
                 Act::Uncap => {
                     let started = Instant::now();
@@ -258,7 +270,13 @@ pub fn draw_hover_actions(
                             format!("error {e}")
                         }
                     };
-                    log_click(label, "unwrap", &group_id, &reply, started.elapsed().as_millis());
+                    log_click(
+                        label,
+                        "unwrap",
+                        &group_id,
+                        &reply,
+                        started.elapsed().as_millis(),
+                    );
                 }
             }
             ui.ctx().request_repaint();
@@ -281,7 +299,6 @@ pub fn draw_hover_actions(
     }
 }
 
-
 fn draw_limit_popover(ui: &mut Ui, state: &mut RowActionState, theme: &Theme) {
     let Some(mut pop) = state.limit_pop.take() else {
         return;
@@ -290,7 +307,10 @@ fn draw_limit_popover(ui: &mut Ui, state: &mut RowActionState, theme: &Theme) {
     let mut cancel = false;
 
     egui::Area::new(ui.make_persistent_id(("limit-pop", pop.group_id.clone())))
-        .fixed_pos(egui::pos2(pop.anchor.min.x.min(ui.ctx().content_rect().max.x - 330.0), pop.anchor.max.y + 4.0))
+        .fixed_pos(egui::pos2(
+            pop.anchor.min.x.min(ui.ctx().content_rect().max.x - 330.0),
+            pop.anchor.max.y + 4.0,
+        ))
         .order(egui::Order::Foreground)
         .show(ui.ctx(), |ui| {
             let frame = egui::Frame::default()
@@ -414,7 +434,13 @@ fn draw_limit_popover(ui: &mut Ui, state: &mut RowActionState, theme: &Theme) {
                 format!("error {e}")
             }
         };
-        log_click("Limit", "limit", &pop.group_id, &reply, started.elapsed().as_millis());
+        log_click(
+            "Limit",
+            "limit",
+            &pop.group_id,
+            &reply,
+            started.elapsed().as_millis(),
+        );
         return;
     }
     if !cancel {
@@ -432,7 +458,10 @@ fn draw_freeze_popover(ui: &mut Ui, state: &mut RowActionState, theme: &Theme) {
     let recommend_reclaim = pop.pressure >= 5.0;
 
     egui::Area::new(ui.make_persistent_id(("freeze-pop", pop.group_id.clone())))
-        .fixed_pos(egui::pos2(pop.anchor.min.x.min(ui.ctx().content_rect().max.x - 330.0), pop.anchor.max.y + 4.0))
+        .fixed_pos(egui::pos2(
+            pop.anchor.min.x.min(ui.ctx().content_rect().max.x - 330.0),
+            pop.anchor.max.y + 4.0,
+        ))
         .order(egui::Order::Foreground)
         .show(ui.ctx(), |ui| {
             egui::Frame::default()
@@ -449,12 +478,9 @@ fn draw_freeze_popover(ui: &mut Ui, state: &mut RowActionState, theme: &Theme) {
                             .color(theme.text),
                     );
                     ui.label(
-                        egui::RichText::new(format!(
-                            "Memory pressure is {:.1}%.",
-                            pop.pressure
-                        ))
-                        .size(13.0)
-                        .color(theme.muted),
+                        egui::RichText::new(format!("Memory pressure is {:.1}%.", pop.pressure))
+                            .size(13.0)
+                            .color(theme.muted),
                     );
                     ui.add_space(8.0);
                     if reclaim_available {
@@ -469,7 +495,10 @@ fn draw_freeze_popover(ui: &mut Ui, state: &mut RowActionState, theme: &Theme) {
                         .fill(theme.text)
                         .stroke(Stroke::NONE)
                         .corner_radius(egui::CornerRadius::same(6));
-                        if ui.add_sized([ui.available_width(), 28.0], primary).clicked() {
+                        if ui
+                            .add_sized([ui.available_width(), 28.0], primary)
+                            .clicked()
+                        {
                             choice = Some(true);
                         }
                     }
@@ -478,13 +507,15 @@ fn draw_freeze_popover(ui: &mut Ui, state: &mut RowActionState, theme: &Theme) {
                     } else {
                         "Freeze only (recommended)"
                     };
-                    let secondary = egui::Button::new(
-                        egui::RichText::new(label).size(13.0).color(theme.text),
-                    )
-                    .fill(egui::Color32::TRANSPARENT)
-                    .stroke(Stroke::new(1.0, theme.line))
-                    .corner_radius(egui::CornerRadius::same(6));
-                    if ui.add_sized([ui.available_width(), 28.0], secondary).clicked() {
+                    let secondary =
+                        egui::Button::new(egui::RichText::new(label).size(13.0).color(theme.text))
+                            .fill(egui::Color32::TRANSPARENT)
+                            .stroke(Stroke::new(1.0, theme.line))
+                            .corner_radius(egui::CornerRadius::same(6));
+                    if ui
+                        .add_sized([ui.available_width(), 28.0], secondary)
+                        .clicked()
+                    {
                         choice = Some(false);
                     }
                     ui.add_space(4.0);
@@ -499,7 +530,10 @@ fn draw_freeze_popover(ui: &mut Ui, state: &mut RowActionState, theme: &Theme) {
                     .fill(egui::Color32::TRANSPARENT)
                     .stroke(Stroke::new(1.0, theme.line))
                     .corner_radius(egui::CornerRadius::same(6));
-                    if ui.add_sized([ui.available_width(), 28.0], cancel_btn).clicked() {
+                    if ui
+                        .add_sized([ui.available_width(), 28.0], cancel_btn)
+                        .clicked()
+                    {
                         cancel = true;
                     }
                 });
@@ -537,7 +571,13 @@ fn draw_freeze_popover(ui: &mut Ui, state: &mut RowActionState, theme: &Theme) {
                 format!("error {e}")
             }
         };
-        log_click("Freeze", "freeze", &pop.group_id, &reply, started.elapsed().as_millis());
+        log_click(
+            "Freeze",
+            "freeze",
+            &pop.group_id,
+            &reply,
+            started.elapsed().as_millis(),
+        );
         return;
     }
     if !cancel {
@@ -554,12 +594,19 @@ fn parse_size(text: &str) -> Option<u64> {
     let text = text.trim();
     let lower = text.to_lowercase();
     if let Some(n) = lower.strip_suffix("gib") {
-        return n.trim().parse::<f64>().ok().map(|v| (v * 1024.0 * 1024.0) as u64);
+        return n
+            .trim()
+            .parse::<f64>()
+            .ok()
+            .map(|v| (v * 1024.0 * 1024.0) as u64);
     }
     if let Some(n) = lower.strip_suffix("mib") {
         return n.trim().parse::<f64>().ok().map(|v| (v * 1024.0) as u64);
     }
-    lower.parse::<f64>().ok().map(|v| (v * 1024.0 * 1024.0) as u64)
+    lower
+        .parse::<f64>()
+        .ok()
+        .map(|v| (v * 1024.0 * 1024.0) as u64)
 }
 
 fn draw_more_menu(ui: &mut Ui, state: &mut RowActionState, theme: &Theme) {
@@ -603,7 +650,13 @@ fn draw_more_menu(ui: &mut Ui, state: &mut RowActionState, theme: &Theme) {
                                 format!("error {e}")
                             }
                         };
-                        log_click("Force quit now", "close", &gid, &reply, started.elapsed().as_millis());
+                        log_click(
+                            "Force quit now",
+                            "close",
+                            &gid,
+                            &reply,
+                            started.elapsed().as_millis(),
+                        );
                         close = true;
                     }
                     if item(ui, "Copy details", theme).clicked() {
@@ -646,7 +699,9 @@ fn find_group(group_id: &str) -> Option<Value> {
 }
 
 fn current_pids(group_id: &str) -> Vec<u32> {
-    find_group(group_id).map(|g| pids_of(&g)).unwrap_or_default()
+    find_group(group_id)
+        .map(|g| pids_of(&g))
+        .unwrap_or_default()
 }
 
 fn copy_details(group_id: &str) {
