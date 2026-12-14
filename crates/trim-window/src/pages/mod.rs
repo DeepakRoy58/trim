@@ -1,6 +1,7 @@
 // The pages of the window. Every number comes from the kernel or the daemon.
 
 pub mod apps;
+pub mod command;
 pub mod crash;
 pub mod health;
 pub mod overview;
@@ -8,6 +9,7 @@ pub mod settings;
 pub mod timeline;
 
 pub use apps::apps;
+pub use command::{command_menu, Command, CommandState};
 pub use crash::crash_reports;
 pub use health::health;
 pub use overview::overview;

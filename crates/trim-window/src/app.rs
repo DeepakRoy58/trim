@@ -26,6 +26,7 @@ pub struct App {
     pub logo_texture: Option<TextureHandle>,
     pub row_state: RowActionState,
     pub filter: String,
+    pub command: pages::CommandState,
     /// full samples seen while the window is open, for the timeline layers
     pub live_history: Vec<serde_json::Value>,
 }
@@ -53,6 +54,7 @@ impl App {
             logo_texture,
             row_state: RowActionState::default(),
             filter: String::new(),
+            command: pages::CommandState::default(),
             live_history: Vec::new(),
         }
     }
@@ -146,7 +148,7 @@ impl App {
                     .stroke(Stroke::new(1.0, theme.line))
                     .fill(theme.ground);
                 if ui.add_sized([ui.available_width(), 36.0], search).clicked() {
-                    // command menu comes later
+                    self.command.open = true;
                 }
                 ui.add_space(12.0);
 
@@ -289,6 +291,10 @@ impl eframe::App for App {
         self.refresh(ui.ctx());
         let theme = Theme::from_ctx(ui.ctx());
 
+        if ui.ctx().input(|i| i.key_pressed(egui::Key::K) && i.modifiers.ctrl) {
+            self.command.open = !self.command.open;
+        }
+
         let window_width = ui.ctx().content_rect().width();
         let sidebar_width = if window_width < 1100.0 {
             crate::columns::SIDEBAR_NARROW
@@ -307,6 +313,21 @@ impl eframe::App for App {
 
         if self.settings_open {
             pages::settings_dialog(ui, &mut self.settings_open, &theme);
+        }
+
+        if let Some(command) = pages::command_menu(ui, &mut self.command, &theme) {
+            match command {
+                pages::Command::GoTo(page) => self.page = page,
+                pages::Command::Pause => {
+                    let ok = trim_client::fetch("pause").is_some();
+                    self.row_state.say(if ok { "Trim paused for 1 hour." } else { "Could not pause Trim: daemon not answering." });
+                }
+                pages::Command::Resume => {
+                    let ok = trim_client::fetch("resume").is_some();
+                    self.row_state.say(if ok { "Trim resumed." } else { "Could not resume Trim: daemon not answering." });
+                }
+                pages::Command::Settings => self.settings_open = true,
+            }
         }
 
         if let Some(msg) = self.row_state.live_toast().map(str::to_string) {
