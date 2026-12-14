@@ -158,42 +158,6 @@ impl App {
                 );
                 ui.add_space(20.0);
 
-                // Search button: label left, shortcut hint right
-                let (search_rect, search) = ui.allocate_exact_size(
-                    egui::vec2(ui.available_width(), 36.0),
-                    egui::Sense::click(),
-                );
-                let painter = ui.painter();
-                painter.rect_filled(
-                    search_rect,
-                    6.0,
-                    if search.hovered() { theme.hover } else { theme.ground },
-                );
-                painter.rect_stroke(
-                    search_rect,
-                    6.0,
-                    Stroke::new(1.0, theme.line),
-                    egui::StrokeKind::Middle,
-                );
-                painter.text(
-                    egui::pos2(search_rect.min.x + 12.0, search_rect.center().y + 1.0),
-                    egui::Align2::LEFT_CENTER,
-                    "Search",
-                    egui::FontId::proportional(13.0),
-                    theme.text,
-                );
-                painter.text(
-                    egui::pos2(search_rect.max.x - 12.0, search_rect.center().y + 1.0),
-                    egui::Align2::RIGHT_CENTER,
-                    "Ctrl K",
-                    egui::FontId::proportional(13.0),
-                    theme.muted,
-                );
-                if search.clicked() {
-                    self.command.open = true;
-                }
-                ui.add_space(12.0);
-
                 for (index, name) in PAGES.iter().enumerate() {
                     let selected = self.page == index;
                     let badge = match index {
