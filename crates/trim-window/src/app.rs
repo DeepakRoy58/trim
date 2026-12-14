@@ -63,10 +63,9 @@ impl App {
     }
 
     fn load_logo(ctx: &egui::Context) -> Option<TextureHandle> {
-        let icon_path = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-            .join("../../assets/icons/icon.png");
-        let bytes = std::fs::read(&icon_path).ok()?;
-        let image = image::load_from_memory(&bytes).ok()?;
+        // embedded so installed and AppImage builds still find it
+        let bytes = include_bytes!("../../../assets/icons/icon.png");
+        let image = image::load_from_memory(bytes).ok()?;
         let rgba = image.to_rgba8();
         let (width, height) = rgba.dimensions();
         let color_image =
