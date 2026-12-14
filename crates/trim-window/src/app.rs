@@ -26,6 +26,8 @@ pub struct App {
     pub logo_texture: Option<TextureHandle>,
     pub row_state: RowActionState,
     pub filter: String,
+    /// full samples seen while the window is open, for the timeline layers
+    pub live_history: Vec<serde_json::Value>,
 }
 
 impl App {
@@ -51,6 +53,7 @@ impl App {
             logo_texture,
             row_state: RowActionState::default(),
             filter: String::new(),
+            live_history: Vec::new(),
         }
     }
 
@@ -72,6 +75,13 @@ impl App {
         if self.last_sample.elapsed() >= Duration::from_secs(1) {
             self.last_sample = Instant::now();
             self.sample = fetch("sample");
+            if let Some(sample) = &self.sample {
+                self.live_history.push(sample.clone());
+                // 15 minutes at one per second
+                if self.live_history.len() > 900 {
+                    self.live_history.remove(0);
+                }
+            }
         }
         if self.last_history.elapsed() >= Duration::from_secs(5) {
             self.last_history = Instant::now();
@@ -251,7 +261,12 @@ impl App {
                 }
                 2 => {
                     egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
-                        pages::timeline(ui, &self.history, &self.journal, theme, &mut self.row_state);
+                        let history = if self.live_history.len() >= 2 {
+                            &self.live_history
+                        } else {
+                            &self.history
+                        };
+                        pages::timeline(ui, history, &self.journal, theme, &mut self.row_state);
                     });
                 }
                 3 => {
