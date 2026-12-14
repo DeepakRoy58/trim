@@ -1,22 +1,72 @@
 // Timeline: stall strip, stacked per-app memory and action markers on one
-// x axis and one coordinate system.
+// x axis and one coordinate system. Input is a compact point history, never
+// the full daemon samples, so memory stays flat.
 
-use egui::{Align2, Color32, FontId, Rect, RichText, Sense, Stroke, Ui, Vec2};
+use egui::{Align2, FontId, Rect, RichText, Sense, Stroke, Ui, Vec2};
 use serde_json::Value;
 
-use super::{draw_text, mib};
+use super::mib;
 use crate::theme::Theme;
 use crate::ui::RowActionState;
 
 const GUTTER: f32 = 56.0;
 const RIGHT: f32 = 8.0;
 
-/// Live daemon samples use ts_ms, the on-disk history uses ts.
-fn ts_of(sample: &Value) -> f64 {
-    sample["ts"]
-        .as_f64()
-        .or_else(|| sample["ts_ms"].as_f64())
-        .unwrap_or(0.0)
+/// One timeline sample: timestamp, memory numbers and per-app sizes only.
+#[derive(Clone, Default)]
+pub struct Point {
+    pub ts: f64,
+    pub used_kb: f64,
+    pub stall_s: f64,
+    pub apps: Vec<(String, u64)>,
+}
+
+impl Point {
+    /// From a live daemon sample (ts_ms, mem, app_groups).
+    pub fn from_sample(sample: &Value) -> Self {
+        let total = sample["mem"]["total_kb"].as_u64().unwrap_or(0);
+        let avail = sample["mem"]["available_kb"].as_u64().unwrap_or(total);
+        let used = match sample["mem"]["total_kb"].as_u64() {
+            Some(_) => (total.saturating_sub(avail)) as f64,
+            None => sample["used_mb"].as_f64().unwrap_or(0.0) * 1024.0,
+        };
+        let apps = sample["app_groups"]
+            .as_array()
+            .map(|groups| {
+                groups
+                    .iter()
+                    .filter_map(|g| {
+                        Some((
+                            g["name"].as_str()?.to_string(),
+                            g["pss_kb"].as_u64().unwrap_or(0),
+                        ))
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        Self {
+            ts: sample["ts_ms"]
+                .as_f64()
+                .or_else(|| sample["ts"].as_f64())
+                .unwrap_or(0.0),
+            used_kb: used,
+            stall_s: sample["stall_s"].as_f64().unwrap_or(0.0),
+            apps,
+        }
+    }
+
+    /// From an on-disk history entry (ts, used_mb, no app groups).
+    pub fn from_history(sample: &Value) -> Self {
+        Self {
+            ts: sample["ts"]
+                .as_f64()
+                .or_else(|| sample["ts_ms"].as_f64())
+                .unwrap_or(0.0),
+            used_kb: sample["used_mb"].as_f64().unwrap_or(0.0) * 1024.0,
+            stall_s: sample["stall_s"].as_f64().unwrap_or(0.0),
+            apps: Vec::new(),
+        }
+    }
 }
 
 struct Plot {
@@ -38,15 +88,19 @@ impl Plot {
 
 pub fn timeline(
     ui: &mut Ui,
+    live: &[Point],
     history: &[Value],
     journal: &[trim_core::journal::Entry],
     theme: &Theme,
     state: &mut RowActionState,
 ) {
-    let samples: Vec<&Value> = history
-        .iter()
-        .filter(|s| s["ts"].as_f64().is_some() || s["ts_ms"].as_f64().is_some())
-        .collect();
+    // prefer what this window recorded itself, fall back to the daemon totals
+    let points: Vec<Point> = if live.len() >= 2 {
+        live.to_vec()
+    } else {
+        history.iter().map(Point::from_history).collect()
+    };
+    let samples: Vec<&Point> = points.iter().filter(|p| p.ts > 0.0).collect();
     if samples.len() < 2 {
         ui.label(
             RichText::new("The black box is still filling up.")
@@ -56,8 +110,8 @@ pub fn timeline(
         return;
     }
 
-    let data_min = ts_of(samples.first().unwrap());
-    let data_max = ts_of(samples.last().unwrap()).max(data_min + 1.0);
+    let data_min = samples.first().unwrap().ts;
+    let data_max = samples.last().unwrap().ts.max(data_min + 1.0);
     let (min_x, max_x) = state
         .timeline_range
         .map(|(a, b)| (a.max(data_min), b.min(data_max)))
@@ -71,32 +125,20 @@ pub fn timeline(
     ui.add_space(12.0);
     markers(ui, journal, min_x, max_x, theme);
     ui.add_space(12.0);
-    legend(ui, &samples, theme, state);
+    legend(ui, &samples, theme);
 }
 
-fn range_chips(
-    ui: &mut Ui,
-    data_min: f64,
-    data_max: f64,
-    state: &mut RowActionState,
-    theme: &Theme,
-) {
+fn range_chips(ui: &mut Ui, data_min: f64, data_max: f64, state: &mut RowActionState, theme: &Theme) {
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 8.0;
-        let span = (data_max - data_min).max(1.0);
         for (label, secs) in [
-            ("5 min", 300.0),
+            ("5 min", 300.0_f64),
             ("15 min", 900.0),
             ("1 hour", 3600.0),
             ("6 hours", 21600.0),
             ("24 hours", 86400.0),
             ("7 days", 604800.0),
         ] {
-            let selected = state
-                .timeline_range
-                .map(|(_, b)| (b - (b - span.min(secs * 1000.0))).is_finite())
-                .unwrap_or(false);
-            let _ = selected;
             let chip = egui::Button::new(egui::RichText::new(label).size(13.0).color(theme.muted))
                 .fill(theme.raised)
                 .stroke(Stroke::new(1.0, theme.line))
@@ -107,14 +149,10 @@ fn range_chips(
             }
         }
         if state.timeline_range.is_some() {
-            let live = egui::Button::new(
-                egui::RichText::new("Back to live")
-                    .size(13.0)
-                    .color(theme.text),
-            )
-            .fill(theme.hover)
-            .stroke(Stroke::new(1.0, theme.line))
-            .corner_radius(egui::CornerRadius::same(6));
+            let live = egui::Button::new(egui::RichText::new("Back to live").size(13.0).color(theme.text))
+                .fill(theme.hover)
+                .stroke(Stroke::new(1.0, theme.line))
+                .corner_radius(egui::CornerRadius::same(6));
             if ui.add_sized([96.0, 24.0], live).clicked() {
                 state.timeline_range = None;
             }
@@ -160,7 +198,6 @@ fn handle_view_input(
         b += shift;
         state.timeline_range = Some((a, b));
     }
-    // clamp panning to the data
     if let Some((a, b)) = state.timeline_range {
         let span = b - a;
         let clamped_a = a.clamp(data_min, (data_max - span).max(data_min));
@@ -187,28 +224,15 @@ fn card(ui: &mut Ui, height: f32, theme: &Theme) -> (Rect, Rect) {
     (rect, plot)
 }
 
-fn stalls(ui: &mut Ui, samples: &[&Value], min_x: f64, max_x: f64, theme: &Theme) {
+fn stalls(ui: &mut Ui, samples: &[&Point], min_x: f64, max_x: f64, theme: &Theme) {
     let (rect, plot) = card(ui, 60.0, theme);
     let painter = ui.painter_at(rect);
-    let max_y = samples
-        .iter()
-        .map(|s| s["stall_s"].as_f64().unwrap_or(0.0))
-        .fold(1.0_f64, f64::max);
-    let plot = Plot {
-        rect: plot,
-        min_x,
-        max_x,
-    };
+    let max_y = samples.iter().map(|p| p.stall_s).fold(1.0_f64, f64::max);
+    let plot = Plot { rect: plot, min_x, max_x };
 
     let points: Vec<egui::Pos2> = samples
         .iter()
-        .map(|s| {
-            let t = ts_of(s);
-            egui::pos2(
-                plot.x(t),
-                plot.y(s["stall_s"].as_f64().unwrap_or(0.0), max_y),
-            )
-        })
+        .map(|p| egui::pos2(plot.x(p.ts), plot.y(p.stall_s, max_y)))
         .collect();
     for pair in points.windows(2) {
         painter.line_segment([pair[0], pair[1]], Stroke::new(1.5, theme.warning));
@@ -229,35 +253,23 @@ fn stalls(ui: &mut Ui, samples: &[&Value], min_x: f64, max_x: f64, theme: &Theme
     );
 }
 
-fn app_series(samples: &[&Value]) -> Vec<(String, Vec<f64>, Color32)> {
-    // names by latest sample, ordered by size
-    let mut latest: Vec<(String, u64)> = Vec::new();
-    if let Some(last) = samples.last() {
-        if let Some(groups) = last["app_groups"].as_array() {
-            for g in groups {
-                latest.push((
-                    g["name"].as_str().unwrap_or("?").to_string(),
-                    g["pss_kb"].as_u64().unwrap_or(0),
-                ));
-            }
-        }
-    }
+fn app_series(samples: &[&Point]) -> Vec<(String, Vec<f64>, egui::Color32)> {
+    let mut latest: Vec<(String, u64)> = samples
+        .last()
+        .map(|p| p.apps.clone())
+        .unwrap_or_default();
     latest.sort_by_key(|(_, kb)| std::cmp::Reverse(*kb));
     latest.truncate(8);
     let mut out = Vec::new();
     for (idx, (name, _)) in latest.iter().enumerate() {
         let series: Vec<f64> = samples
             .iter()
-            .map(|s| {
-                s["app_groups"]
-                    .as_array()
-                    .and_then(|groups| {
-                        groups
-                            .iter()
-                            .find(|g| g["name"].as_str() == Some(name.as_str()))
-                            .and_then(|g| g["pss_kb"].as_u64())
-                    })
-                    .unwrap_or(0) as f64
+            .map(|p| {
+                p.apps
+                    .iter()
+                    .find(|(n, _)| n == name)
+                    .map(|(_, kb)| *kb as f64)
+                    .unwrap_or(0.0)
             })
             .collect();
         let color = crate::theme::APP_COLORS_DARK[idx % crate::theme::APP_COLORS_DARK.len()];
@@ -268,62 +280,35 @@ fn app_series(samples: &[&Value]) -> Vec<(String, Vec<f64>, Color32)> {
 
 fn stacked_memory(
     ui: &mut Ui,
-    samples: &[&Value],
+    samples: &[&Point],
     min_x: f64,
     max_x: f64,
     theme: &Theme,
     state: &mut RowActionState,
 ) {
     let (rect, plot_rect) = card(ui, 240.0, theme);
-    let response = ui.interact(
-        rect,
-        ui.auto_id_with("timeline-plot"),
-        Sense::click_and_drag(),
-    );
-    let data_min = samples.first().map(|s| ts_of(s)).unwrap_or(0.0);
-    let data_max = samples.last().map(|s| ts_of(s)).unwrap_or(1.0);
+    let response = ui.interact(rect, ui.auto_id_with("timeline-plot"), Sense::click_and_drag());
+    let data_min = samples.first().map(|p| p.ts).unwrap_or(0.0);
+    let data_max = samples.last().map(|p| p.ts).unwrap_or(1.0);
     handle_view_input(&response, plot_rect, data_min, data_max, state);
     let painter = ui.painter_at(plot_rect);
-    // history samples may carry only used_mb (black box); the live fields are
-    // used when present
+
     let total_kb = samples
         .iter()
-        .filter_map(|s| s["mem"]["total_kb"].as_u64())
-        .next()
-        .map(|t| t as f64)
-        .unwrap_or_else(|| {
-            samples
-                .iter()
-                .map(|s| s["used_mb"].as_f64().unwrap_or(0.0) * 1024.0)
-                .fold(1.0, f64::max)
-        });
-    let plot = Plot {
-        rect: plot_rect,
-        min_x,
-        max_x,
-    };
+        .map(|p| p.used_kb)
+        .fold(1.0_f64, f64::max);
+    let plot = Plot { rect: plot_rect, min_x, max_x };
 
     let series = app_series(samples);
     let mut cumulative = vec![0.0_f64; samples.len()];
-    // used memory: live fields when present, otherwise the black box total
-    let used: Vec<f64> = samples
-        .iter()
-        .map(|s| match s["mem"]["total_kb"].as_u64() {
-            Some(total) => {
-                let avail = s["mem"]["available_kb"].as_u64().unwrap_or(total);
-                (total - avail) as f64
-            }
-            None => s["used_mb"].as_f64().unwrap_or(0.0) * 1024.0,
-        })
-        .collect();
 
     for (name, values, color) in &series {
         if state.expanded.contains(&format!("hidden:{name}")) {
             continue;
         }
         for i in 0..samples.len().saturating_sub(1) {
-            let x0 = plot.x(ts_of(samples[i]));
-            let x1 = plot.x(ts_of(samples[i + 1]));
+            let x0 = plot.x(samples[i].ts);
+            let x1 = plot.x(samples[i + 1].ts);
             let b0 = cumulative[i];
             let b1 = cumulative[i + 1];
             let t0 = b0 + values[i];
@@ -340,34 +325,30 @@ fn stacked_memory(
             cumulative[i] += values[i];
         }
     }
-    // system band: used minus apps. when the history has no per-app groups
-    // this is the whole used area, which is still real data
-    let sys_color = theme.system_segment;
+
+    // system band: used minus apps
     for i in 0..samples.len().saturating_sub(1) {
-        let x0 = plot.x(ts_of(samples[i]));
-        let x1 = plot.x(ts_of(samples[i + 1]));
+        let x0 = plot.x(samples[i].ts);
+        let x1 = plot.x(samples[i + 1].ts);
         let b0 = cumulative[i];
         let b1 = cumulative[i + 1];
-        let t0 = used[i].max(b0);
-        let t1 = used[i + 1].max(b1);
+        let t0 = samples[i].used_kb.max(b0);
+        let t1 = samples[i + 1].used_kb.max(b1);
         let quad = vec![
             egui::pos2(x0, plot.y(b0, total_kb)),
             egui::pos2(x1, plot.y(b1, total_kb)),
             egui::pos2(x1, plot.y(t1, total_kb)),
             egui::pos2(x0, plot.y(t0, total_kb)),
         ];
-        painter.add(egui::Shape::convex_polygon(quad, sys_color, Stroke::NONE));
+        painter.add(egui::Shape::convex_polygon(quad, theme.system_segment, Stroke::NONE));
     }
 
-    // y axis: total at top, zero at bottom
+    // y axis
     for frac in [0.0, 0.5, 1.0] {
         let value = total_kb * frac;
         let y = plot.y(value, total_kb);
         painter.line_segment(
-            [
-                egui::pos2(plot_rect.min.x, y),
-                egui::pos2(plot_rect.max.x, y),
-            ],
+            [egui::pos2(plot_rect.min.x, y), egui::pos2(plot_rect.max.x, y)],
             Stroke::new(1.0, theme.line),
         );
         painter.text(
@@ -396,58 +377,41 @@ fn stacked_memory(
         if plot_rect.contains(pointer) {
             let mut best = 0;
             let mut best_d = f32::MAX;
-            for (i, s) in samples.iter().enumerate() {
-                let d = (plot.x(ts_of(s)) - pointer.x).abs();
+            for (i, p) in samples.iter().enumerate() {
+                let d = (plot.x(p.ts) - pointer.x).abs();
                 if d < best_d {
                     best_d = d;
                     best = i;
                 }
             }
             let sample = samples[best];
-            let x = plot.x(ts_of(sample));
+            let x = plot.x(sample.ts);
             painter.line_segment(
-                [
-                    egui::pos2(x, plot_rect.min.y),
-                    egui::pos2(x, plot_rect.max.y),
-                ],
+                [egui::pos2(x, plot_rect.min.y), egui::pos2(x, plot_rect.max.y)],
                 Stroke::new(1.0, theme.muted),
             );
-            let lines = tooltip_lines(sample, &series, best, total_kb);
-            draw_tooltip(ui, &painter, plot_rect, pointer, &lines, theme);
+            let lines = tooltip_lines(sample, &series, best);
+            draw_tooltip(&painter, plot_rect, pointer, &lines, theme);
         }
     }
-    let _ = draw_text; // keep the import used for future text cells
 }
 
-fn tooltip_lines(
-    sample: &Value,
-    series: &[(String, Vec<f64>, Color32)],
-    idx: usize,
-    total_kb: f64,
-) -> Vec<String> {
+fn tooltip_lines(sample: &Point, series: &[(String, Vec<f64>, egui::Color32)], idx: usize) -> Vec<String> {
     let mut lines = Vec::new();
-    let ts = ts_of(sample) as i64;
-    let time = chrono::DateTime::from_timestamp_millis(ts)
+    let time = chrono::DateTime::from_timestamp_millis(sample.ts as i64)
         .map(|d| d.format("%H:%M:%S").to_string())
         .unwrap_or_default();
     lines.push(time);
-    let total: f64 = if series.is_empty() {
-        sample["used_mb"].as_f64().unwrap_or(0.0) * 1024.0
-    } else {
-        series.iter().map(|(_, v, _)| v[idx]).sum()
-    };
-    lines.push(format!("Total {}", mib(total as u64)));
+    lines.push(format!("Total {}", mib(sample.used_kb as u64)));
     for (name, values, _) in series {
         if values[idx] > 0.0 {
             lines.push(format!("{name} {}", mib(values[idx] as u64)));
         }
     }
-    let _ = total_kb;
     lines
 }
 
 fn draw_tooltip(
-    ui: &Ui,
     painter: &egui::Painter,
     plot: Rect,
     pointer: egui::Pos2,
@@ -457,12 +421,7 @@ fn draw_tooltip(
     let font = FontId::monospace(13.0);
     let widths: Vec<f32> = lines
         .iter()
-        .map(|l| {
-            painter
-                .layout_no_wrap(l.clone(), font.clone(), theme.text)
-                .size()
-                .x
-        })
+        .map(|l| painter.layout_no_wrap(l.clone(), font.clone(), theme.text).size().x)
         .collect();
     let w = widths.iter().fold(0.0_f32, |a, b| a.max(*b)) + 20.0;
     let h = lines.len() as f32 * 18.0 + 12.0;
@@ -475,12 +434,7 @@ fn draw_tooltip(
     }
     let tooltip = Rect::from_min_size(pos, Vec2::new(w, h));
     painter.rect_filled(tooltip, 8.0, theme.ground);
-    painter.rect_stroke(
-        tooltip,
-        8.0,
-        Stroke::new(1.0, theme.line),
-        egui::StrokeKind::Middle,
-    );
+    painter.rect_stroke(tooltip, 8.0, Stroke::new(1.0, theme.line), egui::StrokeKind::Middle);
     for (i, line) in lines.iter().enumerate() {
         painter.text(
             egui::pos2(tooltip.min.x + 10.0, tooltip.min.y + 6.0 + i as f32 * 18.0),
@@ -490,7 +444,6 @@ fn draw_tooltip(
             theme.text,
         );
     }
-    let _ = ui;
 }
 
 fn markers(
@@ -505,11 +458,7 @@ fn markers(
     }
     let (rect, plot_rect) = card(ui, 32.0, theme);
     let painter = ui.painter_at(rect);
-    let plot = Plot {
-        rect: plot_rect,
-        min_x,
-        max_x,
-    };
+    let plot = Plot { rect: plot_rect, min_x, max_x };
     for entry in journal {
         let t = (entry.ts as f64) * 1000.0;
         if t < min_x || t > max_x {
@@ -537,13 +486,8 @@ fn markers(
     );
 }
 
-fn legend(ui: &mut Ui, samples: &[&Value], theme: &Theme, state: &mut RowActionState) {
-    ui.label(
-        RichText::new("Apps in timeline")
-            .size(13.0)
-            .strong()
-            .color(theme.muted),
-    );
+fn legend(ui: &mut Ui, samples: &[&Point], theme: &Theme) {
+    ui.label(RichText::new("Apps in timeline").size(13.0).strong().color(theme.muted));
     ui.add_space(4.0);
     let series = app_series(samples);
     if series.is_empty() {
@@ -557,43 +501,23 @@ fn legend(ui: &mut Ui, samples: &[&Value], theme: &Theme, state: &mut RowActionS
     ui.horizontal_wrapped(|ui| {
         for (name, values, color) in &series {
             let latest = values.last().copied().unwrap_or(0.0);
-            let key = format!("hidden:{name}");
-            let hidden = state.expanded.contains(&key);
             egui::Frame::default()
                 .fill(theme.raised)
                 .stroke(Stroke::new(1.0, theme.line))
                 .corner_radius(egui::CornerRadius::same(4))
                 .inner_margin(egui::Margin::symmetric(10, 6))
                 .show(ui, |ui| {
-                    let response = ui
-                        .horizontal(|ui| {
-                            let (r, _) = ui.allocate_exact_size(Vec2::new(10.0, 10.0), Sense::hover());
-                            ui.painter().rect_filled(
-                                r,
-                                2.0,
-                                if hidden { theme.muted } else { *color },
-                            );
-                            let text = if hidden {
-                                RichText::new(name).size(13.0).color(theme.muted)
-                            } else {
-                                RichText::new(name).size(13.0).color(theme.text)
-                            };
-                            ui.label(text);
-                            ui.label(
-                                RichText::new(mib(latest as u64))
-                                    .size(13.0)
-                                    .monospace()
-                                    .color(theme.muted),
-                            );
-                        })
-                        .response;
-                    if response.interact(Sense::click()).clicked() {
-                        if hidden {
-                            state.expanded.remove(&key);
-                        } else {
-                            state.expanded.insert(key.clone());
-                        }
-                    }
+                    ui.horizontal(|ui| {
+                        let (r, _) = ui.allocate_exact_size(Vec2::new(10.0, 10.0), Sense::hover());
+                        ui.painter().rect_filled(r, 2.0, *color);
+                        ui.label(RichText::new(name).size(13.0).color(theme.text));
+                        ui.label(
+                            RichText::new(mib(latest as u64))
+                                .size(13.0)
+                                .monospace()
+                                .color(theme.muted),
+                        );
+                    });
                 });
         }
     });
