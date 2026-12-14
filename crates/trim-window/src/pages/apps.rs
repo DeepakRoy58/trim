@@ -48,7 +48,7 @@ fn header(ui: &mut Ui, cols: &[Column], rects: &[Rect], width: f32, theme: &Them
     let (header_rect, _) = ui.allocate_exact_size(Vec2::new(width, HEADER_HEIGHT), Sense::hover());
     for (col, rect) in cols.iter().zip(rects.iter()) {
         let cell = Rect::from_min_size(
-            egui::pos2(rect.min.x, header_rect.min.y),
+            egui::pos2(header_rect.min.x + rect.min.x, header_rect.min.y),
             Vec2::new(rect.width(), HEADER_HEIGHT),
         );
         let align = match col.align {
@@ -70,14 +70,15 @@ fn row(ui: &mut Ui, group: &Value, cols: &[Column], rects: &[Rect], width: f32, 
     let group_id = group["group_id"].as_str().unwrap_or("").to_string();
 
     let (row_rect, _) = ui.allocate_exact_size(Vec2::new(width, APPS_ROW_HEIGHT), Sense::hover());
-    let response = ui.interact(row_rect, ui.auto_id_with(group_id.clone()), Sense::hover());
-    if response.hovered() {
+    let _response = ui.interact(row_rect, ui.auto_id_with(group_id.clone()), Sense::hover());
+    let hovered = ui.rect_contains_pointer(row_rect);
+    if hovered {
         ui.painter().rect_filled(row_rect, 0.0, theme.hover);
     }
 
     for (col, rect) in cols.iter().zip(rects.iter()) {
         let cell = Rect::from_min_size(
-            egui::pos2(rect.min.x, row_rect.min.y),
+            egui::pos2(row_rect.min.x + rect.min.x, row_rect.min.y),
             Vec2::new(rect.width(), APPS_ROW_HEIGHT),
         );
         match col.id {
@@ -110,9 +111,9 @@ fn row(ui: &mut Ui, group: &Value, cols: &[Column], rects: &[Rect], width: f32, 
         }
     }
 
-    if response.hovered() && !is_sys {
+    if hovered && !is_sys {
         let actions_rect = Rect::from_min_size(
-            egui::pos2(width - 220.0, row_rect.min.y),
+            egui::pos2(row_rect.min.x + width - 220.0, row_rect.min.y),
             Vec2::new(220.0, APPS_ROW_HEIGHT),
         );
         row_actions::draw_hover_actions(
