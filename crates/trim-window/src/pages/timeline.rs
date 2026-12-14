@@ -508,9 +508,8 @@ fn legend(ui: &mut Ui, samples: &[&Point], theme: &Theme) {
                 .inner_margin(egui::Margin::symmetric(10, 6))
                 .show(ui, |ui| {
                     ui.horizontal(|ui| {
-                        let (r, _) = ui.allocate_exact_size(Vec2::new(10.0, 10.0), Sense::hover());
-                        ui.painter().rect_filled(r, 2.0, *color);
-                        ui.label(RichText::new(name).size(13.0).color(theme.text));
+                        // the name itself carries the series color: no square dots
+                        ui.label(RichText::new(name).size(13.0).color(*color));
                         ui.label(
                             RichText::new(mib(latest as u64))
                                 .size(13.0)
