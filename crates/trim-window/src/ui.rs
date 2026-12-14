@@ -14,6 +14,7 @@ pub struct RowActionState {
     pub expanded: std::collections::HashSet<String>,
     pub toast: Option<(String, Instant)>,
     pub icons: crate::icons::IconCache,
+    pub behavior_menu: Option<String>,
 }
 
 impl RowActionState {

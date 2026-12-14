@@ -115,7 +115,7 @@ fn row(ui: &mut Ui, group: &Value, cols: &[Column], rects: &[Rect], width: f32, 
                 );
                 draw_text(ui, name, text_cell, Align2::LEFT_CENTER, FontId::proportional(15.0), theme.text);
             }
-            "behavior" => behavior_control(ui, cell, group, theme),
+            "behavior" => behavior_control(ui, cell, group, theme, state),
             "typical" | "peak" => {
                 draw_text(ui, "Learning", cell, Align2::RIGHT_CENTER, FontId::monospace(13.0), theme.muted);
             }
@@ -138,15 +138,24 @@ fn row(ui: &mut Ui, group: &Value, cols: &[Column], rects: &[Rect], width: f32, 
     }
 }
 
-fn behavior_control(ui: &mut Ui, cell: Rect, group: &Value, theme: &Theme) {
+fn behavior_control(
+    ui: &mut Ui,
+    cell: Rect,
+    group: &Value,
+    theme: &Theme,
+    state: &mut RowActionState,
+) {
+    let name = group["name"].as_str().unwrap_or("");
     let focused = group["focused"].as_bool().unwrap_or(false);
-    let protected = group["protected"].as_bool().unwrap_or(false);
-    let label = if protected {
-        "Never touch"
-    } else if focused {
+    let user_kind = trim_core::protected::user_kind(name);
+    let label = if focused {
         "In focus"
     } else {
-        "Automatic"
+        match user_kind.as_deref() {
+            Some("protect") => "Always protect",
+            Some("never") => "Never touch",
+            _ => "Automatic",
+        }
     };
 
     let w = 144.0_f32.min(cell.width() - 16.0);
@@ -155,23 +164,88 @@ fn behavior_control(ui: &mut Ui, cell: Rect, group: &Value, theme: &Theme) {
         Vec2::new(w, 32.0),
     );
     let response = ui.allocate_rect(rect, Sense::click());
-    let bg = if response.hovered() { theme.hover } else { theme.raised };
+    let open = state.behavior_menu.as_deref() == Some(name);
+    let bg = if response.hovered() || open {
+        theme.hover
+    } else {
+        theme.raised
+    };
     ui.painter().rect_filled(rect, 6.0, bg);
     ui.painter().rect_stroke(rect, 6.0, Stroke::new(1.0, theme.line), egui::StrokeKind::Middle);
     ui.painter().text(
-        egui::pos2(rect.min.x + 12.0, rect.center().y),
+        egui::pos2(rect.min.x + 12.0, rect.center().y + 1.0),
         Align2::LEFT_CENTER,
         label,
         FontId::proportional(13.0),
         theme.text,
     );
     ui.painter().text(
-        egui::pos2(rect.max.x - 12.0, rect.center().y),
+        egui::pos2(rect.max.x - 12.0, rect.center().y + 1.0),
         Align2::RIGHT_CENTER,
         "▾",
         FontId::proportional(12.0),
         theme.muted,
     );
+
+    if !response.clicked() {
+        if open {
+            draw_behavior_menu(ui, rect, name, theme, state);
+        }
+        return;
+    }
+    state.behavior_menu = if open { None } else { Some(name.to_string()) };
+}
+
+fn draw_behavior_menu(
+    ui: &mut Ui,
+    anchor: Rect,
+    name: &str,
+    theme: &Theme,
+    state: &mut RowActionState,
+) {
+    let mut chosen: Option<Option<&str>> = None;
+    egui::Area::new(ui.make_persistent_id(("behavior-menu", name)))
+        .fixed_pos(egui::pos2(anchor.min.x, anchor.max.y + 4.0))
+        .order(egui::Order::Foreground)
+        .show(ui.ctx(), |ui| {
+            egui::Frame::default()
+                .fill(theme.raised)
+                .stroke(Stroke::new(1.0, theme.line))
+                .corner_radius(egui::CornerRadius::same(8))
+                .inner_margin(egui::Margin::same(6))
+                .show(ui, |ui| {
+                    ui.set_min_width(160.0);
+                    for (label, kind) in [
+                        ("Automatic", None),
+                        ("Always protect", Some("protect")),
+                        ("Never touch", Some("never")),
+                    ] {
+                        let response = ui.add_sized(
+                            [ui.available_width(), 28.0],
+                            egui::Button::new(
+                                egui::RichText::new(label).size(13.0).color(theme.text),
+                            )
+                            .fill(egui::Color32::TRANSPARENT)
+                            .stroke(Stroke::NONE)
+                            .corner_radius(egui::CornerRadius::same(6)),
+                        );
+                        if response.clicked() {
+                            chosen = Some(kind);
+                        }
+                    }
+                });
+        });
+    if let Some(kind) = chosen {
+        let sentence = match trim_core::protected::set_user_entry(name, kind) {
+            Ok(()) => match kind {
+                Some(k) => format!("{name} is now {} ({k}).", if k == "never" { "never touched" } else { "always protected" }),
+                None => format!("{name} is back to automatic."),
+            },
+            Err(e) => format!("Could not save the choice: {e}"),
+        };
+        state.say(sentence);
+        state.behavior_menu = None;
+    }
 }
 
 /// Apps page title used by the header bar.

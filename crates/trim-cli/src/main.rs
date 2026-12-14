@@ -287,6 +287,25 @@ fn main() -> Result<()> {
                 Err(e) => eprintln!("cannot freeze: {e}"),
             }
         }
+        "protect" | "never-touch" | "unprotect" => {
+            let app = args.get(2).map(|s| s.as_str()).unwrap_or("");
+            if app.is_empty() {
+                println!("usage: trim {cmd} <app>");
+                return Ok(());
+            }
+            let kind = match cmd {
+                "protect" => Some("protect"),
+                "never-touch" => Some("never"),
+                _ => None,
+            };
+            match trim_core::protected::set_user_entry(app, kind) {
+                Ok(()) => match kind {
+                    Some(k) => println!("Trim will never touch {app} ({k})."),
+                    None => println!("{app} is back to automatic."),
+                },
+                Err(e) => eprintln!("cannot save protection: {e}"),
+            }
+        }
         "wake" => {
             let app = args.get(2).map(|s| s.as_str()).unwrap_or("");
             if app.is_empty() {
