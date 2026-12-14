@@ -2,6 +2,7 @@
 name = "trim-window"
 version = "0.1.0"
 edition = "2021"
+license.workspace = true
 
 [dependencies]
 eframe = { version = "0.37", default-features = false, features = ["glow", "wayland", "x11", "default_fonts", "system_fonts"] }
