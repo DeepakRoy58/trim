@@ -39,6 +39,13 @@ so i started building trim. i do not know yet what caused my shutdowns. it might
  
 i first built the window with web technology. it worked, but in btop i saw the web engine alone use 500 to 800 mib at times. for a tool whose whole point is saving memory, that was the wrong foundation. the window is now native rust.
  
+## screenshots
+
+<div align="center">
+  <img src="assets/overview.png" alt="Trim overview" width="820">
+  <img src="assets/crashreports.png" alt="Trim crash reports" width="820">
+</div>
+
 ## what works today
  
 trim is an early alpha. this list is what i have seen working on my own laptop.
