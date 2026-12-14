@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="apps/trim-gui/icons/icon.png" alt="trim logo" width="128" height="128">
+  <img src="assets/icons/icon.png" alt="trim logo" width="128" height="128">
 
   <h1>Trim</h1>
   <p>trim shows which apps are eating your memory, never touches the one you are using, and lets you cap or freeze the rest, so a linux laptop with little memory stays smooth. automatic standby for idle apps is the next big piece.
@@ -16,7 +16,11 @@
   <a href="#build-and-run">build it</a> |
   <a href="#contributing">contributing</a>
 </h5>
- 
+
+```bash
+curl -L -o Trim.AppImage https://github.com/DeepakRoy58/trim/releases/latest/download/Trim-x86_64.AppImage
+```
+
 ## what it is
  
 trim has two parts. a small background service (`trimd`) reads what your computer is doing: how much memory each app really uses, how long apps are waiting for memory, cpu load and temperature. a window shows it as one bar split by app, with a list underneath. from the list you can put a memory cap on an app, freeze it, and undo what you did.
@@ -134,10 +138,7 @@ you can read the full text at <https://blueoakcouncil.org/license/1.0.0>.
 ## build and run
 
 ```bash
-# download the window as one file (AppImage, no build needed)
-curl -L -o Trim.AppImage https://github.com/DeepakRoy58/trim/releases/latest/download/Trim-x86_64.AppImage
-
-# or build everything
+# build everything
 cargo build --workspace --release
  
 # run the daemon (usually as a systemd user service)
