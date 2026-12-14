@@ -29,8 +29,8 @@ pub struct App {
     pub filter: String,
     pub command: pages::CommandState,
     pub settings: Settings,
-    /// full samples seen while the window is open, for the timeline layers
-    pub live_history: Vec<serde_json::Value>,
+    /// compact samples seen while the window is open, for the timeline layers
+    pub live_history: Vec<pages::timeline::Point>,
     /// unseen crash reports for the sidebar badge
     pub crash_unseen: usize,
 }
@@ -81,7 +81,9 @@ impl App {
             self.last_sample = Instant::now();
             self.sample = fetch("sample");
             if let Some(sample) = &self.sample {
-                self.live_history.push(sample.clone());
+                // store only what the timeline draws: names, sizes, totals.
+                // keeping the full samples cost ~150 MiB.
+                self.live_history.push(pages::timeline::Point::from_sample(sample));
                 // 15 minutes at one per second
                 if self.live_history.len() > 900 {
                     self.live_history.remove(0);
@@ -324,12 +326,14 @@ impl App {
                         .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden)
                         .auto_shrink([false, false])
                         .show(ui, |ui| {
-                            let history = if self.live_history.len() >= 2 {
-                                &self.live_history
-                            } else {
-                                &self.history
-                            };
-                            pages::timeline(ui, history, &self.journal, theme, &mut self.row_state);
+                            pages::timeline(
+                                ui,
+                                &self.live_history,
+                                &self.history,
+                                &self.journal,
+                                theme,
+                                &mut self.row_state,
+                            );
                         });
                 }
                 3 => {
