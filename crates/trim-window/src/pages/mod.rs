@@ -20,7 +20,8 @@ pub fn draw_text(
     color: Color32,
 ) {
     let painter = ui.painter();
-    let galley = painter.layout_no_wrap(text.to_string(), font.clone(), color);
+    // painter.text applies the alignment to the galley; painter.galley would
+    // anchor at the top-left corner and push right-aligned text out of its cell
     let pos = match align {
         Align2::LEFT_CENTER => rect.left_center(),
         Align2::RIGHT_CENTER => rect.right_center(),
@@ -29,24 +30,17 @@ pub fn draw_text(
         Align2::RIGHT_TOP => rect.right_top(),
         _ => rect.left_center(),
     };
+    let galley = painter.layout_no_wrap(text.to_string(), font.clone(), color);
     if galley.size().x <= rect.width() {
-        painter.galley(pos, galley, color);
+        painter.text(pos, align, text, font, color);
         return;
     }
     let mut truncated = text.to_string();
     while !truncated.is_empty() {
         let test = format!("{truncated}…");
-        let test_galley = painter.layout_no_wrap(test, font.clone(), color);
+        let test_galley = painter.layout_no_wrap(test.clone(), font.clone(), color);
         if test_galley.size().x <= rect.width() {
-            let test_pos = match align {
-                Align2::LEFT_CENTER => rect.left_center(),
-                Align2::RIGHT_CENTER => rect.right_center(),
-                Align2::CENTER_CENTER => rect.center(),
-                Align2::LEFT_TOP => rect.left_top(),
-                Align2::RIGHT_TOP => rect.right_top(),
-                _ => rect.left_center(),
-            };
-            painter.galley(test_pos, test_galley, color);
+            painter.text(pos, align, &test, font, color);
             return;
         }
         truncated.pop();
