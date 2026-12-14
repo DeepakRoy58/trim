@@ -7,7 +7,7 @@ use crate::columns::{apps_columns, Column, ColumnLayout, APPS_ROW_HEIGHT, HEADER
 use crate::theme::Theme;
 use crate::ui as row_actions;
 
-use super::{draw_text, is_system_service, mib};
+use super::{draw_text, is_system_service};
 
 pub fn apps(ui: &mut Ui, sample: &Value, theme: &Theme) {
     let groups = sample["app_groups"].as_array().cloned().unwrap_or_default();

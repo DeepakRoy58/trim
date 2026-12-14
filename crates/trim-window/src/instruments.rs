@@ -1,14 +1,33 @@
 // UI verification instruments: layout dump, hover diff, click log, assertions.
 
-use egui::{Color32, Rect, Vec2};
+use egui::Rect;
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
+
+/// Serializable rectangle: x, y, width, height.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
+pub struct RectD {
+    pub x: f32,
+    pub y: f32,
+    pub w: f32,
+    pub h: f32,
+}
+
+impl From<Rect> for RectD {
+    fn from(r: Rect) -> Self {
+        Self {
+            x: r.min.x,
+            y: r.min.y,
+            w: r.width(),
+            h: r.height(),
+        }
+    }
+}
 
 /// Stable ID for every cell, widget and text
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct LayoutNode {
     pub id: String,
-    pub rect: Rect,
+    pub rect: RectD,
     pub text: Option<String>,
     pub children: Vec<LayoutNode>,
 }
@@ -17,7 +36,7 @@ impl LayoutNode {
     pub fn new(id: impl Into<String>, rect: Rect) -> Self {
         Self {
             id: id.into(),
-            rect,
+            rect: rect.into(),
             text: None,
             children: Vec::new(),
         }
@@ -71,8 +90,8 @@ impl LayoutDump {
 pub struct HoverDiff {
     pub frame: u64,
     pub node_id: String,
-    pub old_rect: Rect,
-    pub new_rect: Rect,
+    pub old_rect: RectD,
+    pub new_rect: RectD,
     pub diff_x: f32,
     pub diff_y: f32,
 }
@@ -97,8 +116,8 @@ impl HoverDiffLog {
         self.entries.push(HoverDiff {
             frame: self.frame,
             node_id,
-            old_rect: old,
-            new_rect: new,
+            old_rect: old.into(),
+            new_rect: new.into(),
             diff_x,
             diff_y,
         });
@@ -177,10 +196,10 @@ impl LayoutAssertions {
         }
     }
 
-    pub fn assert(&mut self, condition: bool, message: &str) {
+    pub fn assert(&mut self, condition: bool, message: impl Into<String>) {
         if !condition {
             self.passed = false;
-            self.failures.push(message.to_string());
+            self.failures.push(message.into());
         }
     }
 
@@ -210,7 +229,7 @@ impl LayoutAssertions {
         }
     }
 
-    pub fn check_no_clipping_without_ellipsis(&mut self, text: &str, rect: Rect, font_size: f32) {
+    pub fn check_no_clipping_without_ellipsis(&mut self, text: &str, rect: Rect, _font_size: f32) {
         let text_width = text.len() as f32 * 8.0; // rough estimate
         if text_width > rect.width() + 2.0 {
             self.passed = false;

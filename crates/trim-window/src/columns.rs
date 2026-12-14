@@ -89,73 +89,81 @@ impl ColumnLayout {
     }
 
     /// Calculate visible columns given available width (content area only).
-    /// Returns (visible_columns, column_rects) where rects are absolute positions from content left edge.
+    /// Priority decides only which columns are hidden, never their order: the
+    /// declared order is the visual order. Returns (visible_columns, rects).
     pub fn calculate(&self, available_width: f32) -> (Vec<Column>, Vec<Rect>) {
-        let mut visible = Vec::new();
-        let mut rects = Vec::new();
+        let actions_x = (available_width - self.actions_width).max(0.0);
+        let mut visible: Vec<bool> = vec![true; self.columns.len()];
 
-        // Reserve space for actions area at the right
-        let actions_x = available_width - self.actions_width;
-
-        // Start at content left edge (0)
-        let mut x = 0.0;
-
-        // Sort columns by priority (fixed columns always shown)
-        let mut sorted_columns = self.columns.clone();
-        sorted_columns.sort_by_key(|c| (c.fixed, c.priority));
-
-        // First pass: calculate fixed-width columns and find flex column
-        let mut flex_col_idx = None;
-        for (idx, col) in sorted_columns.iter().enumerate() {
-            if col.flex {
-                flex_col_idx = Some(idx);
-                continue;
+        // Hide the lowest-priority optional column until the rest fit.
+        loop {
+            let shown: Vec<&Column> = self
+                .columns
+                .iter()
+                .zip(visible.iter())
+                .filter(|(_, v)| **v)
+                .map(|(c, _)| c)
+                .collect();
+            let fixed_total: f32 = shown
+                .iter()
+                .filter(|c| !c.flex)
+                .map(|c| c.width + self.gutter)
+                .sum();
+            let flex_min: f32 = shown
+                .iter()
+                .filter(|c| c.flex)
+                .map(|c| c.min_width + self.gutter)
+                .sum();
+            if fixed_total + flex_min <= actions_x + self.gutter {
+                break;
             }
-            let col_width = col.width.min(actions_x - x - self.gutter);
-            if col_width < col.min_width && !col.fixed {
-                continue;
+            let candidate = self
+                .columns
+                .iter()
+                .enumerate()
+                .filter(|(i, c)| visible[*i] && !c.fixed)
+                .max_by_key(|(_, c)| c.priority);
+            match candidate {
+                Some((i, _)) => visible[i] = false,
+                None => break,
             }
-            x += col_width + self.gutter;
         }
 
-        // Calculate flex column width
-        let flex_width = if let Some(idx) = flex_col_idx {
-            let flex_col = &sorted_columns[idx];
-            let remaining = actions_x - x - self.gutter;
-            if flex_col.width > 0.0 {
-                remaining.min(flex_col.width)
-            } else {
-                remaining
-            }
+        // Flex columns share the remaining space evenly.
+        let shown: Vec<&Column> = self
+            .columns
+            .iter()
+            .zip(visible.iter())
+            .filter(|(_, v)| **v)
+            .map(|(c, _)| c)
+            .collect();
+        let fixed_total: f32 = shown
+            .iter()
+            .filter(|c| !c.flex)
+            .map(|c| c.width + self.gutter)
+            .sum();
+        let flex_count = shown.iter().filter(|c| c.flex).count();
+        let flex_width = if flex_count > 0 {
+            ((actions_x - fixed_total) / flex_count as f32).max(0.0)
         } else {
             0.0
         };
 
-        // Third pass: create rects
-        x = 0.0;
-        for (idx, col) in sorted_columns.iter().enumerate() {
-            let col_width = if col.flex {
-                flex_width
-            } else {
-                col.width.min(actions_x - x - self.gutter)
-            };
-
-            if col_width < col.min_width && !col.fixed {
+        // Lay out in declared order.
+        let mut cols = Vec::new();
+        let mut rects = Vec::new();
+        let mut x = 0.0;
+        for (i, col) in self.columns.iter().enumerate() {
+            if !visible[i] {
                 continue;
             }
-
-            let rect = Rect::from_min_size(
-                egui::pos2(x, 0.0),
-                Vec2::new(col_width, 0.0), // height set by row
-            );
-
-            visible.push(col.clone());
-            rects.push(rect);
-
-            x += col_width + self.gutter;
+            let w = if col.flex { flex_width } else { col.width };
+            rects.push(Rect::from_min_size(egui::pos2(x, 0.0), Vec2::new(w, 0.0)));
+            cols.push(col.clone());
+            x += w + self.gutter;
         }
 
-        (visible, rects)
+        (cols, rects)
     }
 }
 
@@ -205,3 +213,71 @@ pub const SIDEBAR_NARROW: f32 = 200.0;
 pub const CONTENT_PADDING_WIDE: f32 = 32.0;
 /// Content padding (narrow)
 pub const CONTENT_PADDING_NARROW: f32 = 24.0;
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const WIDTHS: [f32; 5] = [700.0, 900.0, 1000.0, 1280.0, 1920.0];
+
+    fn check(layout: &ColumnLayout, width: f32, expected_order: &[&str]) {
+        let (cols, rects) = layout.calculate(width);
+        let ids: Vec<&str> = cols.iter().map(|c| c.id).collect();
+        // declared order is preserved (only a suffix of optional columns may drop)
+        let mut filtered: Vec<&str> = expected_order
+            .iter()
+            .copied()
+            .filter(|id| ids.contains(id))
+            .collect();
+        assert_eq!(ids, filtered, "order at {width}");
+
+        // no overlap, all inside the actions boundary, gutter respected
+        for i in 0..rects.len() {
+            assert!(rects[i].width() >= cols[i].min_width - 0.01, "{} min width at {width}", cols[i].id);
+            if i + 1 < rects.len() {
+                let gap = rects[i + 1].min.x - rects[i].max.x;
+                assert!((gap - 16.0).abs() < 0.01, "gutter {} at {width}", gap);
+            }
+            assert!(rects[i].max.x <= width - layout.actions_width + 0.01, "{} exceeds actions at {width}", cols[i].id);
+        }
+
+        // name column stays at least 160 wide whenever shown
+        if let Some((idx, _)) = cols.iter().enumerate().find(|(_, c)| c.id == "name") {
+            assert!(rects[idx].width() >= 160.0 - 0.01, "name width at {width}");
+        }
+        filtered.clear();
+    }
+
+    #[test]
+    fn overview_keeps_declared_order() {
+        let layout = ColumnLayout::new(overview_columns());
+        for w in WIDTHS {
+            check(&layout, w, &["swatch", "name", "state", "memory", "cpu"]);
+        }
+    }
+
+    #[test]
+    fn apps_keeps_declared_order() {
+        let layout = ColumnLayout::new(apps_columns());
+        for w in WIDTHS {
+            check(&layout, w, &["swatch", "name", "behavior", "typical", "peak", "standby", "last_wake"]);
+        }
+    }
+
+    #[test]
+    fn drops_low_priority_first() {
+        let layout = ColumnLayout::new(overview_columns());
+        let (cols, _) = layout.calculate(700.0);
+        let ids: Vec<&str> = cols.iter().map(|c| c.id).collect();
+        // cpu and then state have the lowest priority; memory stays
+        assert_eq!(ids, vec!["swatch", "name", "memory"]);
+    }
+
+    #[test]
+    fn flex_fills_remaining_space() {
+        let layout = ColumnLayout::new(overview_columns());
+        let (cols, rects) = layout.calculate(1280.0);
+        let name = cols.iter().position(|c| c.id == "name").unwrap();
+        let expected = 1280.0 - 220.0 - (22.0 + 200.0 + 96.0 + 64.0) - 4.0 * 16.0;
+        assert!((rects[name].width() - expected).abs() < 0.01);
+    }
+}
