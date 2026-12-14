@@ -31,6 +31,8 @@ pub struct App {
     pub settings: Settings,
     /// full samples seen while the window is open, for the timeline layers
     pub live_history: Vec<serde_json::Value>,
+    /// unseen crash reports for the sidebar badge
+    pub crash_unseen: usize,
 }
 
 impl App {
@@ -59,6 +61,7 @@ impl App {
             command: pages::CommandState::default(),
             settings: Settings::load(),
             live_history: Vec::new(),
+            crash_unseen: 0,
         }
     }
 
@@ -94,6 +97,12 @@ impl App {
         if self.last_journal.elapsed() >= Duration::from_secs(2) {
             self.last_journal = Instant::now();
             self.journal = trim_core::journal::last(50);
+            let problems = trim_core::blackbox::last(600)
+                .iter()
+                .filter(|c| c.oom || c.temp_c > 90.0 || c.pressure_high)
+                .count();
+            // visiting the page marks them seen for this session
+            self.crash_unseen = if self.page == 3 { 0 } else { problems };
             self.rules = trim_policy::rules::load().map_err(|e| e.to_string());
             self.checks = trim_core::doctor::checks();
         }
@@ -154,12 +163,32 @@ impl App {
 
                 for (index, name) in PAGES.iter().enumerate() {
                     let selected = self.page == index;
-                    let text = RichText::new(*name).size(15.0).color(theme.text);
-                    let text = if selected { text.strong() } else { text };
-                    let button = egui::Button::new(text)
-                        .fill(if selected { theme.hover } else { theme.sidebar })
-                        .stroke(Stroke::NONE);
-                    if ui.add_sized([ui.available_width(), 36.0], button).clicked() {
+                    let badge = match index {
+                        3 => self.crash_unseen,
+                        4 => self.checks.iter().filter(|c| !c.ok).count(),
+                        _ => 0,
+                    };
+                    let (rect, response) =
+                        ui.allocate_exact_size(egui::vec2(ui.available_width(), 36.0), egui::Sense::click());
+                    let painter = ui.painter();
+                    painter.rect_filled(rect, 6.0, if selected || response.hovered() { theme.hover } else { theme.sidebar });
+                    painter.text(
+                        egui::pos2(rect.min.x + 12.0, rect.center().y + 1.0),
+                        egui::Align2::LEFT_CENTER,
+                        *name,
+                        egui::FontId::proportional(15.0),
+                        theme.text,
+                    );
+                    if badge > 0 {
+                        painter.text(
+                            egui::pos2(rect.max.x - 12.0, rect.center().y + 1.0),
+                            egui::Align2::RIGHT_CENTER,
+                            badge.to_string(),
+                            egui::FontId::proportional(13.0),
+                            theme.muted,
+                        );
+                    }
+                    if response.clicked() {
                         self.page = index;
                     }
                 }
