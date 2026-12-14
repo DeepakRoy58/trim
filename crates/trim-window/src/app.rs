@@ -58,7 +58,10 @@ impl App {
             logo_texture,
             row_state: RowActionState::default(),
             filter: String::new(),
-            command: pages::CommandState::default(),
+            command: pages::CommandState {
+                open: std::env::var("TRIM_OPEN_COMMAND").is_ok(),
+                ..Default::default()
+            },
             settings: Settings::load(),
             live_history: Vec::new(),
             crash_unseen: 0,
@@ -155,10 +158,38 @@ impl App {
                 );
                 ui.add_space(20.0);
 
-                let search = egui::Button::new(RichText::new("Search").size(13.0))
-                    .stroke(Stroke::new(1.0, theme.line))
-                    .fill(theme.ground);
-                if ui.add_sized([ui.available_width(), 36.0], search).clicked() {
+                // Search button: label left, shortcut hint right
+                let (search_rect, search) = ui.allocate_exact_size(
+                    egui::vec2(ui.available_width(), 36.0),
+                    egui::Sense::click(),
+                );
+                let painter = ui.painter();
+                painter.rect_filled(
+                    search_rect,
+                    6.0,
+                    if search.hovered() { theme.hover } else { theme.ground },
+                );
+                painter.rect_stroke(
+                    search_rect,
+                    6.0,
+                    Stroke::new(1.0, theme.line),
+                    egui::StrokeKind::Middle,
+                );
+                painter.text(
+                    egui::pos2(search_rect.min.x + 12.0, search_rect.center().y + 1.0),
+                    egui::Align2::LEFT_CENTER,
+                    "Search",
+                    egui::FontId::proportional(13.0),
+                    theme.text,
+                );
+                painter.text(
+                    egui::pos2(search_rect.max.x - 12.0, search_rect.center().y + 1.0),
+                    egui::Align2::RIGHT_CENTER,
+                    "Ctrl K",
+                    egui::FontId::proportional(13.0),
+                    theme.muted,
+                );
+                if search.clicked() {
                     self.command.open = true;
                 }
                 ui.add_space(12.0);
