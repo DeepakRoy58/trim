@@ -65,13 +65,13 @@ impl ReplayController {
         let Some(player) = &mut self.player else {
             return false;
         };
-        if let Some(sample) = player.next() {
+        if let Some(sample) = player.next_sample() {
             self.current_sample = Some(sample);
             return true;
         }
         if self.loop_playback {
             player.reset();
-            if let Some(sample) = player.next() {
+            if let Some(sample) = player.next_sample() {
                 self.current_sample = Some(sample);
                 return true;
             }
@@ -84,7 +84,7 @@ impl ReplayController {
         let Some(player) = &mut self.player else {
             return false;
         };
-        match player.next() {
+        match player.next_sample() {
             Some(sample) => {
                 self.current_sample = Some(sample);
                 true

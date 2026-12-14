@@ -41,7 +41,6 @@ pub fn fetch_event(cmd: &str) -> Option<Value> {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
 
     #[test]
     fn test_fetch_event() {

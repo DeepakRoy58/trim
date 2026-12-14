@@ -19,14 +19,7 @@ pub use timeline::timeline;
 use egui::{Align2, Color32, FontId, Rect, Ui};
 
 /// Draw text into a cell rectangle, clipping with an ellipsis when too wide.
-pub fn draw_text(
-    ui: &mut Ui,
-    text: &str,
-    rect: Rect,
-    align: Align2,
-    font: FontId,
-    color: Color32,
-) {
+pub fn draw_text(ui: &mut Ui, text: &str, rect: Rect, align: Align2, font: FontId, color: Color32) {
     let painter = ui.painter();
     // painter.text applies the alignment to the galley; painter.galley would
     // anchor at the top-left corner and push right-aligned text out of its cell
@@ -140,13 +133,12 @@ pub fn draw_app_marker(
         theme.app_color(name, 0)
     };
     ui.painter().rect_filled(marker, 4.0, color);
-    let contrast = if 0.299 * color.r() as f32 + 0.587 * color.g() as f32 + 0.114 * color.b() as f32
-        > 140.0
-    {
-        Color32::from_rgb(0x11, 0x11, 0x13)
-    } else {
-        Color32::from_rgb(0xf2, 0xf2, 0xf3)
-    };
+    let contrast =
+        if 0.299 * color.r() as f32 + 0.587 * color.g() as f32 + 0.114 * color.b() as f32 > 140.0 {
+            Color32::from_rgb(0x11, 0x11, 0x13)
+        } else {
+            Color32::from_rgb(0xf2, 0xf2, 0xf3)
+        };
     let label = monogram(name);
     let font = if label.chars().count() > 1 {
         FontId::proportional(10.0)

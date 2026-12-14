@@ -44,10 +44,7 @@ impl Settings {
         if let Some(parent) = path.parent() {
             let _ = std::fs::create_dir_all(parent);
         }
-        let text = format!(
-            "# trim window settings\ntext_scale = {}\n",
-            self.text_scale
-        );
+        let text = format!("# trim window settings\ntext_scale = {}\n", self.text_scale);
         let _ = std::fs::write(path, text);
     }
 

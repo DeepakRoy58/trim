@@ -9,7 +9,13 @@ use crate::ui::{self as row_actions, RowActionState};
 
 use super::{draw_text, is_system_service};
 
-pub fn apps(ui: &mut Ui, sample: &Value, theme: &Theme, state: &mut RowActionState, filter: &mut String) {
+pub fn apps(
+    ui: &mut Ui,
+    sample: &Value,
+    theme: &Theme,
+    state: &mut RowActionState,
+    filter: &mut String,
+) {
     let groups = sample["app_groups"].as_array().cloned().unwrap_or_default();
 
     // filter input: the text lives in the app state so it survives frames
@@ -49,9 +55,11 @@ pub fn apps(ui: &mut Ui, sample: &Value, theme: &Theme, state: &mut RowActionSta
 
     if groups.is_empty() {
         ui.label(
-            RichText::new("Trim has not seen any apps yet. They appear here as you use your computer.")
-                .size(14.0)
-                .color(theme.muted),
+            RichText::new(
+                "Trim has not seen any apps yet. They appear here as you use your computer.",
+            )
+            .size(14.0)
+            .color(theme.muted),
         );
         return;
     }
@@ -79,11 +87,26 @@ fn header(ui: &mut Ui, cols: &[Column], rects: &[Rect], width: f32, theme: &Them
             crate::columns::ColumnAlign::Right => Align2::RIGHT_CENTER,
             crate::columns::ColumnAlign::Center => Align2::CENTER_CENTER,
         };
-        draw_text(ui, col.header, cell, align, FontId::proportional(13.0), theme.muted);
+        draw_text(
+            ui,
+            col.header,
+            cell,
+            align,
+            FontId::proportional(13.0),
+            theme.muted,
+        );
     }
 }
 
-fn row(ui: &mut Ui, group: &Value, cols: &[Column], rects: &[Rect], width: f32, theme: &Theme, state: &mut RowActionState) {
+fn row(
+    ui: &mut Ui,
+    group: &Value,
+    cols: &[Column],
+    rects: &[Rect],
+    width: f32,
+    theme: &Theme,
+    state: &mut RowActionState,
+) {
     let name = group["name"].as_str().unwrap_or("");
     let focused = group["focused"].as_bool().unwrap_or(false);
     let _protected = group["protected"].as_bool().unwrap_or(false);
@@ -113,17 +136,45 @@ fn row(ui: &mut Ui, group: &Value, cols: &[Column], rects: &[Rect], width: f32, 
                     egui::pos2(cell.min.x + 12.0, cell.min.y),
                     Vec2::new((cell.width() - 12.0).max(0.0), cell.height()),
                 );
-                draw_text(ui, name, text_cell, Align2::LEFT_CENTER, FontId::proportional(15.0), theme.text);
+                draw_text(
+                    ui,
+                    name,
+                    text_cell,
+                    Align2::LEFT_CENTER,
+                    FontId::proportional(15.0),
+                    theme.text,
+                );
             }
             "behavior" => behavior_control(ui, cell, group, theme, state),
             "typical" | "peak" => {
-                draw_text(ui, "Learning", cell, Align2::RIGHT_CENTER, FontId::monospace(13.0), theme.muted);
+                draw_text(
+                    ui,
+                    "Learning",
+                    cell,
+                    Align2::RIGHT_CENTER,
+                    FontId::monospace(13.0),
+                    theme.muted,
+                );
             }
             "standby" => {
-                draw_text(ui, "0", cell, Align2::RIGHT_CENTER, FontId::monospace(13.0), theme.muted);
+                draw_text(
+                    ui,
+                    "0",
+                    cell,
+                    Align2::RIGHT_CENTER,
+                    FontId::monospace(13.0),
+                    theme.muted,
+                );
             }
             "last_wake" => {
-                draw_text(ui, "Never", cell, Align2::LEFT_CENTER, FontId::monospace(13.0), theme.muted);
+                draw_text(
+                    ui,
+                    "Never",
+                    cell,
+                    Align2::LEFT_CENTER,
+                    FontId::monospace(13.0),
+                    theme.muted,
+                );
             }
             _ => {}
         }
@@ -160,7 +211,10 @@ fn behavior_control(
 
     let w = 144.0_f32.min(cell.width() - 16.0);
     let rect = Rect::from_min_size(
-        egui::pos2(cell.min.x + (cell.width() - w) / 2.0, cell.center().y - 16.0),
+        egui::pos2(
+            cell.min.x + (cell.width() - w) / 2.0,
+            cell.center().y - 16.0,
+        ),
         Vec2::new(w, 32.0),
     );
     let response = ui.allocate_rect(rect, Sense::click());
@@ -171,7 +225,12 @@ fn behavior_control(
         theme.raised
     };
     ui.painter().rect_filled(rect, 6.0, bg);
-    ui.painter().rect_stroke(rect, 6.0, Stroke::new(1.0, theme.line), egui::StrokeKind::Middle);
+    ui.painter().rect_stroke(
+        rect,
+        6.0,
+        Stroke::new(1.0, theme.line),
+        egui::StrokeKind::Middle,
+    );
     ui.painter().text(
         egui::pos2(rect.min.x + 12.0, rect.center().y + 1.0),
         Align2::LEFT_CENTER,
@@ -238,7 +297,14 @@ fn draw_behavior_menu(
     if let Some(kind) = chosen {
         let sentence = match trim_core::protected::set_user_entry(name, kind) {
             Ok(()) => match kind {
-                Some(k) => format!("{name} is now {} ({k}).", if k == "never" { "never touched" } else { "always protected" }),
+                Some(k) => format!(
+                    "{name} is now {} ({k}).",
+                    if k == "never" {
+                        "never touched"
+                    } else {
+                        "always protected"
+                    }
+                ),
                 None => format!("{name} is back to automatic."),
             },
             Err(e) => format!("Could not save the choice: {e}"),

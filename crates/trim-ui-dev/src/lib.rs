@@ -16,7 +16,7 @@ impl TracePlayer {
         Ok(Self { samples, index: 0 })
     }
 
-    pub fn next(&mut self) -> Option<Value> {
+    pub fn next_sample(&mut self) -> Option<Value> {
         if self.index >= self.samples.len() {
             return None;
         }

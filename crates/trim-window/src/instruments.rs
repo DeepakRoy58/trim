@@ -102,6 +102,12 @@ pub struct HoverDiffLog {
     pub frame: u64,
 }
 
+impl Default for HoverDiffLog {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl HoverDiffLog {
     pub fn new() -> Self {
         Self {
@@ -128,7 +134,9 @@ impl HoverDiffLog {
     }
 
     pub fn has_movement(&self) -> bool {
-        self.entries.iter().any(|e| e.diff_x.abs() > 0.5 || e.diff_y.abs() > 0.5)
+        self.entries
+            .iter()
+            .any(|e| e.diff_x.abs() > 0.5 || e.diff_y.abs() > 0.5)
     }
 
     pub fn summary(&self) -> String {
@@ -156,9 +164,17 @@ pub struct ClickLog {
     pub entries: Vec<ClickEntry>,
 }
 
+impl Default for ClickLog {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl ClickLog {
     pub fn new() -> Self {
-        Self { entries: Vec::new() }
+        Self {
+            entries: Vec::new(),
+        }
     }
 
     pub fn record(&mut self, node_id: String, request: String, app_id: String, ok: bool, ms: u64) {
@@ -203,21 +219,41 @@ impl LayoutAssertions {
         }
     }
 
-    pub fn check_header_alignment(&mut self, header_rect: Rect, cell_rect: Rect, align: crate::columns::ColumnAlign) {
+    pub fn check_header_alignment(
+        &mut self,
+        header_rect: Rect,
+        cell_rect: Rect,
+        align: crate::columns::ColumnAlign,
+    ) {
         match align {
             crate::columns::ColumnAlign::Left => {
-                self.assert((header_rect.min.x - cell_rect.min.x).abs() < 0.5, 
-                    format!("Header left edge {:.1} != cell left edge {:.1}", header_rect.min.x, cell_rect.min.x));
+                self.assert(
+                    (header_rect.min.x - cell_rect.min.x).abs() < 0.5,
+                    format!(
+                        "Header left edge {:.1} != cell left edge {:.1}",
+                        header_rect.min.x, cell_rect.min.x
+                    ),
+                );
             }
             crate::columns::ColumnAlign::Right => {
-                self.assert((header_rect.max.x - cell_rect.max.x).abs() < 0.5,
-                    format!("Header right edge {:.1} != cell right edge {:.1}", header_rect.max.x, cell_rect.max.x));
+                self.assert(
+                    (header_rect.max.x - cell_rect.max.x).abs() < 0.5,
+                    format!(
+                        "Header right edge {:.1} != cell right edge {:.1}",
+                        header_rect.max.x, cell_rect.max.x
+                    ),
+                );
             }
             crate::columns::ColumnAlign::Center => {
                 let header_center = header_rect.center().x;
                 let cell_center = cell_rect.center().x;
-                self.assert((header_center - cell_center).abs() < 0.5,
-                    format!("Header center {:.1} != cell center {:.1}", header_center, cell_center));
+                self.assert(
+                    (header_center - cell_center).abs() < 0.5,
+                    format!(
+                        "Header center {:.1} != cell center {:.1}",
+                        header_center, cell_center
+                    ),
+                );
             }
         }
     }
@@ -233,14 +269,20 @@ impl LayoutAssertions {
         let text_width = text.len() as f32 * 8.0; // rough estimate
         if text_width > rect.width() + 2.0 {
             self.passed = false;
-            self.failures.push(format!("Text '{}' clipped without ellipsis in rect {:?}", text, rect));
+            self.failures.push(format!(
+                "Text '{}' clipped without ellipsis in rect {:?}",
+                text, rect
+            ));
         }
     }
 
     pub fn check_content_within_window(&mut self, content_width: f32, window_width: f32) {
         if content_width > window_width + 1.0 {
             self.passed = false;
-            self.failures.push(format!("Content width {:.1} > window width {:.1}", content_width, window_width));
+            self.failures.push(format!(
+                "Content width {:.1} > window width {:.1}",
+                content_width, window_width
+            ));
         }
     }
 
@@ -248,7 +290,13 @@ impl LayoutAssertions {
         for (i, rect) in rects.iter().enumerate() {
             if (rect.height() - expected).abs() > 0.5 {
                 self.passed = false;
-                self.failures.push(format!("{} row {}: height {:.1} != expected {:.1}", page, i, rect.height(), expected));
+                self.failures.push(format!(
+                    "{} row {}: height {:.1} != expected {:.1}",
+                    page,
+                    i,
+                    rect.height(),
+                    expected
+                ));
             }
         }
     }

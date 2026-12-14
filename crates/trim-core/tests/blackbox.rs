@@ -32,7 +32,7 @@ fn push_and_read_back() {
         };
         blackbox::push(s.clone());
         let v = blackbox::last(5);
-        assert!(v.len() >= 1);
+        assert!(!v.is_empty());
         assert_eq!(v[0].used_mb, 100);
     });
 }
