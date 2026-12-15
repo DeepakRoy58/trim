@@ -49,6 +49,25 @@ fn cpu_ticks(pid: u32) -> Option<u64> {
     Some(utime + stime)
 }
 
+/// Waits until CPU time stops moving (the freeze is asynchronous) and returns
+/// the stable value. None means the process kept burning CPU.
+fn wait_stable(pid: u32, timeout: Duration) -> Option<u64> {
+    let start = Instant::now();
+    let mut last = cpu_ticks(pid)?;
+    let mut stable_since = Instant::now();
+    while start.elapsed() < timeout {
+        std::thread::sleep(Duration::from_millis(100));
+        let now = cpu_ticks(pid)?;
+        if now != last {
+            last = now;
+            stable_since = Instant::now();
+        } else if stable_since.elapsed() >= Duration::from_millis(500) {
+            return Some(now);
+        }
+    }
+    None
+}
+
 fn is_zombie(pid: u32) -> bool {
     std::fs::read_to_string(format!("/proc/{pid}/stat"))
         .map(|s| s.contains(") Z "))
@@ -66,16 +85,23 @@ fn freeze_stops_and_wake_resumes_cpu() {
         println!("cgroup not writable here, skipping: {e}");
         return;
     }
-    // freeze is asynchronous: let the tasks actually stop before measuring
-    std::thread::sleep(Duration::from_millis(300));
-    let frozen = cpu_ticks(pid).unwrap();
+    // freeze is asynchronous: wait until CPU time is actually stable
+    let frozen =
+        wait_stable(pid, Duration::from_secs(3)).expect("process kept using CPU while frozen");
     std::thread::sleep(Duration::from_millis(600));
     let still = cpu_ticks(pid).unwrap();
     assert_eq!(frozen, still, "CPU time moved while frozen");
 
     trim_control::resume(&name).expect("wake");
-    std::thread::sleep(Duration::from_millis(600));
-    let resumed = cpu_ticks(pid).unwrap();
+    let start = Instant::now();
+    let mut resumed = still;
+    while start.elapsed() < Duration::from_secs(3) {
+        std::thread::sleep(Duration::from_millis(100));
+        resumed = cpu_ticks(pid).unwrap();
+        if resumed > frozen {
+            break;
+        }
+    }
     assert!(resumed > frozen, "CPU time did not resume after wake");
 }
 
