@@ -58,7 +58,7 @@ trim is an early alpha. this list is what i have seen working on my own laptop.
  
 - daemon (`trimd`) reads memory pressure, groups processes, applies limits
 - terminal ui (`trim`) shows memory bar, app list, plan card, stalls
-- window (`trim-gui`) shows memory bar, app table, timeline, crash reports, health
+- window (`trim-window`) shows memory bar, app table, timeline, crash reports, health
 - `trim limit <app> <size>` caps an app with `memory.high`
 - `trim freeze <app>` pauses it with `cgroup.freeze`
 - `trim wake <app>` unfreezes it

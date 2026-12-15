@@ -1,22 +1,36 @@
+# Maintainer: see README
 pkgname=trim
 pkgver=0.1.0
 pkgrel=1
-pkgdesc="keep a low-end linux laptop smooth"
+pkgdesc="Keeps the app you are using fast on low-memory Linux laptops"
 arch=('x86_64')
 url="https://github.com/DeepakRoy58/trim"
-license=('MIT')
-depends=('webkit2gtk-4.1' 'gtk3' 'libappindicator')
-makedepends=('cargo' 'nodejs' 'npm' 'rust')
-source=()
+license=('BlueOak-1.0.0')
+depends=('glibc' 'gcc-libs' 'systemd' 'dbus' 'libglvnd' 'wayland' 'libxkbcommon')
+makedepends=('cargo' 'rust' 'pkgconf' 'mold')
+source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
+sha256sums=('SKIP')
+
 build() {
-  cd "$srcdir/trim"
-  cargo build --release -p trimd
-  cd apps/trim-gui
-  npm install
-  cargo tauri build
+  cd "$srcdir/trim-$pkgver"
+  cargo build --release --locked
 }
+
 package() {
-  cd "$srcdir/trim"
+  cd "$srcdir/trim-$pkgver"
   install -Dm755 target/release/trimd "$pkgdir/usr/bin/trimd"
   install -Dm755 target/release/trim "$pkgdir/usr/bin/trim"
+  install -Dm755 target/release/trim-tui "$pkgdir/usr/bin/trim-tui"
+  install -Dm755 target/release/trim-window "$pkgdir/usr/bin/trim-window"
+  install -Dm755 target/release/trim-apply "$pkgdir/usr/lib/trim/trim-apply"
+
+  install -Dm644 packaging/trim.desktop "$pkgdir/usr/share/applications/trim.desktop"
+  install -Dm644 packaging/trim.service "$pkgdir/usr/lib/systemd/user/trimd.service"
+  install -Dm644 packaging/dev.trim.apply.policy \
+    "$pkgdir/usr/share/polkit-1/actions/dev.trim.apply.policy"
+
+  install -Dm644 assets/icons/128x128.png "$pkgdir/usr/share/icons/hicolor/128x128/apps/trim.png"
+  install -Dm644 assets/icons/32x32.png "$pkgdir/usr/share/icons/hicolor/32x32/apps/trim.png"
+
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
 }

@@ -20,7 +20,7 @@
 - **never touches audio** (PipeWire, PulseAudio)
 - **never touches login shell**
 - **never touches focused app** (protected by `memory.low`)
-- **never touches itself** (trimd, trim-gui, trim are protected)
+- **never touches itself** (trimd, trim-window, trim are protected)
 - **never touches user-marked "Never touch" apps**
 
 ## what trim cannot protect against

@@ -6,7 +6,7 @@ trim is a memory management system for low-memory linux laptops. it consists of 
 
 ```
 ┌─────────────────┐     unix socket      ┌─────────────────┐
-│   trim-gui      │ ◄──────────────────► │      trimd      │
+│   trim-window      │ ◄──────────────────► │      trimd      │
 │  (egui window)  │    json lines        │   (daemon)      │
 └─────────────────┘                      └────────┬────────┘
                                                   │
@@ -36,7 +36,7 @@ trim is a memory management system for low-memory linux laptops. it consists of 
 - commands: `status`, `apps`, `history`, `report`, `limit`, `freeze`, `wake`, `close`, `undo`, `release`, `journal`, `stalls`, `rules`, `run`, `wrap`, `unwrap`, `pause`, `resume`, `events`, `tui`
 - connects to daemon via unix socket
 
-### trim-gui
+### trim-window
 - native egui window (no webview)
 - pages: overview, apps, timeline, crash reports, health, settings
 - memory bar with colored segments per app
@@ -86,7 +86,7 @@ trim is a memory management system for low-memory linux laptops. it consists of 
 2. samples pushed to `latest` arc<mutex>, blackbox ring buffer, sqlite
 3. rules evaluated via `trim-policy::decide()` → actions
 4. actions applied via `trim-control` → cgroup writes, journal entries
-5. frontends (`trim`, `trim-gui`) poll socket for `sample`, `history`, `plan`, `stalls`, `actions`, `rules`, `doctor`
+5. frontends (`trim`, `trim-window`) poll socket for `sample`, `history`, `plan`, `stalls`, `actions`, `rules`, `doctor`
 6. user actions (limit, freeze, etc.) sent as JSON commands to daemon
 
 ## storage
