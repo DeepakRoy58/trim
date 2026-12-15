@@ -1,10 +1,10 @@
 [Unit]
-Description=Trim
+Description=Trim memory daemon
 
 [Service]
 Type=simple
 Environment=MALLOC_ARENA_MAX=2
-ExecStart=/home/deepakroy/trim/apps/trim-gui/src-tauri/target/debug/trim-gui
+ExecStart=/usr/bin/trimd
 Restart=on-failure
 
 [Install]
