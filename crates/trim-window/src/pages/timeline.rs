@@ -373,6 +373,18 @@ fn stacked_memory(
         );
     }
 
+    response.widget_info(|| {
+        egui::WidgetInfo::labeled(
+            egui::Role::Image,
+            true,
+            format!(
+                "memory timeline, {} samples, latest {}",
+                samples.len(),
+                mib(samples.last().map(|p| p.used_kb as u64).unwrap_or(0))
+            ),
+        )
+    });
+
     // crosshair snapped to the nearest sample
     if let Some(pointer) = ui.ctx().pointer_latest_pos() {
         if plot_rect.contains(pointer) {

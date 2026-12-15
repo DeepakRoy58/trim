@@ -235,6 +235,20 @@ fn memory_bar(ui: &mut Ui, total: u64, groups: &[Value], theme: &Theme, state: &
         egui::StrokeKind::Middle,
     );
 
+    // accessible summary for the whole bar
+    let summary = draw
+        .iter()
+        .map(|(name, _, _, kb, _)| format!("{name} {}", mib(*kb)))
+        .collect::<Vec<_>>()
+        .join(", ");
+    response.widget_info(|| {
+        egui::WidgetInfo::labeled(
+            egui::Role::Image,
+            true,
+            format!("memory bar, {} in total: {summary}", mib(total)),
+        )
+    });
+
     // row and segment highlight each other
     if let Some(name) = clicked_segment {
         state.scroll_to = Some(name);
