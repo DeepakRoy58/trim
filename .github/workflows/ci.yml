@@ -152,6 +152,10 @@ jobs:
         run: |
           if [ "${{ github.event_name }}" = "pull_request" ]; then
             range="origin/${{ github.base_ref }}..HEAD"
+          elif [ "${{ github.event.forced }}" = "true" ]; then
+            # a rewritten history shares no ancestry with the old tip, so the
+            # before..after range would lint the whole repo; check the head
+            range="HEAD~1..HEAD"
           else
             range="${{ github.event.before }}..${{ github.event.after }}"
             if [ -z "$range" ] || [ "${range%%..*}" = "0000000000000000000000000000000000000000" ]; then
