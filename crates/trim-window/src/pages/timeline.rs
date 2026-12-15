@@ -153,7 +153,7 @@ fn range_chips(ui: &mut Ui, data_min: f64, data_max: f64, state: &mut RowActionS
                 .fill(theme.raised)
                 .stroke(Stroke::new(1.0, theme.line))
                 .corner_radius(egui::CornerRadius::same(6));
-            if ui.add_sized([64.0, 24.0], chip).clicked() {
+            if ui.add_sized([88.0, 24.0], chip).clicked() {
                 let width = (secs * 1000.0).min(data_max - data_min);
                 state.timeline_range = Some((data_max - width, data_max));
             }
