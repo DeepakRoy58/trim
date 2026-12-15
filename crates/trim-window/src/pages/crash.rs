@@ -138,6 +138,24 @@ fn detail(ui: &mut Ui, at: &Sample, samples: &[Sample], theme: &Theme) {
             .strong()
             .color(theme.text),
     );
+    ui.add_space(6.0);
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = 16.0;
+        ui.label(RichText::new("memory").size(13.0).color(theme.warning));
+        ui.label(
+            RichText::new(format!("{:.0} MiB", at.used_mb))
+                .size(13.0)
+                .monospace()
+                .color(theme.muted),
+        );
+        ui.label(RichText::new("temperature").size(13.0).color(theme.danger));
+        ui.label(
+            RichText::new(format!("{:.0} °C", at.temp_c))
+                .size(13.0)
+                .monospace()
+                .color(theme.muted),
+        );
+    });
     ui.add_space(4.0);
 
     // one chart surface: memory (top) and temperature (bottom), shared x
@@ -195,32 +213,18 @@ fn detail(ui: &mut Ui, at: &Sample, samples: &[Sample], theme: &Theme) {
 
     // axis labels
     painter.text(
-        egui::pos2(rect.min.x + 8.0, plot.min.y),
+        egui::pos2(rect.min.x + 8.0, plot.min.y + 2.0),
         Align2::LEFT_TOP,
         format!("{:.0} MiB", max_mem),
         FontId::proportional(13.0),
         theme.muted,
     );
     painter.text(
-        egui::pos2(rect.min.x + 8.0, plot.max.y - 16.0),
+        egui::pos2(rect.min.x + 8.0, plot.max.y - 2.0),
         Align2::LEFT_BOTTOM,
         "0",
         FontId::proportional(13.0),
         theme.muted,
-    );
-    painter.text(
-        plot.left_top(),
-        Align2::LEFT_BOTTOM,
-        "memory",
-        FontId::proportional(13.0),
-        theme.warning,
-    );
-    painter.text(
-        egui::pos2(plot.min.x + 64.0, plot.min.y),
-        Align2::LEFT_BOTTOM,
-        "temperature",
-        FontId::proportional(13.0),
-        theme.danger,
     );
 
     ui.add_space(8.0);
