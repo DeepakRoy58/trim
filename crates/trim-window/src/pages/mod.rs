@@ -15,7 +15,7 @@ pub use first_run::first_run;
 pub use crash::crash_reports;
 pub use health::health;
 pub use overview::overview;
-pub use settings::settings_dialog;
+pub use settings::settings_page;
 pub use timeline::timeline;
 
 use egui::{Align2, Color32, FontId, Rect, Ui};
