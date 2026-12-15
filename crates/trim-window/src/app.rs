@@ -86,7 +86,8 @@ impl App {
             if let Some(sample) = &self.sample {
                 // store only what the timeline draws: names, sizes, totals.
                 // keeping the full samples cost ~150 MiB.
-                self.live_history.push(pages::timeline::Point::from_sample(sample));
+                self.live_history
+                    .push(pages::timeline::Point::from_sample(sample));
                 // 15 minutes at one per second
                 if self.live_history.len() > 900 {
                     self.live_history.remove(0);
@@ -165,10 +166,20 @@ impl App {
                         4 => self.checks.iter().filter(|c| !c.ok).count(),
                         _ => 0,
                     };
-                    let (rect, response) =
-                        ui.allocate_exact_size(egui::vec2(ui.available_width(), 36.0), egui::Sense::click());
+                    let (rect, response) = ui.allocate_exact_size(
+                        egui::vec2(ui.available_width(), 36.0),
+                        egui::Sense::click(),
+                    );
                     let painter = ui.painter();
-                    painter.rect_filled(rect, 6.0, if selected || response.hovered() { theme.hover } else { theme.sidebar });
+                    painter.rect_filled(
+                        rect,
+                        6.0,
+                        if selected || response.hovered() {
+                            theme.hover
+                        } else {
+                            theme.sidebar
+                        },
+                    );
                     painter.text(
                         egui::pos2(rect.min.x + 12.0, rect.center().y + 1.0),
                         egui::Align2::LEFT_CENTER,
@@ -292,17 +303,15 @@ impl App {
                 top: 24,
                 bottom: 24,
             });
-        egui::CentralPanel::default()
-            .frame(frame)
-            .show(ui, |ui| {
-                if self.first_run {
-                    let sample = self.current_sample();
-                    if pages::first_run(ui, sample.as_ref(), theme) {
-                        self.first_run = false;
-                    }
-                    return;
+        egui::CentralPanel::default().frame(frame).show(ui, |ui| {
+            if self.first_run {
+                let sample = self.current_sample();
+                if pages::first_run(ui, sample.as_ref(), theme) {
+                    self.first_run = false;
                 }
-                match self.page {
+                return;
+            }
+            match self.page {
                 0 => {
                     egui::ScrollArea::vertical()
                         .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden)
@@ -368,8 +377,8 @@ impl App {
                             pages::settings_page(ui, theme, &mut self.settings);
                         });
                 }
-                }
-            });
+            }
+        });
     }
 }
 
@@ -417,7 +426,6 @@ impl eframe::App for App {
         self.sidebar(ui, &theme, sidebar_width);
         self.header(ui, &theme, padding);
         self.content(ui, &theme, padding);
-
 
         if let Some(command) = pages::command_menu(ui, &mut self.command, &theme) {
             match command {

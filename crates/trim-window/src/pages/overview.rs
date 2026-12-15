@@ -114,7 +114,13 @@ fn prop(ui: &mut Ui, label: &str, value: String, color: egui::Color32, theme: &T
     });
 }
 
-fn memory_bar(ui: &mut Ui, total: u64, groups: &[Value], theme: &Theme, state: &mut RowActionState) {
+fn memory_bar(
+    ui: &mut Ui,
+    total: u64,
+    groups: &[Value],
+    theme: &Theme,
+    state: &mut RowActionState,
+) {
     let width = ui.available_width();
     let (rect, response) = ui.allocate_exact_size(Vec2::new(width, 32.0), Sense::click());
     let painter = ui.painter_at(rect);
@@ -125,9 +131,17 @@ fn memory_bar(ui: &mut Ui, total: u64, groups: &[Value], theme: &Theme, state: &
 
     // targets: focused first, then the largest named apps, then other apps
     let mut targets: Vec<(String, u64, Color32, String)> = Vec::new();
-    if let Some(group) = groups.iter().find(|g| g["focused"].as_bool().unwrap_or(false)) {
+    if let Some(group) = groups
+        .iter()
+        .find(|g| g["focused"].as_bool().unwrap_or(false))
+    {
         let name = group["name"].as_str().unwrap_or("").to_string();
-        targets.push((name.clone(), group["pss_kb"].as_u64().unwrap_or(0), theme.text, state_text(group)));
+        targets.push((
+            name.clone(),
+            group["pss_kb"].as_u64().unwrap_or(0),
+            theme.text,
+            state_text(group),
+        ));
     }
     let mut named: Vec<&Value> = groups
         .iter()
@@ -137,7 +151,10 @@ fn memory_bar(ui: &mut Ui, total: u64, groups: &[Value], theme: &Theme, state: &
     named.sort_by_key(|g| std::cmp::Reverse(g["pss_kb"].as_u64().unwrap_or(0)));
     let named_count = named.len().min(9);
     let other_groups = &named[named_count..];
-    let other_kb: u64 = other_groups.iter().map(|g| g["pss_kb"].as_u64().unwrap_or(0)).sum();
+    let other_kb: u64 = other_groups
+        .iter()
+        .map(|g| g["pss_kb"].as_u64().unwrap_or(0))
+        .sum();
     for (idx, group) in named[..named_count].iter().enumerate() {
         let name = group["name"].as_str().unwrap_or("").to_string();
         targets.push((
@@ -158,7 +175,10 @@ fn memory_bar(ui: &mut Ui, total: u64, groups: &[Value], theme: &Theme, state: &
 
     // animate widths toward the targets over 500 ms
     let now = std::time::Instant::now();
-    let dt = state.bar_last.map(|t| now.duration_since(t).as_secs_f32()).unwrap_or(1.0);
+    let dt = state
+        .bar_last
+        .map(|t| now.duration_since(t).as_secs_f32())
+        .unwrap_or(1.0);
     state.bar_last = Some(now);
     let k = (dt / 0.5).clamp(0.0, 1.0);
     let mut animating = false;
@@ -186,7 +206,10 @@ fn memory_bar(ui: &mut Ui, total: u64, groups: &[Value], theme: &Theme, state: &
         if x + w > rect.max.x {
             break;
         }
-        let part = Rect::from_min_size(egui::pos2(x, rect.min.y + 1.0), Vec2::new(*w, rect.height() - 2.0));
+        let part = Rect::from_min_size(
+            egui::pos2(x, rect.min.y + 1.0),
+            Vec2::new(*w, rect.height() - 2.0),
+        );
         let dim = state
             .hovered_app
             .as_ref()
@@ -214,7 +237,11 @@ fn memory_bar(ui: &mut Ui, total: u64, groups: &[Value], theme: &Theme, state: &
             }
             let lines = [
                 name.clone(),
-                format!("{} ({:.0}% of RAM)", mib(*kb), *kb as f64 / total as f64 * 100.0),
+                format!(
+                    "{} ({:.0}% of RAM)",
+                    mib(*kb),
+                    *kb as f64 / total as f64 * 100.0
+                ),
                 st.clone(),
             ];
             tooltip(&painter, rect, pointer.unwrap(), &lines, theme);
@@ -256,11 +283,22 @@ fn memory_bar(ui: &mut Ui, total: u64, groups: &[Value], theme: &Theme, state: &
     state.hovered_app = hovered_segment;
 }
 
-fn tooltip(painter: &egui::Painter, bar: Rect, pointer: egui::Pos2, lines: &[String], theme: &Theme) {
+fn tooltip(
+    painter: &egui::Painter,
+    bar: Rect,
+    pointer: egui::Pos2,
+    lines: &[String],
+    theme: &Theme,
+) {
     let font = FontId::proportional(13.0);
     let widths: Vec<f32> = lines
         .iter()
-        .map(|l| painter.layout_no_wrap(l.clone(), font.clone(), theme.text).size().x)
+        .map(|l| {
+            painter
+                .layout_no_wrap(l.clone(), font.clone(), theme.text)
+                .size()
+                .x
+        })
         .collect();
     let w = widths.iter().fold(0.0_f32, |a, b| a.max(*b)) + 20.0;
     let h = lines.len() as f32 * 18.0 + 12.0;
@@ -268,7 +306,12 @@ fn tooltip(painter: &egui::Painter, bar: Rect, pointer: egui::Pos2, lines: &[Str
     x = x.clamp(bar.min.x, (bar.max.x - w).max(bar.min.x));
     let rect = Rect::from_min_size(egui::pos2(x, bar.min.y - h - 6.0), Vec2::new(w, h));
     painter.rect_filled(rect, 8.0, theme.raised);
-    painter.rect_stroke(rect, 8.0, egui::Stroke::new(1.0, theme.line), egui::StrokeKind::Middle);
+    painter.rect_stroke(
+        rect,
+        8.0,
+        egui::Stroke::new(1.0, theme.line),
+        egui::StrokeKind::Middle,
+    );
     for (i, line) in lines.iter().enumerate() {
         painter.text(
             egui::pos2(rect.min.x + 10.0, rect.min.y + 6.0 + i as f32 * 18.0),

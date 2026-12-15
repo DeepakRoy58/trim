@@ -64,7 +64,12 @@ pub fn settings_page(ui: &mut Ui, theme: &Theme, settings: &mut Settings) {
     });
 
     ui.add_space(24.0);
-    section(ui, "About", "Trim, a memory manager for Linux laptops.", theme);
+    section(
+        ui,
+        "About",
+        "Trim, a memory manager for Linux laptops.",
+        theme,
+    );
     ui.add_space(6.0);
     info_row(ui, "Version", env!("CARGO_PKG_VERSION"), theme);
     info_row(ui, "License", "Blue Oak 1.0.0", theme);
@@ -91,12 +96,7 @@ pub fn settings_page(ui: &mut Ui, theme: &Theme, settings: &mut Settings) {
 }
 
 fn section(ui: &mut Ui, title: &str, note: &str, theme: &Theme) {
-    ui.label(
-        RichText::new(title)
-            .size(16.0)
-            .strong()
-            .color(theme.text),
-    );
+    ui.label(RichText::new(title).size(16.0).strong().color(theme.text));
     ui.add_space(2.0);
     ui.label(RichText::new(note).size(13.0).color(theme.muted));
 }
@@ -105,7 +105,12 @@ fn info_row(ui: &mut Ui, label: &str, value: &str, theme: &Theme) {
     ui.horizontal(|ui| {
         ui.label(RichText::new(label).size(13.0).color(theme.muted));
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            ui.label(RichText::new(value).size(13.0).monospace().color(theme.text));
+            ui.label(
+                RichText::new(value)
+                    .size(13.0)
+                    .monospace()
+                    .color(theme.text),
+            );
         });
     });
 }

@@ -299,7 +299,9 @@ fn draw_behavior_menu(
                     let limit_btn = ui.add_sized(
                         [ui.available_width(), 28.0],
                         egui::Button::new(
-                            egui::RichText::new("Custom limit").size(13.0).color(theme.text),
+                            egui::RichText::new("Custom limit")
+                                .size(13.0)
+                                .color(theme.text),
                         )
                         .fill(egui::Color32::TRANSPARENT)
                         .stroke(Stroke::NONE)

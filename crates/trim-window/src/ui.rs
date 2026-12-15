@@ -92,8 +92,15 @@ pub struct FreezePopover {
 fn is_terminal(name: &str) -> bool {
     let lower = name.to_lowercase();
     [
-        "kitty", "foot", "alacritty", "wezterm", "konsole", "ghostty", "xterm",
-        "terminal", "term",
+        "kitty",
+        "foot",
+        "alacritty",
+        "wezterm",
+        "konsole",
+        "ghostty",
+        "xterm",
+        "terminal",
+        "term",
     ]
     .iter()
     .any(|t| lower.contains(t))
@@ -609,7 +616,7 @@ fn draw_freeze_popover(ui: &mut Ui, state: &mut RowActionState, theme: &Theme) {
         let reply = match trim_control::freeze(&pop.group_id, &pop.pids) {
             Ok(()) => {
                 if reclaim {
-                    let target = pop.pids.iter().count() as u64 * 64 * 1024 * 1024;
+                    let target = pop.pids.len() as u64 * 64 * 1024 * 1024;
                     let _ = trim_core::actions::freeze_reclaim(
                         &pop.group_id,
                         &pop.name,

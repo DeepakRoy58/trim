@@ -2,8 +2,8 @@
 
 pub mod apps;
 pub mod command;
-pub mod first_run;
 pub mod crash;
+pub mod first_run;
 pub mod health;
 pub mod overview;
 pub mod settings;
@@ -11,8 +11,8 @@ pub mod timeline;
 
 pub use apps::apps;
 pub use command::{command_menu, Command, CommandState};
-pub use first_run::first_run;
 pub use crash::crash_reports;
+pub use first_run::first_run;
 pub use health::health;
 pub use overview::overview;
 pub use settings::settings_page;
