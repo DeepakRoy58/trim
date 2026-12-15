@@ -149,21 +149,48 @@ fn range_chips(ui: &mut Ui, data_min: f64, data_max: f64, state: &mut RowActionS
             ("24 hours", 86400.0),
             ("7 days", 604800.0),
         ] {
-            let chip = egui::Button::new(egui::RichText::new(label).size(13.0).color(theme.muted))
-                .fill(theme.raised)
-                .stroke(Stroke::new(1.0, theme.line))
-                .corner_radius(egui::CornerRadius::same(6));
-            if ui.add_sized([88.0, 24.0], chip).clicked() {
+            // exact rectangle, so every chip is the same width
+            let (rect, response) =
+                ui.allocate_exact_size(egui::vec2(88.0, 24.0), Sense::click());
+            let bg = if response.hovered() { theme.hover } else { theme.raised };
+            ui.painter().rect_filled(rect, 6.0, bg);
+            ui.painter().rect_stroke(
+                rect,
+                6.0,
+                Stroke::new(1.0, theme.line),
+                egui::StrokeKind::Middle,
+            );
+            ui.painter().text(
+                rect.center(),
+                Align2::CENTER_CENTER,
+                label,
+                FontId::proportional(13.0),
+                theme.muted,
+            );
+            if response.clicked() {
                 let width = (secs * 1000.0).min(data_max - data_min);
                 state.timeline_range = Some((data_max - width, data_max));
             }
         }
         if state.timeline_range.is_some() {
-            let live = egui::Button::new(egui::RichText::new("Back to live").size(13.0).color(theme.text))
-                .fill(theme.hover)
-                .stroke(Stroke::new(1.0, theme.line))
-                .corner_radius(egui::CornerRadius::same(6));
-            if ui.add_sized([96.0, 24.0], live).clicked() {
+            let (rect, response) =
+                ui.allocate_exact_size(egui::vec2(96.0, 24.0), Sense::click());
+            let bg = if response.hovered() { theme.hover } else { theme.raised };
+            ui.painter().rect_filled(rect, 6.0, bg);
+            ui.painter().rect_stroke(
+                rect,
+                6.0,
+                Stroke::new(1.0, theme.line),
+                egui::StrokeKind::Middle,
+            );
+            ui.painter().text(
+                rect.center(),
+                Align2::CENTER_CENTER,
+                "Back to live",
+                FontId::proportional(13.0),
+                theme.text,
+            );
+            if response.clicked() {
                 state.timeline_range = None;
             }
         }
