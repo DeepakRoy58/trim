@@ -19,7 +19,6 @@ pub struct App {
     pub journal: Vec<trim_core::journal::Entry>,
     pub rules: Result<Vec<trim_policy::rules::Rule>, String>,
     pub checks: Vec<trim_core::doctor::Check>,
-    pub settings_open: bool,
     pub replay: ReplayController,
     pub last_sample: Instant,
     pub last_history: Instant,
@@ -51,7 +50,6 @@ impl App {
             journal: Vec::new(),
             rules: Ok(Vec::new()),
             checks: Vec::new(),
-            settings_open: false,
             replay: ReplayController::new(),
             last_sample: now - Duration::from_secs(5),
             last_history: now - Duration::from_secs(5),
@@ -203,7 +201,7 @@ impl App {
                     .add_sized([ui.available_width(), 36.0], settings)
                     .clicked()
                 {
-                    self.settings_open = true;
+                    self.page = 5;
                 }
 
                 ui.with_layout(
@@ -275,7 +273,12 @@ impl App {
             .frame(frame)
             .show(ui, |ui| {
                 ui.horizontal_centered(|ui| {
-                    ui.label(RichText::new(PAGES[self.page]).size(15.0).color(theme.text));
+                    let title = if self.page < PAGES.len() {
+                        PAGES[self.page]
+                    } else {
+                        "Settings"
+                    };
+                    ui.label(RichText::new(title).size(15.0).color(theme.text));
                 });
             });
     }
@@ -349,12 +352,20 @@ impl App {
                             pages::crash_reports(ui, theme);
                         });
                 }
-                _ => {
+                4 => {
                     egui::ScrollArea::vertical()
                         .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden)
                         .auto_shrink([false, false])
                         .show(ui, |ui| {
                             pages::health(ui, &self.checks, theme);
+                        });
+                }
+                _ => {
+                    egui::ScrollArea::vertical()
+                        .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden)
+                        .auto_shrink([false, false])
+                        .show(ui, |ui| {
+                            pages::settings_page(ui, theme, &mut self.settings);
                         });
                 }
                 }
@@ -407,9 +418,6 @@ impl eframe::App for App {
         self.header(ui, &theme, padding);
         self.content(ui, &theme, padding);
 
-        if self.settings_open {
-            pages::settings_dialog(ui, &mut self.settings_open, &theme, &mut self.settings);
-        }
 
         if let Some(command) = pages::command_menu(ui, &mut self.command, &theme) {
             match command {
@@ -430,7 +438,7 @@ impl eframe::App for App {
                         "Could not resume Trim: daemon not answering."
                     });
                 }
-                pages::Command::Settings => self.settings_open = true,
+                pages::Command::Settings => self.page = 5,
             }
         }
 
