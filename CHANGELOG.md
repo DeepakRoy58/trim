@@ -4,6 +4,24 @@ all notable changes to this project will be documented in this file.
 
 the format is based on [keep a changelog](https://keepachangelog.com/en/1.0.0/), and this project adheres to [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### changed
+- the window is rebuilt as `trim-window` on a column engine: declared order is visual order, priority only hides columns
+- real desktop icons per app, with a monogram badge when no icon exists
+- interactive memory bar: segment tooltip, row and segment highlight each other, click to jump to the row, cap markers, 500 ms widths
+- Limit and Freeze popovers with live numbers; More menu with processes, force quit and copy details; CPU priority
+- command menu (Ctrl K), settings page with persisted text scale, first-run screen
+- timeline, crash reports and health pages with real data; compact timeline history keeps the window flat in memory
+- user protection list (`trim protect`, `trim never-touch`, `trim unprotect`) honored by the daemon
+- AppImage build script and refreshed release packaging for `trim-window`
+
+### fixed
+- right aligned numbers overflowed their columns into the buttons
+- timeline dropped live samples that use `ts_ms`
+- freeze now fails honestly when the app cannot be moved into its scope
+- charts: captions above the cards, no clipped labels
+
 ## [0.1.0] - 2026-11-25
 
 ### added
