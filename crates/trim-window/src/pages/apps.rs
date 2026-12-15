@@ -250,7 +250,7 @@ fn behavior_control(
 
     if !response.clicked() {
         if open {
-            draw_behavior_menu(ui, rect, name, theme, state);
+            draw_behavior_menu(ui, rect, group, theme, state);
         }
         return;
     }
@@ -260,11 +260,13 @@ fn behavior_control(
 fn draw_behavior_menu(
     ui: &mut Ui,
     anchor: Rect,
-    name: &str,
+    group: &Value,
     theme: &Theme,
     state: &mut RowActionState,
 ) {
+    let name = group["name"].as_str().unwrap_or("");
     let mut chosen: Option<Option<&str>> = None;
+    let mut custom_limit = false;
     egui::Area::new(ui.make_persistent_id(("behavior-menu", name)))
         .fixed_pos(egui::pos2(anchor.min.x, anchor.max.y + 4.0))
         .order(egui::Order::Foreground)
@@ -294,8 +296,38 @@ fn draw_behavior_menu(
                             chosen = Some(kind);
                         }
                     }
+                    let limit_btn = ui.add_sized(
+                        [ui.available_width(), 28.0],
+                        egui::Button::new(
+                            egui::RichText::new("Custom limit").size(13.0).color(theme.text),
+                        )
+                        .fill(egui::Color32::TRANSPARENT)
+                        .stroke(Stroke::NONE)
+                        .corner_radius(egui::CornerRadius::same(6)),
+                    );
+                    if limit_btn.clicked() {
+                        custom_limit = true;
+                    }
                 });
         });
+    if custom_limit {
+        let current_kb = group["pss_kb"].as_u64().unwrap_or(0);
+        let (total_kb, _) = crate::ui::memory_now();
+        let ceiling = (current_kb * 3 / 2).max(256 * 1024);
+        let floor = (current_kb / 4).max(256 * 1024);
+        let start = current_kb.clamp(floor, ceiling);
+        state.limit_pop = Some(crate::ui::LimitPopover {
+            group_id: group["group_id"].as_str().unwrap_or("").to_string(),
+            name: name.to_string(),
+            anchor,
+            current_kb,
+            total_kb,
+            slider_kb: start,
+            text: crate::pages::mib(start),
+        });
+        state.behavior_menu = None;
+        return;
+    }
     if let Some(kind) = chosen {
         let sentence = match trim_core::protected::set_user_entry(name, kind) {
             Ok(()) => match kind {
