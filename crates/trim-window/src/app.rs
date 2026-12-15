@@ -33,6 +33,7 @@ pub struct App {
     pub live_history: Vec<pages::timeline::Point>,
     /// unseen crash reports for the sidebar badge
     pub crash_unseen: usize,
+    pub first_run: bool,
 }
 
 impl App {
@@ -65,6 +66,7 @@ impl App {
             settings: Settings::load(),
             live_history: Vec::new(),
             crash_unseen: 0,
+            first_run: pages::first_run::is_first_run(),
         }
     }
 
@@ -289,7 +291,15 @@ impl App {
             });
         egui::CentralPanel::default()
             .frame(frame)
-            .show(ui, |ui| match self.page {
+            .show(ui, |ui| {
+                if self.first_run {
+                    let sample = self.current_sample();
+                    if pages::first_run(ui, sample.as_ref(), theme) {
+                        self.first_run = false;
+                    }
+                    return;
+                }
+                match self.page {
                 0 => {
                     egui::ScrollArea::vertical()
                         .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden)
@@ -346,6 +356,7 @@ impl App {
                         .show(ui, |ui| {
                             pages::health(ui, &self.checks, theme);
                         });
+                }
                 }
             });
     }
