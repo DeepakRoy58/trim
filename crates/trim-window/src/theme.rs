@@ -264,7 +264,6 @@ pub fn mib(kb: u64) -> String {
     }
 }
 
-
 // App color assignments, persisted in ~/.config/trim/ui.toml under [colors].
 use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};

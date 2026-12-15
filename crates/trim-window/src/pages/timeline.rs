@@ -125,7 +125,11 @@ pub fn timeline(
     let series_names = app_series(&samples).len();
     caption(
         ui,
-        if series_names == 0 { "Memory in use" } else { "Memory by app" },
+        if series_names == 0 {
+            "Memory in use"
+        } else {
+            "Memory by app"
+        },
         theme,
     );
     stacked_memory(ui, &samples, min_x, max_x, theme, state);
@@ -138,7 +142,13 @@ pub fn timeline(
     legend(ui, &samples, theme);
 }
 
-fn range_chips(ui: &mut Ui, data_min: f64, data_max: f64, state: &mut RowActionState, theme: &Theme) {
+fn range_chips(
+    ui: &mut Ui,
+    data_min: f64,
+    data_max: f64,
+    state: &mut RowActionState,
+    theme: &Theme,
+) {
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 8.0;
         for (label, secs) in [
@@ -150,9 +160,12 @@ fn range_chips(ui: &mut Ui, data_min: f64, data_max: f64, state: &mut RowActionS
             ("7 days", 604800.0),
         ] {
             // exact rectangle, so every chip is the same width
-            let (rect, response) =
-                ui.allocate_exact_size(egui::vec2(88.0, 24.0), Sense::click());
-            let bg = if response.hovered() { theme.hover } else { theme.raised };
+            let (rect, response) = ui.allocate_exact_size(egui::vec2(88.0, 24.0), Sense::click());
+            let bg = if response.hovered() {
+                theme.hover
+            } else {
+                theme.raised
+            };
             ui.painter().rect_filled(rect, 6.0, bg);
             ui.painter().rect_stroke(
                 rect,
@@ -173,9 +186,12 @@ fn range_chips(ui: &mut Ui, data_min: f64, data_max: f64, state: &mut RowActionS
             }
         }
         if state.timeline_range.is_some() {
-            let (rect, response) =
-                ui.allocate_exact_size(egui::vec2(96.0, 24.0), Sense::click());
-            let bg = if response.hovered() { theme.hover } else { theme.raised };
+            let (rect, response) = ui.allocate_exact_size(egui::vec2(96.0, 24.0), Sense::click());
+            let bg = if response.hovered() {
+                theme.hover
+            } else {
+                theme.raised
+            };
             ui.painter().rect_filled(rect, 6.0, bg);
             ui.painter().rect_stroke(
                 rect,
@@ -246,11 +262,7 @@ fn handle_view_input(
 
 fn caption(ui: &mut Ui, text: &str, theme: &Theme) {
     ui.add_space(2.0);
-    ui.label(
-        RichText::new(text)
-            .size(13.0)
-            .color(theme.muted),
-    );
+    ui.label(RichText::new(text).size(13.0).color(theme.muted));
     ui.add_space(2.0);
 }
 
@@ -275,7 +287,11 @@ fn stalls(ui: &mut Ui, samples: &[&Point], min_x: f64, max_x: f64, theme: &Theme
     let (rect, plot) = card(ui, 60.0, theme);
     let painter = ui.painter_at(rect);
     let max_y = samples.iter().map(|p| p.stall_s).fold(1.0_f64, f64::max);
-    let plot = Plot { rect: plot, min_x, max_x };
+    let plot = Plot {
+        rect: plot,
+        min_x,
+        max_x,
+    };
 
     let points: Vec<egui::Pos2> = samples
         .iter()
@@ -294,10 +310,7 @@ fn stalls(ui: &mut Ui, samples: &[&Point], min_x: f64, max_x: f64, theme: &Theme
 }
 
 fn app_series(samples: &[&Point]) -> Vec<(String, Vec<f64>, egui::Color32)> {
-    let mut latest: Vec<(String, u64)> = samples
-        .last()
-        .map(|p| p.apps.clone())
-        .unwrap_or_default();
+    let mut latest: Vec<(String, u64)> = samples.last().map(|p| p.apps.clone()).unwrap_or_default();
     latest.sort_by_key(|(_, kb)| std::cmp::Reverse(*kb));
     latest.truncate(8);
     let mut out = Vec::new();
@@ -327,17 +340,22 @@ fn stacked_memory(
     state: &mut RowActionState,
 ) {
     let (rect, plot_rect) = card(ui, 240.0, theme);
-    let response = ui.interact(rect, ui.auto_id_with("timeline-plot"), Sense::click_and_drag());
+    let response = ui.interact(
+        rect,
+        ui.auto_id_with("timeline-plot"),
+        Sense::click_and_drag(),
+    );
     let data_min = samples.first().map(|p| p.ts).unwrap_or(0.0);
     let data_max = samples.last().map(|p| p.ts).unwrap_or(1.0);
     handle_view_input(&response, plot_rect, data_min, data_max, state);
     let painter = ui.painter_at(plot_rect);
 
-    let total_kb = samples
-        .iter()
-        .map(|p| p.used_kb)
-        .fold(1.0_f64, f64::max);
-    let plot = Plot { rect: plot_rect, min_x, max_x };
+    let total_kb = samples.iter().map(|p| p.used_kb).fold(1.0_f64, f64::max);
+    let plot = Plot {
+        rect: plot_rect,
+        min_x,
+        max_x,
+    };
 
     let series = app_series(samples);
     let mut cumulative = vec![0.0_f64; samples.len()];
@@ -380,7 +398,11 @@ fn stacked_memory(
             egui::pos2(x1, plot.y(t1, total_kb)),
             egui::pos2(x0, plot.y(t0, total_kb)),
         ];
-        painter.add(egui::Shape::convex_polygon(quad, theme.system_segment, Stroke::NONE));
+        painter.add(egui::Shape::convex_polygon(
+            quad,
+            theme.system_segment,
+            Stroke::NONE,
+        ));
     }
 
     // y axis
@@ -388,7 +410,10 @@ fn stacked_memory(
         let value = total_kb * frac;
         let y = plot.y(value, total_kb);
         painter.line_segment(
-            [egui::pos2(plot_rect.min.x, y), egui::pos2(plot_rect.max.x, y)],
+            [
+                egui::pos2(plot_rect.min.x, y),
+                egui::pos2(plot_rect.max.x, y),
+            ],
             Stroke::new(1.0, theme.line),
         );
         painter.text(
@@ -427,7 +452,10 @@ fn stacked_memory(
             let sample = samples[best];
             let x = plot.x(sample.ts);
             painter.line_segment(
-                [egui::pos2(x, plot_rect.min.y), egui::pos2(x, plot_rect.max.y)],
+                [
+                    egui::pos2(x, plot_rect.min.y),
+                    egui::pos2(x, plot_rect.max.y),
+                ],
                 Stroke::new(1.0, theme.muted),
             );
             let lines = tooltip_lines(sample, &series, best);
@@ -436,7 +464,11 @@ fn stacked_memory(
     }
 }
 
-fn tooltip_lines(sample: &Point, series: &[(String, Vec<f64>, egui::Color32)], idx: usize) -> Vec<String> {
+fn tooltip_lines(
+    sample: &Point,
+    series: &[(String, Vec<f64>, egui::Color32)],
+    idx: usize,
+) -> Vec<String> {
     let mut lines = Vec::new();
     let time = chrono::DateTime::from_timestamp_millis(sample.ts as i64)
         .map(|d| d.format("%H:%M:%S").to_string())
@@ -461,7 +493,12 @@ fn draw_tooltip(
     let font = FontId::monospace(13.0);
     let widths: Vec<f32> = lines
         .iter()
-        .map(|l| painter.layout_no_wrap(l.clone(), font.clone(), theme.text).size().x)
+        .map(|l| {
+            painter
+                .layout_no_wrap(l.clone(), font.clone(), theme.text)
+                .size()
+                .x
+        })
         .collect();
     let w = widths.iter().fold(0.0_f32, |a, b| a.max(*b)) + 20.0;
     let h = lines.len() as f32 * 18.0 + 12.0;
@@ -474,7 +511,12 @@ fn draw_tooltip(
     }
     let tooltip = Rect::from_min_size(pos, Vec2::new(w, h));
     painter.rect_filled(tooltip, 8.0, theme.ground);
-    painter.rect_stroke(tooltip, 8.0, Stroke::new(1.0, theme.line), egui::StrokeKind::Middle);
+    painter.rect_stroke(
+        tooltip,
+        8.0,
+        Stroke::new(1.0, theme.line),
+        egui::StrokeKind::Middle,
+    );
     for (i, line) in lines.iter().enumerate() {
         painter.text(
             egui::pos2(tooltip.min.x + 10.0, tooltip.min.y + 6.0 + i as f32 * 18.0),
@@ -498,7 +540,11 @@ fn markers(
     }
     let (rect, plot_rect) = card(ui, 32.0, theme);
     let painter = ui.painter_at(rect);
-    let plot = Plot { rect: plot_rect, min_x, max_x };
+    let plot = Plot {
+        rect: plot_rect,
+        min_x,
+        max_x,
+    };
     for entry in journal {
         let t = (entry.ts as f64) * 1000.0;
         if t < min_x || t > max_x {
@@ -520,7 +566,12 @@ fn markers(
 }
 
 fn legend(ui: &mut Ui, samples: &[&Point], theme: &Theme) {
-    ui.label(RichText::new("Apps in timeline").size(13.0).strong().color(theme.muted));
+    ui.label(
+        RichText::new("Apps in timeline")
+            .size(13.0)
+            .strong()
+            .color(theme.muted),
+    );
     ui.add_space(4.0);
     let series = app_series(samples);
     if series.is_empty() {
