@@ -99,7 +99,7 @@ fn is_terminal(name: &str) -> bool {
     .any(|t| lower.contains(t))
 }
 
-fn pids_of(group: &Value) -> Vec<u32> {
+pub(crate) fn pids_of(group: &Value) -> Vec<u32> {
     group["pids"]
         .as_array()
         .map(|a| {
@@ -112,7 +112,7 @@ fn pids_of(group: &Value) -> Vec<u32> {
 }
 
 /// Live memory numbers for a popover, from the daemon once at open time.
-fn memory_now() -> (u64, f64) {
+pub(crate) fn memory_now() -> (u64, f64) {
     let sample = trim_client::fetch("sample").unwrap_or(Value::Null);
     let total = sample["mem"]["total_kb"].as_u64().unwrap_or(0);
     let pressure = sample["pressure"]["some_avg10"].as_f64().unwrap_or(0.0);
