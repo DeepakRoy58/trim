@@ -165,6 +165,15 @@ fn home_scope(parent: &Path) -> PathBuf {
     scope
 }
 
+fn any_member(scope: &Path, pids: &[u32]) -> bool {
+    let Ok(procs) = fs::read_to_string(scope.join("cgroup.procs")) else {
+        return false;
+    };
+    let members: Vec<&str> = procs.split_whitespace().collect();
+    pids.iter()
+        .any(|p| members.contains(&p.to_string().as_str()))
+}
+
 fn read_memory_high(scope: &Path) -> Option<u64> {
     let raw = fs::read_to_string(scope.join("memory.high")).ok()?;
     let t = raw.trim();
@@ -307,6 +316,11 @@ pub fn freeze(group_id: &str, name: &str, pids: &[u32]) -> Result<(), String> {
     if owned_scope {
         fs::create_dir_all(&scope).map_err(|e| format!("cannot create scope: {e}"))?;
         originals = move_into(&scope, pids);
+        // moving can fail silently when the parent is not delegated; freezing
+        // an empty scope would look like it worked while the app keeps running
+        if !pids.is_empty() && !any_member(&scope, pids) {
+            return Err("cannot move the app into its scope (cgroup not writable)".to_string());
+        }
     }
     state.frozen.push(Freeze {
         group_id: group_id.to_string(),
