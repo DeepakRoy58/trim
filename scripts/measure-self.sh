@@ -12,18 +12,18 @@ dur="${2:-300}"
 out="${3:-/tmp/measure-$(date +%s).csv}"
 
 TRIMD="./target/debug/trimd"
-TRIM_GUI="./target/debug/trim-gui"
+TRIM_WINDOW="./target/debug/trim-window"
 TRIM_CLI="./target/debug/trim"
 
 cleanup() {
     pkill -f "trimd$" 2>/dev/null || true
-    pkill -f "trim-gui$" 2>/dev/null || true
+    pkill -f "trim-window$" 2>/dev/null || true
     pkill -f "trim tui" 2>/dev/null || true
 }
 trap cleanup EXIT
 
 get_trim_pids() {
-    pgrep -f "^(trimd$|trim-gui$|trim tui)" 2>/dev/null || true
+    pgrep -f "^(trimd$|trim-window$|trim tui)" 2>/dev/null || true
 }
 
 get_pid_stats() {
@@ -98,20 +98,20 @@ case "${1:-daemon}" in
         measure_loop 300
         ;;
     gui)
-        echo "starting trimd + trim-gui (overview)..."
+        echo "starting trimd + trim-window (overview)..."
         ./target/debug/trimd >/tmp/trimd.log 2>&1 &
         sleep 2
-        ./target/debug/trim-gui >/tmp/trim-gui.log 2>&1 &
+        ./target/debug/trim-window >/tmp/trim-window.log 2>&1 &
         sleep 5
         measure_loop 300
         ;;
     gui-minimized)
-        echo "starting trimd + trim-gui (minimized)..."
+        echo "starting trimd + trim-window (minimized)..."
         ./target/debug/trimd >/tmp/trimd.log 2>&1 &
         sleep 2
-        ./target/debug/trim-gui >/tmp/trim-gui.log 2>&1 &
+        ./target/debug/trim-window >/tmp/trim-window.log 2>&1 &
         sleep 5
-        hyprctl dispatch windowminimize class:trim-gui 2>/dev/null || true
+        hyprctl dispatch windowminimize class:trim-window 2>/dev/null || true
         measure_loop 300
         ;;
     leak)
