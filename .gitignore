@@ -23,3 +23,4 @@ SF*.ttf
 SF*.woff2
 install-hooks.sh
 bench/
+.githooks/
