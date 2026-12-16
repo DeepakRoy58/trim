@@ -18,8 +18,19 @@ pub fn overview(ui: &mut Ui, sample: &Value, theme: &Theme, state: &mut RowActio
     // total line: both texts share one baseline
     let (line_rect, _) =
         ui.allocate_exact_size(Vec2::new(ui.available_width(), 44.0), Sense::hover());
+    // count the big number toward its value instead of swapping it
+    let now = std::time::Instant::now();
+    let anim = state
+        .total_anim
+        .entry("total".to_string())
+        .or_insert_with(|| crate::motion::Anim::new(used as f32));
+    anim.set_target(used as f32, now);
+    if anim.is_animating(now) {
+        ui.ctx().request_repaint();
+    }
+    let shown = anim.value(now).max(0.0) as u64;
     let painter = ui.painter();
-    let big = painter.layout_no_wrap(mib(used), FontId::proportional(40.0), theme.text);
+    let big = painter.layout_no_wrap(mib(shown), FontId::proportional(40.0), theme.text);
     let small = painter.layout_no_wrap(
         format!("of {} in use", mib(total)),
         FontId::proportional(15.0),
