@@ -30,6 +30,10 @@ pub struct RowActionState {
     pub bar_widths: std::collections::HashMap<String, crate::motion::Anim>,
     /// first frame of the bar, for the wipe-in reveal
     pub bar_start: Option<Instant>,
+    /// when the timeline page was first drawn, for its reveal
+    pub timeline_start: Option<Instant>,
+    /// count-up animators for big numbers
+    pub total_anim: std::collections::HashMap<String, crate::motion::Anim>,
 }
 
 impl RowActionState {
