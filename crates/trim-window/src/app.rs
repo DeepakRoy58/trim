@@ -33,6 +33,8 @@ pub struct App {
     /// unseen crash reports for the sidebar badge
     pub crash_unseen: usize,
     pub first_run: bool,
+    /// sliding highlight in the sidebar nav
+    pub nav_pill: crate::motion::Anim,
 }
 
 impl App {
@@ -65,6 +67,7 @@ impl App {
             live_history: Vec::new(),
             crash_unseen: 0,
             first_run: pages::first_run::is_first_run(),
+            nav_pill: crate::motion::Anim::new(0.0),
         }
     }
 
@@ -158,6 +161,25 @@ impl App {
                     theme.text,
                 );
                 ui.add_space(20.0);
+
+                // sliding pill behind the selected nav item
+                let nav_top = ui.cursor().min.y;
+                let pitch = 36.0 + ui.spacing().item_spacing.y;
+                let now = Instant::now();
+                self.nav_pill.set_target(self.page.min(4) as f32, now);
+                if self.nav_pill.is_animating(now) {
+                    ui.ctx().request_repaint();
+                }
+                if self.page < PAGES.len() {
+                    let pill_rect = egui::Rect::from_min_size(
+                        egui::pos2(
+                            ui.max_rect().min.x,
+                            nav_top + self.nav_pill.value(now) * pitch,
+                        ),
+                        egui::vec2(ui.available_width(), 36.0),
+                    );
+                    ui.painter().rect_filled(pill_rect, 6.0, theme.hover);
+                }
 
                 for (index, name) in PAGES.iter().enumerate() {
                     let selected = self.page == index;
@@ -453,8 +475,8 @@ impl eframe::App for App {
         let toast = self
             .row_state
             .live_toast()
-            .map(|t| (t.message.clone(), t.undo));
-        if let Some((msg, undo)) = toast {
+            .map(|t| (t.message.clone(), t.undo, t.at.elapsed().as_secs_f32()));
+        if let Some((msg, undo, age)) = toast {
             let mut undone = false;
             egui::Area::new(ui.make_persistent_id("toast"))
                 .anchor(egui::Align2::RIGHT_BOTTOM, egui::vec2(-24.0, -24.0))
@@ -481,6 +503,19 @@ impl eframe::App for App {
                                     }
                                 }
                             });
+                            // remaining time
+                            let left = (1.0 - age / 10.0).clamp(0.0, 1.0);
+                            let (line, _) = ui.allocate_exact_size(
+                                egui::vec2(ui.available_width(), 3.0),
+                                egui::Sense::hover(),
+                            );
+                            ui.painter()
+                                .rect_filled(line, 1.0, theme.muted.gamma_multiply(0.4));
+                            let filled = egui::Rect::from_min_size(
+                                line.min,
+                                egui::vec2(line.width() * left, line.height()),
+                            );
+                            ui.painter().rect_filled(filled, 1.0, theme.muted);
                         });
                 });
             if undone {
