@@ -122,7 +122,7 @@ mod tests {
             assert_eq!(f(1.0), 1.0);
             for i in 0..=10 {
                 let v = f(i as f32 / 10.0);
-                assert!(v >= -0.2 && v <= 1.2, "{v}");
+                assert!((-0.2..=1.2).contains(&v), "{v}");
             }
         }
     }
