@@ -241,6 +241,14 @@ pub fn draw_hover_actions(
             .allocate_rect(btn_rect, Sense::click())
             .on_hover_cursor(egui::CursorIcon::PointingHand);
 
+        // press feedback: the button shrinks slightly while held
+        let press = if response.is_pointer_button_down_on() {
+            0.96
+        } else {
+            1.0
+        };
+        let btn_rect = Rect::from_center_size(btn_rect.center(), btn_rect.size() * press);
+
         let bg = if response.hovered() || (matches!(act, Act::More) && menu_open) {
             theme.hover
         } else {
