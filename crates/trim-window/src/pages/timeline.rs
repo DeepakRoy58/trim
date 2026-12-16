@@ -293,17 +293,38 @@ fn stalls(ui: &mut Ui, samples: &[&Point], min_x: f64, max_x: f64, theme: &Theme
         max_x,
     };
 
-    let points: Vec<egui::Pos2> = samples
-        .iter()
-        .map(|p| egui::pos2(plot.x(p.ts), plot.y(p.stall_s, max_y)))
-        .collect();
-    for pair in points.windows(2) {
-        painter.line_segment([pair[0], pair[1]], Stroke::new(1.5, theme.warning));
+    // baseline
+    painter.line_segment(
+        [plot.rect.left_bottom(), plot.rect.right_bottom()],
+        Stroke::new(1.0, theme.line),
+    );
+    // one bar per sample, warn color when it matters
+    let n = samples.len() as f32;
+    let bar_w = (plot.rect.width() / n - 1.0).max(1.0);
+    for sample in samples {
+        if sample.stall_s <= 0.0 {
+            continue;
+        }
+        let x = plot.x(sample.ts);
+        let h = (sample.stall_s / max_y) as f32 * plot.rect.height();
+        let color = if sample.stall_s > 1.5 {
+            theme.warning
+        } else {
+            theme.muted
+        };
+        painter.rect_filled(
+            Rect::from_min_size(
+                egui::pos2(x - bar_w / 2.0, plot.rect.max.y - h),
+                Vec2::new(bar_w, h),
+            ),
+            1.0,
+            color,
+        );
     }
     painter.text(
-        egui::pos2(rect.min.x + 8.0, plot.rect.min.y),
+        egui::pos2(rect.min.x + 8.0, plot.rect.min.y + 2.0),
         Align2::LEFT_TOP,
-        format!("{max_y:.0} s"),
+        format!("{max_y:.1} s"),
         FontId::proportional(13.0),
         theme.muted,
     );
