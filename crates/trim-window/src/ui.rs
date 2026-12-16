@@ -43,6 +43,8 @@ pub struct RowActionState {
     pub list_start: Option<Instant>,
     /// previous and current state text per app, for the crossfade
     pub state_texts: std::collections::HashMap<String, (String, String, Instant)>,
+    /// drawn and target y per row, for the reflow between groups
+    pub row_positions: std::collections::HashMap<String, (f32, f32, Instant)>,
 }
 
 impl RowActionState {

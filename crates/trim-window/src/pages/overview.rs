@@ -694,8 +694,34 @@ fn row(
     if p < 1.0 {
         ui.ctx().request_repaint();
     }
+
+    // reflow: when the row's place changes, glide from where it was drawn
+    let now = std::time::Instant::now();
+    let target_y = row_rect.min.y;
+    let entry = state
+        .row_positions
+        .entry(name.to_string())
+        .or_insert((target_y, target_y, now));
+    if (entry.1 - target_y).abs() > 0.5 {
+        let shown = entry.0
+            + (entry.1 - entry.0)
+                * crate::motion::soft(
+                    (now.duration_since(entry.2).as_secs_f32() / 0.3).clamp(0.0, 1.0),
+                );
+        *entry = (shown, target_y, now);
+    }
+    let rp = (now.duration_since(entry.2).as_secs_f32() / 0.3).clamp(0.0, 1.0);
+    let reflow = if crate::motion::reduced_motion() {
+        0.0
+    } else {
+        entry.0 + (entry.1 - entry.0) * crate::motion::soft(rp) - target_y
+    };
+    if rp < 1.0 {
+        ui.ctx().request_repaint();
+    }
+
     ui.multiply_opacity(alpha);
-    let row_rect = row_rect.translate(Vec2::new(0.0, rise));
+    let row_rect = row_rect.translate(Vec2::new(0.0, rise + reflow));
 
     for (col, rect) in cols.iter().zip(rects.iter()) {
         let cell = Rect::from_min_size(
