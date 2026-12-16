@@ -20,6 +20,8 @@ pub struct RowActionState {
     pub timeline_range: Option<(f64, f64)>,
     pub limit_pop: Option<LimitPopover>,
     pub freeze_pop: Option<FreezePopover>,
+    /// apps being closed right now, so the window never blocks
+    pub closing: std::collections::HashMap<String, Closing>,
     /// app hovered in a row or over a bar segment, they highlight each other
     pub hovered_app: Option<String>,
     /// row to scroll into view on the next frame
@@ -59,6 +61,28 @@ pub struct Toast {
     pub message: String,
     pub at: Instant,
     pub undo: bool,
+}
+
+pub struct Closing {
+    pub started: Instant,
+    pub result: std::sync::Arc<std::sync::Mutex<Option<Result<(), String>>>>,
+}
+
+/// Phase and progress (0..1) of a close in flight.
+pub fn closing_phase(state: &RowActionState, name: &str) -> Option<(&'static str, f32)> {
+    let c = state.closing.get(name)?;
+    let elapsed = c.started.elapsed().as_secs_f32();
+    let done = c.result.lock().map(|r| r.is_some()).unwrap_or(false);
+    let phase = if done {
+        "Closed"
+    } else if elapsed < 0.3 {
+        "Waking it"
+    } else if elapsed < 3.4 {
+        "Asking it to close"
+    } else {
+        "Waiting up to 3 s"
+    };
+    Some((phase, (elapsed / 5.0).clamp(0.0, 1.0)))
 }
 
 #[derive(Clone)]
@@ -177,7 +201,10 @@ pub fn draw_hover_actions(
     }
 
     let mut actions: Vec<(&str, Act)> = Vec::new();
-    if focused || protected || is_sys {
+    if state.closing.contains_key(&group_id) {
+        // a close is in flight; no second one
+        actions.push(("More", Act::More));
+    } else if focused || protected || is_sys {
         actions.push(("More", Act::More));
     } else if frozen {
         actions.push(("Wake", Act::Wake));
