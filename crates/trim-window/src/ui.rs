@@ -38,6 +38,11 @@ pub struct RowActionState {
     pub hover_rects: std::collections::HashMap<String, egui::Rect>,
     /// lowest memory per app in the last two minutes
     pub lowest: std::collections::HashMap<String, u64>,
+    /// identity of the current list, to replay the entrance when it changes
+    pub list_key: String,
+    pub list_start: Option<Instant>,
+    /// previous and current state text per app, for the crossfade
+    pub state_texts: std::collections::HashMap<String, (String, String, Instant)>,
 }
 
 impl RowActionState {
