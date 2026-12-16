@@ -34,6 +34,8 @@ pub struct RowActionState {
     pub timeline_start: Option<Instant>,
     /// count-up animators for big numbers
     pub total_anim: std::collections::HashMap<String, crate::motion::Anim>,
+    /// last frame's row rectangles, for the hover diff log
+    pub hover_rects: std::collections::HashMap<String, egui::Rect>,
 }
 
 impl RowActionState {
