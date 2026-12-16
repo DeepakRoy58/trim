@@ -512,6 +512,15 @@ fn app_list(ui: &mut Ui, groups: &[Value], theme: &Theme, state: &mut RowActionS
     let width = ui.available_width();
     header(ui, &cols, &rects, width, theme);
 
+    // replay the entrance when the set of apps changes
+    let key: String = groups.iter().filter_map(|g| g["name"].as_str()).collect::<Vec<_>>().join("|");
+    if key != state.list_key {
+        state.list_key = key;
+        state.list_start = Some(std::time::Instant::now());
+    }
+
+    let mut entrance_index = 0usize;
+
     // Other apps is the last row of Background, never a second group header.
     let mut background = background;
     if other_count > 0 {
@@ -525,7 +534,7 @@ fn app_list(ui: &mut Ui, groups: &[Value], theme: &Theme, state: &mut RowActionS
         }));
     }
 
-    render_group(ui, "In focus", &focused, &cols, &rects, width, theme, state);
+    render_group(ui, "In focus", &focused, &cols, &rects, width, theme, state, &mut entrance_index);
     render_group(
         ui,
         "On standby",
@@ -535,6 +544,7 @@ fn app_list(ui: &mut Ui, groups: &[Value], theme: &Theme, state: &mut RowActionS
         width,
         theme,
         state,
+        &mut entrance_index,
     );
     render_group(
         ui,
@@ -545,6 +555,7 @@ fn app_list(ui: &mut Ui, groups: &[Value], theme: &Theme, state: &mut RowActionS
         width,
         theme,
         state,
+        &mut entrance_index,
     );
     render_group(
         ui,
@@ -555,6 +566,7 @@ fn app_list(ui: &mut Ui, groups: &[Value], theme: &Theme, state: &mut RowActionS
         width,
         theme,
         state,
+        &mut entrance_index,
     );
 }
 
@@ -595,6 +607,7 @@ fn render_group(
     width: f32,
     theme: &Theme,
     state: &mut RowActionState,
+    index: &mut usize,
 ) {
     if groups.is_empty() {
         return;
@@ -605,7 +618,7 @@ fn render_group(
             .as_str()
             .unwrap_or("")
             .starts_with("Other apps");
-        row(ui, group, cols, rects, width, theme, other, state);
+        row(ui, group, cols, rects, width, theme, other, state, *index);
     }
 }
 
@@ -619,6 +632,7 @@ fn row(
     theme: &Theme,
     other: bool,
     state: &mut RowActionState,
+    index: usize,
 ) {
     let name = group["name"].as_str().unwrap_or("");
     let focused = group["focused"].as_bool().unwrap_or(false);
