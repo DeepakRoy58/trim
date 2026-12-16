@@ -25,8 +25,9 @@ pub struct RowActionState {
     /// row to scroll into view on the next frame
     pub scroll_to: Option<String>,
     /// animated bar segment widths by app name
-    pub bar_widths: std::collections::HashMap<String, f32>,
-    pub bar_last: Option<Instant>,
+    pub bar_widths: std::collections::HashMap<String, crate::motion::Anim>,
+    /// first frame of the bar, for the wipe-in reveal
+    pub bar_start: Option<Instant>,
 }
 
 impl RowActionState {

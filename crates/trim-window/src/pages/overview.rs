@@ -173,29 +173,37 @@ fn memory_bar(
         ));
     }
 
-    // animate widths toward the targets over 500 ms
+    // spring the widths toward the targets
     let now = std::time::Instant::now();
-    let dt = state
-        .bar_last
-        .map(|t| now.duration_since(t).as_secs_f32())
-        .unwrap_or(1.0);
-    state.bar_last = Some(now);
-    let k = (dt / 0.5).clamp(0.0, 1.0);
     let mut animating = false;
     let mut draw: Vec<(String, f32, Color32, u64, String)> = Vec::new();
     for (name, kb, color, st) in &targets {
         let target = (*kb as f32 * scale).max(MIN_W);
-        let prev = state.bar_widths.get(name).copied().unwrap_or(target);
-        let w = prev + (target - prev) * k;
-        if (w - target).abs() > 0.5 {
+        let anim = state
+            .bar_widths
+            .entry(name.clone())
+            .or_insert_with(|| crate::motion::Anim::new(target));
+        anim.set_target(target, now);
+        let w = anim.value(now);
+        if anim.is_animating(now) {
             animating = true;
         }
-        state.bar_widths.insert(name.clone(), w);
         draw.push((name.clone(), w, *color, *kb, st.clone()));
     }
     if animating {
         ui.ctx().request_repaint();
     }
+
+    // wipe the bar in the first time it is drawn
+    let wipe_start = *state.bar_start.get_or_insert(now);
+    let wipe = crate::motion::soft(now.duration_since(wipe_start).as_secs_f32() / 0.6);
+    if wipe < 1.0 {
+        ui.ctx().request_repaint();
+    }
+    let painter = painter.with_clip_rect(Rect::from_min_max(
+        rect.min,
+        egui::pos2(rect.min.x + rect.width() * wipe, rect.max.y),
+    ));
 
     // draw and detect hover per segment
     let pointer = ui.ctx().pointer_latest_pos();
@@ -221,12 +229,25 @@ fn memory_bar(
             *color
         };
         painter.rect_filled(part, 4.0, fill);
-        if part.width() > 90.0 {
+        // full name, then the first word, then nothing - never a clipped label
+        let font = FontId::proportional(13.0);
+        let fits = |label: &str| {
+            !label.is_empty()
+                && painter
+                    .layout_no_wrap(label.to_string(), font.clone(), fill)
+                    .size()
+                    .x
+                    + 16.0
+                    <= part.width()
+        };
+        let short = name.split_whitespace().next().unwrap_or("");
+        let label = if fits(name) { name } else if fits(short) { short } else { "" };
+        if !label.is_empty() {
             painter.text(
                 part.center(),
                 Align2::CENTER_CENTER,
-                name,
-                FontId::proportional(13.0),
+                label,
+                font,
                 contrast_text(fill),
             );
         }

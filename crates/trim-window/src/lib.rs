@@ -4,6 +4,7 @@ pub mod app;
 pub mod columns;
 pub mod icons;
 pub mod instruments;
+pub mod motion;
 pub mod pages;
 pub mod settings;
 pub mod theme;
