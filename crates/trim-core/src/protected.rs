@@ -92,7 +92,15 @@ pub const PROTECTED: &[&str] = &[
 ];
 
 pub fn is_protected(name: &str) -> bool {
-    PROTECTED.iter().any(|p| name.eq_ignore_ascii_case(p)) || user_kind(name).is_some()
+    if PROTECTED.iter().any(|p| name.eq_ignore_ascii_case(p)) {
+        return true;
+    }
+    matches!(user_kind(name).as_deref(), Some("protect") | Some("never"))
+}
+
+/// The owner explicitly allowed standby for this app.
+pub fn allows_standby(name: &str) -> bool {
+    user_kind(name).as_deref() == Some("standby")
 }
 
 // User protection list: ~/.config/trim/protected.txt with one entry per line,

@@ -231,6 +231,7 @@ fn behavior_control(
         match user_kind.as_deref() {
             Some("protect") => "Always protect",
             Some("never") => "Never touch",
+            Some("standby") => "Allow standby",
             _ => "Automatic",
         }
     };
@@ -308,6 +309,7 @@ fn draw_behavior_menu(
                         ("Automatic", None),
                         ("Always protect", Some("protect")),
                         ("Never touch", Some("never")),
+                        ("Allow standby", Some("standby")),
                     ] {
                         let response = ui.add_sized(
                             [ui.available_width(), 28.0],
