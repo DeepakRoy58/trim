@@ -17,6 +17,8 @@ git archive --format=tar HEAD | tar -x -C "$dest"
 cd "$dest"
 rm -rf .agent .githooks .opencode skil[[ls]] 2>/dev/null || true
 rm -f AGENTS.md SKILL.md opencode.json .env prepare-public.sh 2>/dev/null || true
+# this script lists private paths, so it stays out of the copy
+rm -f scripts/make-public-copy.sh
 find . -name "*.session.md" -delete 2>/dev/null || true
 
 echo "public copy in $dest"
