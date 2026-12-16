@@ -241,7 +241,13 @@ fn memory_bar(
                     <= part.width()
         };
         let short = name.split_whitespace().next().unwrap_or("");
-        let label = if fits(name) { name } else if fits(short) { short } else { "" };
+        let label = if fits(name) {
+            name
+        } else if fits(short) {
+            short
+        } else {
+            ""
+        };
         if !label.is_empty() {
             painter.text(
                 part.center(),
