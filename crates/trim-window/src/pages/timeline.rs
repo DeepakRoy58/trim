@@ -348,7 +348,21 @@ fn stacked_memory(
     let data_min = samples.first().map(|p| p.ts).unwrap_or(0.0);
     let data_max = samples.last().map(|p| p.ts).unwrap_or(1.0);
     handle_view_input(&response, plot_rect, data_min, data_max, state);
-    let painter = ui.painter_at(plot_rect);
+    // wipe the chart in when the page opens
+    let started = *state
+        .timeline_start
+        .get_or_insert_with(std::time::Instant::now);
+    let reveal = crate::motion::soft(started.elapsed().as_secs_f32() / 0.6);
+    if reveal < 1.0 {
+        ui.ctx().request_repaint();
+    }
+    let painter = ui.painter_at(plot_rect).with_clip_rect(Rect::from_min_max(
+        plot_rect.min,
+        egui::pos2(
+            plot_rect.min.x + plot_rect.width() * reveal,
+            plot_rect.max.y,
+        ),
+    ));
 
     let total_kb = samples.iter().map(|p| p.used_kb).fold(1.0_f64, f64::max);
     let plot = Plot {
