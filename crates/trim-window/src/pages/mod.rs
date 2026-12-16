@@ -166,7 +166,7 @@ mod tests {
         assert_eq!(monogram("python3.14"), "Py");
         assert_eq!(monogram("systemd-journal"), "sd");
         assert_eq!(monogram("Zen Browser"), "Ze");
-        assert_eq!(monogram("opencode"), "Op");
+        assert_eq!(monogram("mpv"), "Mp");
         assert_eq!(monogram(""), "?");
     }
 }
