@@ -10,6 +10,11 @@ type Latest = Arc<Mutex<Option<trim_core::model::Sample>>>;
 
 static PAUSED: std::sync::Mutex<Option<Instant>> = std::sync::Mutex::new(None);
 
+// Questions for the owner. Asked at most once every five minutes.
+static QUESTIONS: std::sync::Mutex<Vec<trim_proto::Question>> = std::sync::Mutex::new(Vec::new());
+static NEXT_QUESTION: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+static LAST_ASKED: std::sync::Mutex<Option<Instant>> = std::sync::Mutex::new(None);
+
 #[tokio::main]
 async fn main() -> Result<()> {
     tracing_subscriber::fmt::init();
@@ -89,7 +94,46 @@ async fn main() -> Result<()> {
             oom: false,
         });
         apply_rules(&s);
+        maybe_ask(&s);
     }
+}
+
+/// Ask one question when memory is tight and an ordinary app can be trimmed.
+fn maybe_ask(sample: &trim_core::model::Sample) {
+    if sample.pressure.some_avg10 < 25.0 {
+        return;
+    }
+    let mut last = match LAST_ASKED.lock() {
+        Ok(l) => l,
+        Err(_) => return,
+    };
+    if last.map(|t| t.elapsed().as_secs() < 300).unwrap_or(false) {
+        return;
+    }
+    let candidate = sample
+        .app_groups
+        .iter()
+        .filter(|g| !g.focused && !g.protected)
+        .max_by_key(|g| g.pss_kb);
+    let Some(app) = candidate else { return };
+    if app.pss_kb < 200 * 1024 {
+        return;
+    }
+    let id = NEXT_QUESTION.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let question = trim_proto::Question {
+        id,
+        app: app.name.clone(),
+        text: format!(
+            "Memory pressure is high. Freeze {} ({} MiB) to free memory?",
+            app.name,
+            app.pss_kb / 1024
+        ),
+        options: vec!["Freeze it".into(), "Not now".into()],
+    };
+    if let Ok(mut queue) = QUESTIONS.lock() {
+        queue.push(question);
+    }
+    *last = Some(Instant::now());
 }
 
 /// read the rules file and act on it. every action is journaled.
@@ -125,10 +169,12 @@ async fn serve(stream: UnixStream, latest: Latest) {
     if reader.read_line(&mut line).await.is_err() {
         return;
     }
-    let cmd = serde_json::from_str::<serde_json::Value>(line.trim())
-        .ok()
-        .and_then(|v| v.get("cmd").and_then(|c| c.as_str()).map(|s| s.to_string()))
-        .unwrap_or_default();
+    let payload = serde_json::from_str::<serde_json::Value>(line.trim()).unwrap_or_default();
+    let cmd = payload
+        .get("cmd")
+        .and_then(|c| c.as_str())
+        .unwrap_or("")
+        .to_string();
     let response = match cmd.as_str() {
         "sample" => sample_json(&latest),
         "history" => history_json(),
@@ -137,6 +183,8 @@ async fn serve(stream: UnixStream, latest: Latest) {
         "pause" => pause_json(),
         "resume" => resume_json(),
         "subscribe" => subscribe_json(),
+        "questions" => questions_json(),
+        "answer" => answer_json(&latest, &payload),
         other => serde_json::json!({"ok": false, "error": format!("unknown command {other}")}),
     };
     let mut stream = reader.into_inner();
@@ -186,6 +234,51 @@ fn actions_json() -> serde_json::Value {
         "ok": true,
         "actions": trim_core::actions::load(),
     })
+}
+
+fn questions_json() -> serde_json::Value {
+    let queue = QUESTIONS.lock().map(|q| q.clone()).unwrap_or_default();
+    serde_json::json!({"questions": queue})
+}
+
+/// Answer a question: act on the app or drop it.
+fn answer_json(latest: &Latest, payload: &serde_json::Value) -> serde_json::Value {
+    let id = payload.get("id").and_then(|v| v.as_u64()).unwrap_or(0);
+    let choice = payload
+        .get("choice")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .to_string();
+    let question = {
+        let mut queue = match QUESTIONS.lock() {
+            Ok(q) => q,
+            Err(_) => return serde_json::json!({"ok": false, "error": "queue busy"}),
+        };
+        let found = queue.iter().position(|q| q.id == id);
+        found.map(|i| queue.remove(i))
+    };
+    let Some(question) = question else {
+        return serde_json::json!({"ok": true, "note": "already gone"});
+    };
+    if !choice.to_lowercase().contains("freeze") {
+        return serde_json::json!({"ok": true, "note": "left alone"});
+    }
+    let pids: Vec<u32> = latest
+        .lock()
+        .ok()
+        .and_then(|sample| {
+            sample.as_ref().and_then(|s| {
+                s.app_groups
+                    .iter()
+                    .find(|g| g.name == question.app)
+                    .map(|g| g.pids.clone())
+            })
+        })
+        .unwrap_or_default();
+    match trim_control::freeze(&question.app, &pids) {
+        Ok(()) => serde_json::json!({"ok": true, "did": format!("Froze {}", question.app)}),
+        Err(e) => serde_json::json!({"ok": false, "error": e}),
+    }
 }
 
 fn pause_json() -> serde_json::Value {

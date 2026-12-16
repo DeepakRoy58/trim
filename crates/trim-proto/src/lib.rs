@@ -3,6 +3,15 @@ use serde::{Deserialize, Serialize};
 
 pub const VERSION: u32 = 1;
 
+/// A question the daemon asks the owner. Answered with {"cmd":"answer"}.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Question {
+    pub id: u64,
+    pub app: String,
+    pub text: String,
+    pub options: Vec<String>,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "method", rename_all = "snake_case")]
 pub enum Req {

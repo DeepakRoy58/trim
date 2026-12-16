@@ -8,6 +8,7 @@ license.workspace = true
 trim-core = { path = "../trim-core" }
 trim-control = { path = "../trim-control" }
 trim-policy = { path = "../trim-policy" }
+trim-proto = { path = "../trim-proto" }
 serde = { workspace = true }
 serde_json = { workspace = true }
 tokio = { workspace = true }

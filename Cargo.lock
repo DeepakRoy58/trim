@@ -4196,6 +4196,7 @@ dependencies = [
  "trim-control",
  "trim-core",
  "trim-policy",
+ "trim-proto",
 ]
 
 [[package]]
