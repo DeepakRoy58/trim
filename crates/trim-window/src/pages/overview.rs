@@ -513,7 +513,11 @@ fn app_list(ui: &mut Ui, groups: &[Value], theme: &Theme, state: &mut RowActionS
     header(ui, &cols, &rects, width, theme);
 
     // replay the entrance when the set of apps changes
-    let key: String = groups.iter().filter_map(|g| g["name"].as_str()).collect::<Vec<_>>().join("|");
+    let key: String = groups
+        .iter()
+        .filter_map(|g| g["name"].as_str())
+        .collect::<Vec<_>>()
+        .join("|");
     if key != state.list_key {
         state.list_key = key;
         state.list_start = Some(std::time::Instant::now());
@@ -534,7 +538,17 @@ fn app_list(ui: &mut Ui, groups: &[Value], theme: &Theme, state: &mut RowActionS
         }));
     }
 
-    render_group(ui, "In focus", &focused, &cols, &rects, width, theme, state, &mut entrance_index);
+    render_group(
+        ui,
+        "In focus",
+        &focused,
+        &cols,
+        &rects,
+        width,
+        theme,
+        state,
+        &mut entrance_index,
+    );
     render_group(
         ui,
         "On standby",
@@ -688,7 +702,8 @@ fn row(
                 );
             }
             "state" => {
-                let (text, color) = match crate::ui::closing_phase(state, name) {
+                let closing = crate::ui::closing_phase(state, name);
+                let target = match &closing {
                     Some((phase, progress)) => {
                         // progress line under the row for the close in flight
                         let line = Rect::from_min_size(
@@ -697,17 +712,55 @@ fn row(
                         );
                         ui.painter()
                             .rect_filled(line, 1.0, theme.text.gamma_multiply(0.6));
-                        (phase.to_string(), theme.text)
+                        phase.to_string()
                     }
-                    None => (state_text(group), theme.muted),
+                    None => state_text(group),
                 };
+                // crossfade when the text changes instead of a hard swap
+                let now = std::time::Instant::now();
+                let entry = state
+                    .state_texts
+                    .entry(name.to_string())
+                    .or_insert_with(|| {
+                        (
+                            target.clone(),
+                            target.clone(),
+                            now - std::time::Duration::from_secs(1),
+                        )
+                    });
+                if entry.1 != target {
+                    *entry = (entry.1.clone(), target, now);
+                }
+                let p = if crate::motion::reduced_motion() {
+                    1.0
+                } else {
+                    crate::motion::soft(
+                        (now.duration_since(entry.2).as_secs_f32() / 0.28).clamp(0.0, 1.0),
+                    )
+                };
+                if p < 1.0 {
+                    ui.ctx().request_repaint();
+                    draw_text(
+                        ui,
+                        &entry.0,
+                        cell,
+                        Align2::LEFT_CENTER,
+                        FontId::proportional(13.0),
+                        theme.muted.gamma_multiply(1.0 - p),
+                    );
+                }
                 draw_text(
                     ui,
-                    &text,
+                    &entry.1,
                     cell,
                     Align2::LEFT_CENTER,
                     FontId::proportional(13.0),
-                    color,
+                    if closing.is_some() {
+                        theme.text
+                    } else {
+                        theme.muted
+                    }
+                    .gamma_multiply(p.max(0.01)),
                 );
             }
             "memory" => {
