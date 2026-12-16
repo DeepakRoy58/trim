@@ -103,6 +103,27 @@ impl App {
                 self.history = value["samples"].as_array().cloned().unwrap_or_default();
             }
         }
+        // close results from the worker threads
+        let finished: Vec<String> = self
+            .row_state
+            .closing
+            .iter()
+            .filter_map(|(name, c)| {
+                let done = c.result.lock().map(|r| r.is_some()).unwrap_or(false);
+                done.then(|| name.clone())
+            })
+            .collect();
+        for name in finished {
+            if let Some(c) = self.row_state.closing.remove(&name) {
+                let res = c.result.lock().ok().and_then(|mut r| r.take());
+                match res {
+                    Some(Ok(())) => self.row_state.say(format!("Closed {name}.")),
+                    Some(Err(e)) => self.row_state.say(format!("{name} would not close: {e}")),
+                    None => {}
+                }
+            }
+        }
+
         if self.last_journal.elapsed() >= Duration::from_secs(2) {
             self.last_journal = Instant::now();
             self.journal = trim_core::journal::last(50);

@@ -663,13 +663,26 @@ fn row(
                 );
             }
             "state" => {
+                let (text, color) = match crate::ui::closing_phase(state, name) {
+                    Some((phase, progress)) => {
+                        // progress line under the row for the close in flight
+                        let line = Rect::from_min_size(
+                            egui::pos2(cell.min.x, row_rect.max.y - 3.0),
+                            Vec2::new(cell.width() * progress, 2.0),
+                        );
+                        ui.painter()
+                            .rect_filled(line, 1.0, theme.text.gamma_multiply(0.6));
+                        (phase.to_string(), theme.text)
+                    }
+                    None => (state_text(group), theme.muted),
+                };
                 draw_text(
                     ui,
-                    &state_text(group),
+                    &text,
                     cell,
                     Align2::LEFT_CENTER,
                     FontId::proportional(13.0),
-                    theme.muted,
+                    color,
                 );
             }
             "memory" => {
