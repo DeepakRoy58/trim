@@ -100,7 +100,11 @@ async fn main() -> Result<()> {
 
 /// Ask one question when memory is tight and an ordinary app can be trimmed.
 fn maybe_ask(sample: &trim_core::model::Sample) {
-    if sample.pressure.some_avg10 < 25.0 {
+    let owner = trim_core::settings::OwnerSettings::load();
+    if !owner.acts() {
+        return;
+    }
+    if sample.pressure.some_avg10 < owner.threshold_pct as f64 {
         return;
     }
     let mut last = match LAST_ASKED.lock() {
@@ -117,6 +121,15 @@ fn maybe_ask(sample: &trim_core::model::Sample) {
         .max_by_key(|g| g.pss_kb);
     let Some(app) = candidate else { return };
     if app.pss_kb < 200 * 1024 {
+        return;
+    }
+    // act directly when the owner chose automatic
+    if !owner.asks() && !app.pids.is_empty() {
+        match trim_control::freeze(&app.name, &app.pids) {
+            Ok(()) => tracing::info!("Froze {} automatically", app.name),
+            Err(e) => tracing::warn!("could not freeze {}: {e}", app.name),
+        }
+        *last = Some(Instant::now());
         return;
     }
     let id = NEXT_QUESTION.fetch_add(1, std::sync::atomic::Ordering::Relaxed);

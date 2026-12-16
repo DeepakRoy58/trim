@@ -6,7 +6,57 @@ use egui::{Align2, FontId, Rect, RichText, Sense, Stroke, Ui, Vec2};
 use crate::settings::Settings;
 use crate::theme::Theme;
 
-pub fn settings_page(ui: &mut Ui, theme: &Theme, settings: &mut Settings) {
+pub fn settings_page(
+    ui: &mut Ui,
+    theme: &Theme,
+    settings: &mut Settings,
+    owner: &mut trim_core::settings::OwnerSettings,
+) {
+    section(
+        ui,
+        "When memory gets tight",
+        "Trim asks or acts when memory pressure stays above the threshold.",
+        theme,
+    );
+    ui.add_space(6.0);
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = 8.0;
+        for (label, mode) in [
+            ("Ask me", "ask"),
+            ("Act automatically", "auto"),
+            ("Only tell me", "tell"),
+        ] {
+            let selected = owner.ask_mode == mode;
+            let button = egui::Button::new(RichText::new(label).size(13.0).color(if selected {
+                theme.text
+            } else {
+                theme.muted
+            }))
+            .fill(if selected { theme.hover } else { theme.ground })
+            .stroke(Stroke::new(1.0, theme.line))
+            .corner_radius(egui::CornerRadius::same(6));
+            if ui.add(button).clicked() && !selected {
+                owner.ask_mode = mode.to_string();
+                owner.save();
+            }
+        }
+    });
+    ui.add_space(8.0);
+    let mut threshold = owner.threshold_pct;
+    if ui
+        .add_sized(
+            [320.0, 24.0],
+            egui::Slider::new(&mut threshold, 5..=90)
+                .suffix("%")
+                .text("Memory pressure threshold"),
+        )
+        .changed()
+    {
+        owner.threshold_pct = threshold;
+        owner.save();
+    }
+
+    ui.add_space(24.0);
     section(
         ui,
         "Text size",
