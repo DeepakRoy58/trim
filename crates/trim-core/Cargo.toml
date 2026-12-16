@@ -14,5 +14,6 @@ chrono = { workspace = true }
 sqlx = { workspace = true }
 toml = { workspace = true }
 zbus = { version = "4", features = ["tokio"] }
+futures-util = "0.3"
 zvariant = "4"
 tokio = { workspace = true }

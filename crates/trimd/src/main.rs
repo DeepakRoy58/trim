@@ -14,6 +14,10 @@ static PAUSED: std::sync::Mutex<Option<Instant>> = std::sync::Mutex::new(None);
 static QUESTIONS: std::sync::Mutex<Vec<trim_proto::Question>> = std::sync::Mutex::new(Vec::new());
 static NEXT_QUESTION: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
 static LAST_ASKED: std::sync::Mutex<Option<Instant>> = std::sync::Mutex::new(None);
+// notification id -> question id
+static QUESTION_BY_NOTIFICATION: std::sync::LazyLock<
+    std::sync::Mutex<std::collections::HashMap<u32, u64>>,
+> = std::sync::LazyLock::new(|| std::sync::Mutex::new(std::collections::HashMap::new()));
 
 #[tokio::main]
 async fn main() -> Result<()> {
@@ -28,11 +32,21 @@ async fn main() -> Result<()> {
     let latest: Latest = Arc::new(Mutex::new(Option::<trim_core::model::Sample>::None));
     let server_latest = latest.clone();
 
-    // register tray icon
-    let tray = trim_core::tray::TrayItem::new();
-    if let Err(e) = trim_core::tray::register_tray_sync(&tray) {
-        tracing::warn!("failed to register tray: {e}");
-    }
+    // tray with a real menu; actions arrive on the channel
+    let (tray_tx, tray_rx) = std::sync::mpsc::channel::<trim_core::tray::TrayAction>();
+    tokio::spawn(async move {
+        if let Err(e) = trim_core::tray::register_tray(tray_tx).await {
+            tracing::warn!("tray: {e}");
+        }
+    });
+
+    // notification actions (Freeze it / Not now)
+    let (action_tx, mut action_rx) = tokio::sync::mpsc::unbounded_channel::<(u32, String)>();
+    tokio::spawn(async move {
+        if let Err(e) = trim_core::notifications::listen_actions(action_tx).await {
+            tracing::warn!("notification actions: {e}");
+        }
+    });
 
     tokio::spawn(async move {
         loop {
@@ -53,6 +67,43 @@ async fn main() -> Result<()> {
 
     // adaptive interval: 2s when pressure is not calm, 5s otherwise.
     loop {
+        // tray menu
+        while let Ok(action) = tray_rx.try_recv() {
+            use trim_core::tray::TrayAction;
+            match action {
+                TrayAction::Open => {
+                    let _ = std::process::Command::new("trim-window").spawn();
+                }
+                TrayAction::Pause => {
+                    if let Ok(mut paused) = PAUSED.lock() {
+                        *paused = Some(Instant::now() + Duration::from_secs(3600));
+                    }
+                }
+                TrayAction::Resume => {
+                    if let Ok(mut paused) = PAUSED.lock() {
+                        *paused = None;
+                    }
+                }
+                TrayAction::Quit => std::process::exit(0),
+            }
+        }
+        // notification buttons
+        while let Ok((notif_id, key)) = action_rx.try_recv() {
+            let question_id = QUESTION_BY_NOTIFICATION
+                .lock()
+                .ok()
+                .and_then(|mut map| map.remove(&notif_id));
+            if let Some(question_id) = question_id {
+                let choice = if key == "freeze" {
+                    "Freeze it"
+                } else {
+                    "Not now"
+                };
+                let reply = answer_question(question_id, choice);
+                tracing::info!("notification answer: {reply}");
+            }
+        }
+
         // check if paused
         let is_paused = {
             let mut paused = PAUSED.lock().unwrap();
@@ -144,9 +195,26 @@ fn maybe_ask(sample: &trim_core::model::Sample) {
         options: vec!["Freeze it".into(), "Not now".into()],
     };
     if let Ok(mut queue) = QUESTIONS.lock() {
-        queue.push(question);
+        queue.push(question.clone());
     }
     *last = Some(Instant::now());
+    // also as a desktop notification with buttons
+    tokio::spawn(async move {
+        let notif = trim_core::notifications::Notification::new(
+            &format!("Trim asks about {}", question.app),
+            &question.text,
+        )
+        .with_actions(vec![
+            ("freeze".into(), "Freeze it".into()),
+            ("ignore".into(), "Not now".into()),
+        ])
+        .with_timeout(30000);
+        if let Ok(id) = trim_core::notifications::notify(&notif).await {
+            if let Ok(mut map) = QUESTION_BY_NOTIFICATION.lock() {
+                map.insert(id, question.id);
+            }
+        }
+    });
 }
 
 /// read the rules file and act on it. every action is journaled.
@@ -255,13 +323,7 @@ fn questions_json() -> serde_json::Value {
 }
 
 /// Answer a question: act on the app or drop it.
-fn answer_json(latest: &Latest, payload: &serde_json::Value) -> serde_json::Value {
-    let id = payload.get("id").and_then(|v| v.as_u64()).unwrap_or(0);
-    let choice = payload
-        .get("choice")
-        .and_then(|v| v.as_str())
-        .unwrap_or("")
-        .to_string();
+fn answer_question(id: u64, choice: &str) -> serde_json::Value {
     let question = {
         let mut queue = match QUESTIONS.lock() {
             Ok(q) => q,
@@ -276,22 +338,22 @@ fn answer_json(latest: &Latest, payload: &serde_json::Value) -> serde_json::Valu
     if !choice.to_lowercase().contains("freeze") {
         return serde_json::json!({"ok": true, "note": "left alone"});
     }
-    let pids: Vec<u32> = latest
-        .lock()
-        .ok()
-        .and_then(|sample| {
-            sample.as_ref().and_then(|s| {
-                s.app_groups
-                    .iter()
-                    .find(|g| g.name == question.app)
-                    .map(|g| g.pids.clone())
-            })
-        })
+    let pids: Vec<u32> = trim_core::sampler::sample()
+        .app_groups
+        .iter()
+        .find(|g| g.name == question.app)
+        .map(|g| g.pids.clone())
         .unwrap_or_default();
     match trim_control::freeze(&question.app, &pids) {
         Ok(()) => serde_json::json!({"ok": true, "did": format!("Froze {}", question.app)}),
         Err(e) => serde_json::json!({"ok": false, "error": e}),
     }
+}
+
+fn answer_json(_latest: &Latest, payload: &serde_json::Value) -> serde_json::Value {
+    let id = payload.get("id").and_then(|v| v.as_u64()).unwrap_or(0);
+    let choice = payload.get("choice").and_then(|v| v.as_str()).unwrap_or("");
+    answer_question(id, choice)
 }
 
 fn pause_json() -> serde_json::Value {
