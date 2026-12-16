@@ -37,6 +37,7 @@ pub struct App {
     pub nav_pill: crate::motion::Anim,
     /// open questions from the daemon
     pub questions: Vec<serde_json::Value>,
+    pub owner: trim_core::settings::OwnerSettings,
     pub last_questions: Instant,
 }
 
@@ -72,6 +73,7 @@ impl App {
             first_run: pages::first_run::is_first_run(),
             nav_pill: crate::motion::Anim::new(0.0),
             questions: Vec::new(),
+            owner: trim_core::settings::OwnerSettings::load(),
             last_questions: Instant::now() - Duration::from_secs(5),
         }
     }
@@ -428,7 +430,7 @@ impl App {
                         .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden)
                         .auto_shrink([false, false])
                         .show(ui, |ui| {
-                            pages::settings_page(ui, theme, &mut self.settings);
+                            pages::settings_page(ui, theme, &mut self.settings, &mut self.owner);
                         });
                 }
             }

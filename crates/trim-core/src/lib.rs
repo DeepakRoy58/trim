@@ -21,3 +21,5 @@ pub mod sampler;
 pub mod setup;
 pub mod store;
 pub mod tray;
+
+pub mod settings;
