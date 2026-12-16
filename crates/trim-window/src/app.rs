@@ -35,6 +35,9 @@ pub struct App {
     pub first_run: bool,
     /// sliding highlight in the sidebar nav
     pub nav_pill: crate::motion::Anim,
+    /// open questions from the daemon
+    pub questions: Vec<serde_json::Value>,
+    pub last_questions: Instant,
 }
 
 impl App {
@@ -68,6 +71,8 @@ impl App {
             crash_unseen: 0,
             first_run: pages::first_run::is_first_run(),
             nav_pill: crate::motion::Anim::new(0.0),
+            questions: Vec::new(),
+            last_questions: Instant::now() - Duration::from_secs(5),
         }
     }
 
@@ -124,6 +129,12 @@ impl App {
             }
         }
 
+        if self.last_questions.elapsed() >= Duration::from_secs(2) {
+            self.last_questions = Instant::now();
+            self.questions = fetch("questions")
+                .and_then(|v| v["questions"].as_array().cloned())
+                .unwrap_or_default();
+        }
         if self.last_journal.elapsed() >= Duration::from_secs(2) {
             self.last_journal = Instant::now();
             self.journal = trim_core::journal::last(50);
