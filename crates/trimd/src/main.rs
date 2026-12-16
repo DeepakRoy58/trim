@@ -120,6 +120,42 @@ async fn main() -> Result<()> {
         });
         apply_rules(&s);
         maybe_ask(&s);
+        standby_pass(&s);
+    }
+}
+
+/// Standby for apps the owner explicitly marked: freeze them while memory is
+/// tight and they are not focused, wake them the moment they are focused.
+static STANDBY_FROZEN: std::sync::LazyLock<std::sync::Mutex<std::collections::HashSet<String>>> =
+    std::sync::LazyLock::new(|| std::sync::Mutex::new(std::collections::HashSet::new()));
+
+fn standby_pass(sample: &trim_core::model::Sample) {
+    let owner = trim_core::settings::OwnerSettings::load();
+    let pressure = sample.pressure.some_avg10;
+    let Ok(mut frozen) = STANDBY_FROZEN.lock() else {
+        return;
+    };
+    for app in &sample.app_groups {
+        if !trim_core::protected::allows_standby(&app.name) {
+            continue;
+        }
+        if app.focused {
+            if frozen.contains(&app.name) && trim_control::resume(&app.name).is_ok() {
+                frozen.remove(&app.name);
+                tracing::info!("Woke {} (focused again)", app.name);
+            }
+            continue;
+        }
+        if pressure < owner.threshold_pct as f64 || app.frozen || frozen.contains(&app.name) {
+            continue;
+        }
+        match trim_control::freeze(&app.name, &app.pids) {
+            Ok(()) => {
+                frozen.insert(app.name.clone());
+                tracing::info!("Standby: froze {}", app.name);
+            }
+            Err(e) => tracing::warn!("standby {}: {e}", app.name),
+        }
     }
 }
 
