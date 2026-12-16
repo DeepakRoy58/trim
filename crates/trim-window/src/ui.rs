@@ -36,6 +36,8 @@ pub struct RowActionState {
     pub total_anim: std::collections::HashMap<String, crate::motion::Anim>,
     /// last frame's row rectangles, for the hover diff log
     pub hover_rects: std::collections::HashMap<String, egui::Rect>,
+    /// lowest memory per app in the last two minutes
+    pub lowest: std::collections::HashMap<String, u64>,
 }
 
 impl RowActionState {
@@ -105,9 +107,10 @@ pub struct LimitPopover {
     pub name: String,
     pub anchor: Rect,
     pub current_kb: u64,
+    pub lowest_kb: u64,
     pub total_kb: u64,
     pub slider_kb: u64,
-    pub text: String,
+    pub selected: usize,
 }
 
 #[derive(Clone)]
@@ -315,9 +318,10 @@ pub fn draw_hover_actions(
                         name: name.to_string(),
                         anchor: btn_rect,
                         current_kb,
+                        lowest_kb: state.lowest.get(name).copied().unwrap_or(current_kb),
                         total_kb,
                         slider_kb: start,
-                        text: crate::pages::mib(start),
+                        selected: 0,
                     });
                 }
                 Act::Freeze => {
@@ -419,118 +423,176 @@ fn draw_limit_popover(ui: &mut Ui, state: &mut RowActionState, theme: &Theme) {
     let mut apply = false;
     let mut cancel = false;
 
+    // keep the card on screen: it opens above the row when there is no room below
+    let screen = ui.ctx().content_rect();
+    let card_h = 330.0;
+    let below = pop.anchor.max.y + 6.0;
+    let top = if below + card_h > screen.max.y {
+        (pop.anchor.min.y - card_h - 6.0).max(screen.min.y)
+    } else {
+        below
+    };
+    let left = (pop.anchor.min.x - 40.0)
+        .min(screen.max.x - 344.0)
+        .max(screen.min.x + 4.0);
+
     egui::Area::new(ui.make_persistent_id(("limit-pop", pop.group_id.clone())))
-        .fixed_pos(egui::pos2(
-            pop.anchor.min.x.min(ui.ctx().content_rect().max.x - 330.0),
-            pop.anchor.max.y + 4.0,
-        ))
+        .fixed_pos(egui::pos2(left, top))
         .order(egui::Order::Foreground)
         .show(ui.ctx(), |ui| {
-            let frame = egui::Frame::default()
+            egui::Frame::default()
                 .fill(theme.raised)
                 .stroke(Stroke::new(1.0, theme.line))
-                .corner_radius(egui::CornerRadius::same(8))
-                .inner_margin(egui::Margin::same(12));
-            frame.show(ui, |ui| {
-                ui.set_min_width(300.0);
-                ui.set_max_width(320.0);
-                ui.label(
-                    egui::RichText::new(format!(
-                        "{} uses {} now.",
-                        pop.name,
-                        crate::pages::mib(pop.current_kb)
-                    ))
-                    .size(14.0)
-                    .color(theme.text),
-                );
-                if pop.total_kb > 0 {
+                .corner_radius(egui::CornerRadius::same(10))
+                .shadow(egui::epaint::Shadow {
+                    offset: [0, 8],
+                    blur: 24,
+                    spread: 0,
+                    color: egui::Color32::from_black_alpha(77),
+                })
+                .inner_margin(egui::Margin::same(14))
+                .show(ui, |ui| {
+                    ui.set_width(316.0);
                     ui.label(
-                        egui::RichText::new(format!(
-                            "That is {:.0}% of all memory.",
-                            pop.current_kb as f64 / pop.total_kb as f64 * 100.0
-                        ))
-                        .size(13.0)
-                        .color(theme.muted),
+                        egui::RichText::new(format!("Limit {}", pop.name))
+                            .size(15.0)
+                            .strong()
+                            .color(theme.text),
                     );
-                }
-                ui.add_space(8.0);
-
-                let floor = (pop.current_kb / 4).max(256 * 1024);
-                let ceiling = (pop.current_kb * 3 / 2).max(floor + 1);
-                ui.horizontal(|ui| {
-                    for (label, target) in [
-                        ("Hold", pop.current_kb),
-                        ("Trim 20%", pop.current_kb * 8 / 10),
-                        ("Trim 40%", pop.current_kb * 6 / 10),
-                    ] {
-                        let target = target.clamp(floor, ceiling);
-                        let chip = egui::Button::new(
-                            egui::RichText::new(format!("{label} {}", crate::pages::mib(target)))
-                                .size(13.0)
-                                .color(theme.text),
+                    ui.add_space(4.0);
+                    let body = if pop.lowest_kb < pop.current_kb {
+                        format!(
+                            "{} uses {} now. Lowest in the last 2 minutes: {}.",
+                            pop.name,
+                            crate::pages::mib(pop.current_kb),
+                            crate::pages::mib(pop.lowest_kb)
                         )
-                        .fill(theme.ground)
-                        .stroke(Stroke::new(1.0, theme.line))
-                        .corner_radius(egui::CornerRadius::same(6));
-                        if ui.add(chip).clicked() {
-                            pop.slider_kb = target;
-                            pop.text = crate::pages::mib(target);
+                    } else {
+                        format!(
+                            "{} uses {} now.",
+                            pop.name,
+                            crate::pages::mib(pop.current_kb)
+                        )
+                    };
+                    ui.label(egui::RichText::new(body).size(13.0).color(theme.muted));
+                    ui.add_space(10.0);
+
+                    let floor = (pop.current_kb / 4).max(256 * 1024);
+                    let ceiling = (pop.current_kb * 3 / 2).max(floor + 1);
+                    let options = [
+                        (
+                            format!("Hold at {}", crate::pages::mib(pop.current_kb)),
+                            pop.current_kb.clamp(floor, ceiling),
+                        ),
+                        (
+                            format!("Trim 20%: {}", crate::pages::mib(pop.current_kb * 8 / 10)),
+                            (pop.current_kb * 8 / 10).clamp(floor, ceiling),
+                        ),
+                        (
+                            format!("Trim 40%: {}", crate::pages::mib(pop.current_kb * 6 / 10)),
+                            (pop.current_kb * 6 / 10).clamp(floor, ceiling),
+                        ),
+                        ("Custom".to_string(), pop.slider_kb),
+                    ];
+                    for (index, (label, value)) in options.iter().enumerate() {
+                        let (row, response) = ui.allocate_exact_size(
+                            egui::vec2(ui.available_width(), 28.0),
+                            egui::Sense::click(),
+                        );
+                        let selected = pop.selected == index;
+                        let bg = if selected {
+                            theme.hover
+                        } else if response.hovered() {
+                            theme.hover.gamma_multiply(0.6)
+                        } else {
+                            egui::Color32::TRANSPARENT
+                        };
+                        ui.painter().rect_filled(row, 6.0, bg);
+                        ui.painter().text(
+                            egui::pos2(row.min.x + 10.0, row.center().y + 1.0),
+                            Align2::LEFT_CENTER,
+                            label,
+                            FontId::proportional(13.0),
+                            theme.text,
+                        );
+                        if response.clicked() && index != 3 {
+                            pop.selected = index;
+                            pop.slider_kb = *value;
+                        } else if response.clicked() {
+                            pop.selected = 3;
                         }
                     }
-                });
-                ui.add_space(8.0);
-                ui.add(
-                    egui::Slider::new(&mut pop.slider_kb, floor..=ceiling)
-                        .custom_formatter(|v, _| crate::pages::mib(v as u64)),
-                );
-                ui.add_space(4.0);
-                ui.horizontal(|ui| {
-                    ui.label(egui::RichText::new("Custom").size(13.0).color(theme.muted));
-                    ui.add_sized(
-                        [120.0, 24.0],
-                        egui::TextEdit::singleline(&mut pop.text).hint_text("1.5 GiB"),
-                    );
-                });
-                ui.add_space(4.0);
-                let moved = pop.current_kb.saturating_sub(pop.slider_kb);
-                ui.label(
-                    egui::RichText::new(format!(
-                        "Trim will move about {} of {}'s idle memory to compressed swap.",
-                        crate::pages::mib(moved),
-                        pop.name
-                    ))
-                    .size(13.0)
-                    .color(theme.muted),
-                );
-                ui.add_space(8.0);
-                ui.horizontal(|ui| {
-                    let primary = egui::Button::new(
-                        egui::RichText::new(format!("Limit {}", pop.name))
-                            .size(13.0)
-                            .color(theme.ground),
-                    )
-                    .fill(theme.text)
-                    .stroke(Stroke::NONE)
-                    .corner_radius(egui::CornerRadius::same(6));
-                    if ui.add(primary).clicked() {
-                        apply = true;
+
+                    ui.add_space(8.0);
+                    let mut slider = pop.slider_kb;
+                    if ui
+                        .add(
+                            egui::Slider::new(&mut slider, floor..=ceiling)
+                                .custom_formatter(|v, _| crate::pages::mib(v as u64)),
+                        )
+                        .changed()
+                    {
+                        pop.slider_kb = slider;
+                        pop.selected = 3;
                     }
-                    let secondary = egui::Button::new(
-                        egui::RichText::new("Cancel").size(13.0).color(theme.text),
-                    )
-                    .fill(egui::Color32::TRANSPARENT)
-                    .stroke(Stroke::new(1.0, theme.line))
-                    .corner_radius(egui::CornerRadius::same(6));
-                    if ui.add(secondary).clicked() {
-                        cancel = true;
-                    }
+
+                    ui.add_space(4.0);
+                    let effect = if pop.slider_kb >= pop.current_kb {
+                        format!(
+                            "Stops {} from growing past {}. Nothing is moved now.",
+                            pop.name,
+                            crate::pages::mib(pop.slider_kb)
+                        )
+                    } else {
+                        format!(
+                            "Trim will move about {} of {}'s idle memory to compressed swap.",
+                            crate::pages::mib(pop.current_kb - pop.slider_kb),
+                            pop.name
+                        )
+                    };
+                    ui.label(egui::RichText::new(effect).size(13.0).color(theme.muted));
+
+                    ui.add_space(6.0);
+                    ui.horizontal(|ui| {
+                        ui.label(
+                            egui::RichText::new("How long")
+                                .size(13.0)
+                                .color(theme.muted),
+                        );
+                        ui.label(
+                            egui::RichText::new(format!("Until {} quits", pop.name))
+                                .size(13.0)
+                                .color(theme.text),
+                        );
+                    });
+                    ui.add_space(10.0);
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        let primary = egui::Button::new(
+                            egui::RichText::new(format!("Limit {}", pop.name))
+                                .size(13.0)
+                                .color(theme.ground),
+                        )
+                        .fill(theme.text)
+                        .stroke(Stroke::NONE)
+                        .corner_radius(egui::CornerRadius::same(6));
+                        if ui.add(primary).clicked() {
+                            apply = true;
+                        }
+                        let secondary = egui::Button::new(
+                            egui::RichText::new("Cancel").size(13.0).color(theme.text),
+                        )
+                        .fill(egui::Color32::TRANSPARENT)
+                        .stroke(Stroke::new(1.0, theme.line))
+                        .corner_radius(egui::CornerRadius::same(6));
+                        if ui.add(secondary).clicked() {
+                            cancel = true;
+                        }
+                    });
                 });
-            });
         });
 
     if apply {
-        let parsed = parse_size(&pop.text).unwrap_or(pop.slider_kb);
-        let size = parsed.max(64 * 1024);
+        let size = pop.slider_kb.max(64 * 1024);
         let started = Instant::now();
         let pids = current_pids(&pop.group_id);
         let reply = match trim_control::limit(&pop.group_id, &pids, size * 1024) {
@@ -701,25 +763,6 @@ fn draw_freeze_popover(ui: &mut Ui, state: &mut RowActionState, theme: &Theme) {
 fn available_kb() -> u64 {
     let sample = trim_client::fetch("sample").unwrap_or(Value::Null);
     sample["mem"]["available_kb"].as_u64().unwrap_or(0)
-}
-
-fn parse_size(text: &str) -> Option<u64> {
-    let text = text.trim();
-    let lower = text.to_lowercase();
-    if let Some(n) = lower.strip_suffix("gib") {
-        return n
-            .trim()
-            .parse::<f64>()
-            .ok()
-            .map(|v| (v * 1024.0 * 1024.0) as u64);
-    }
-    if let Some(n) = lower.strip_suffix("mib") {
-        return n.trim().parse::<f64>().ok().map(|v| (v * 1024.0) as u64);
-    }
-    lower
-        .parse::<f64>()
-        .ok()
-        .map(|v| (v * 1024.0 * 1024.0) as u64)
 }
 
 fn draw_more_menu(ui: &mut Ui, state: &mut RowActionState, theme: &Theme) {

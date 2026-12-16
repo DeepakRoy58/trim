@@ -325,7 +325,8 @@ fn draw_behavior_menu(
             current_kb,
             total_kb,
             slider_kb: start,
-            text: crate::pages::mib(start),
+            selected: 0,
+            lowest_kb: state.lowest.get(name).copied().unwrap_or(current_kb),
         });
         state.behavior_menu = None;
         return;

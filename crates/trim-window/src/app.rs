@@ -137,6 +137,20 @@ impl App {
                 .and_then(|v| v["questions"].as_array().cloned())
                 .unwrap_or_default();
         }
+        // lowest memory per app in the last two minutes, for the limit popover
+        if let Some(last) = self.live_history.last() {
+            let cutoff = last.ts - 120_000.0;
+            let mut lowest: std::collections::HashMap<String, u64> =
+                std::collections::HashMap::new();
+            for point in self.live_history.iter().filter(|p| p.ts >= cutoff) {
+                for (name, kb) in &point.apps {
+                    let entry = lowest.entry(name.clone()).or_insert(u64::MAX);
+                    *entry = (*entry).min(*kb);
+                }
+            }
+            self.row_state.lowest = lowest;
+        }
+
         if self.last_journal.elapsed() >= Duration::from_secs(2) {
             self.last_journal = Instant::now();
             self.journal = trim_core::journal::last(50);
