@@ -678,6 +678,25 @@ fn row(
         );
     }
 
+    // staggered entrance: fade and rise, replayed when the list changes
+    let now = std::time::Instant::now();
+    let elapsed = state
+        .list_start
+        .map(|t| now.duration_since(t).as_secs_f32())
+        .unwrap_or(1.0);
+    let p = ((elapsed - index as f32 * 0.03) / 0.28).clamp(0.0, 1.0);
+    let alpha = if crate::motion::reduced_motion() {
+        1.0
+    } else {
+        crate::motion::expo(p)
+    };
+    let rise = (1.0 - crate::motion::soft(p)) * 8.0;
+    if p < 1.0 {
+        ui.ctx().request_repaint();
+    }
+    ui.multiply_opacity(alpha);
+    let row_rect = row_rect.translate(Vec2::new(0.0, rise));
+
     for (col, rect) in cols.iter().zip(rects.iter()) {
         let cell = Rect::from_min_size(
             egui::pos2(row_rect.min.x + rect.min.x, row_rect.min.y),
