@@ -190,13 +190,15 @@ fn main() -> Result<()> {
                 .unwrap()
                 .to_string_lossy()
                 .to_string();
-            let dst = format!("~/.local/share/applications/trim-{name}");
+            let home = std::env::var("HOME").unwrap_or_default();
+            let apps_dir = format!("{home}/.local/share/applications");
+            let dst = format!("{apps_dir}/trim-{name}");
             if let Some(pos) = src.find("Exec=") {
                 let after = src[pos + 5..].to_string();
                 let e = after.find("\n").unwrap_or(after.len());
                 let orig = after[..e].trim().to_string();
                 let new = format!("Exec=trim run -- {}", orig);
-                let _ = std::fs::create_dir_all("~/.local/share/applications");
+                let _ = std::fs::create_dir_all(&apps_dir);
                 let _ = std::fs::write(&dst, src.replace(&format!("Exec={orig}"), &new));
                 println!("wrapped to {}", dst);
             } else {
@@ -205,7 +207,8 @@ fn main() -> Result<()> {
         }
         "unwrap" => {
             let name = args.get(2).map(|s| s.as_str()).unwrap_or("");
-            let dst = format!("~/.local/share/applications/trim-{name}");
+            let home = std::env::var("HOME").unwrap_or_default();
+            let dst = format!("{home}/.local/share/applications/trim-{name}");
             let _ = std::fs::remove_file(&dst);
             println!("unwrapped");
         }
