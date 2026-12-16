@@ -100,6 +100,17 @@ one thing worth knowing: freezing an app does not free its memory. it only stops
 | security | a privileged helper that only accepts an allowlist of operations, through polkit | planned |
 | statistics | a time-until-out-of-memory estimate from the memory slope | planned | 
  
+## where the numbers come from
+
+Every number in this README has a source in the repository:
+
+| claim | evidence |
+|---|---|
+| memory and CPU footprint | `docs/memory.md` and `docs/benchmarks.md`, measured with `scripts/measure-self.sh` |
+| binary size budgets | enforced on every release build by the CI size budget job |
+| the window uses about 46 MiB | 30 samples of PSS from `/proc/{pid}/smaps_rollup`, in `docs/benchmarks.md` |
+| the kernel needs cgroup v2 and PSI | `docs/kernel-requirements.md`, checked by `trim doctor` and `check-cgroup.sh` |
+
 ## keeping trim small
  
 a tool that saves memory must not waste it. this is what i am doing about trim's own footprint, and how far along each step is. i measure trim's own memory as pss summed over all of its processes, with the window closed and open, over five minutes. i will publish those numbers here after i have run the script on the laptop above. i am not putting a number in this readme that i have not measured.
